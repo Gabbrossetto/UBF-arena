@@ -1,0 +1,116 @@
+// Lightweight procedural Arcade / Neo Geo SFX synthesizer using Web Audio API
+export class ArcadeAudio {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    return this.muted;
+  }
+
+  _tone(freq, endFreq, dur, type = 'square', vol = 0.14, delay = 0) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+    }
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  }
+
+  _noise(dur, vol = 0.16, filterFreq = 1200, delay = 0) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime + delay;
+    const bufSize = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(filterFreq, now);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    src.start(now);
+    src.stop(now + dur);
+  }
+
+  menuMove() { this._tone(520, 660, 0.055, 'square', 0.08); }
+  menuSelect() {
+    this._tone(440, 880, 0.08, 'square', 0.11);
+    this._tone(660, 1100, 0.12, 'triangle', 0.11, 0.06);
+  }
+  whoosh() { this._noise(0.09, 0.1, 1800); }
+  jump() { this._tone(180, 420, 0.12, 'triangle', 0.1); }
+  dash() { this._noise(0.11, 0.12, 900); this._tone(260, 120, 0.1, 'sawtooth', 0.07); }
+  hitLight() {
+    this._noise(0.08, 0.22, 1400);
+    this._tone(210, 70, 0.08, 'square', 0.16);
+  }
+  hitHeavy() {
+    this._noise(0.16, 0.3, 850);
+    this._tone(150, 40, 0.16, 'sawtooth', 0.22);
+    this._tone(95, 32, 0.18, 'triangle', 0.22);
+  }
+  block() {
+    this._tone(880, 440, 0.07, 'square', 0.12);
+    this._noise(0.06, 0.14, 2800);
+  }
+  parry() {
+    this._tone(1046, 1568, 0.12, 'triangle', 0.20);
+    this._tone(1568, 2093, 0.18, 'sine', 0.18, 0.04);
+    this._tone(784, 1568, 0.16, 'square', 0.09, 0.02);
+  }
+  special() {
+    this._tone(280, 740, 0.18, 'sawtooth', 0.14);
+    this._noise(0.16, 0.15, 1600, 0.04);
+  }
+  superFlash() {
+    this._tone(330, 1320, 0.22, 'sawtooth', 0.18);
+    this._tone(660, 1760, 0.26, 'square', 0.14, 0.08);
+    this._noise(0.28, 0.2, 2200, 0.05);
+  }
+  roundStart() {
+    this._tone(440, 440, 0.1, 'square', 0.12, 0);
+    this._tone(554, 554, 0.1, 'square', 0.12, 0.14);
+    this._tone(880, 880, 0.22, 'square', 0.15, 0.28);
+  }
+  ko() {
+    this._noise(0.45, 0.32, 500);
+    this._tone(180, 32, 0.48, 'sawtooth', 0.24);
+    this._tone(120, 28, 0.52, 'square', 0.18, 0.06);
+  }
+  win() {
+    const notes = [523, 659, 784, 1046];
+    notes.forEach((n, i) => this._tone(n, n, 0.14, 'square', 0.11, i * 0.11));
+  }
+}

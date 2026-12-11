@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOF ARENA — Jogo de Luta Arcade</title>
+  <meta name="description" content="Jogo de luta 2D leve estilo King of Fighters com sprites customizados, especiais, super ataques e modos 1P vs CPU e 1P vs 2P." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f131b'/><text x='16' y='23' font-family='sans-serif' font-weight='900' font-size='18' text-anchor='middle' fill='%23f5b922'>KO</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="cabinet-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="neo-badge">ARCADE 98</span>
+        <h1>KOF ARENA</h1>
+      </div>
+      <div class="top-controls">
+        <button id="btn-moves" class="arcade-btn ghost" type="button">Golpes</button>
+        <button id="btn-bgm" class="arcade-btn ghost" type="button">Música: ON</button>
+        <button id="btn-mute" class="arcade-btn ghost" type="button">Som: ON</button>
+        <button id="btn-back" class="arcade-btn danger hidden" type="button">Seleção</button>
+      </div>
+    </header>
+
+    <main class="stage-frame">
+      <!-- CHARACTER SELECT SCREEN -->
+      <section id="select-screen" class="select-screen" aria-label="Seleção de Lutadores">
+        <div class="select-header">
+          <div class="mode-group" role="group" aria-label="Modo de jogo">
+            <button class="seg-btn active" data-mode="cpu" type="button">1P VS CPU</button>
+            <button class="seg-btn" data-mode="pvp" type="button">1P VS 2P</button>
+          </div>
+          <div class="mode-group" id="diff-group" role="group" aria-label="Dificuldade CPU">
+            <button class="seg-btn" data-diff="easy" type="button">Fácil</button>
+            <button class="seg-btn active" data-diff="normal" type="button">Normal</button>
+            <button class="seg-btn" data-diff="snk" type="button">SNK Boss</button>
+          </div>
+          <div class="mode-group" role="group" aria-label="Cenário">
+            <button class="seg-btn active" data-stage="auto" type="button">Auto (Rival)</button>
+            <button class="seg-btn" data-stage="0" type="button">Oficina</button>
+            <button class="seg-btn" data-stage="1" type="button">Dojo</button>
+            <button class="seg-btn" data-stage="2" type="button">Esgoto</button>
+            <button class="seg-btn" data-stage="3" type="button">Fazenda</button>
+          </div>
+        </div>
+
+        <div class="matchup-preview">
+          <div class="fighter-preview p1-preview" id="p1-preview"></div>
+          <div class="vs-emblem">VS</div>
+          <div class="fighter-preview p2-preview" id="p2-preview"></div>
+        </div>
+
+        <div class="roster-bar">
+          <div class="pick-hint" id="pick-hint">Escolha P1 (clique esquerdo) e P2 (clique direito ou alterne abaixo)</div>
+          <div class="pick-target-row">
+            <button id="target-p1" class="target-pill active-p1" type="button">Selecionando: P1</button>
+            <button id="target-p2" class="target-pill" type="button">Selecionar: P2 / CPU</button>
+          </div>
+          <div class="roster-grid" id="roster-grid"></div>
+        </div>
+
+        <div class="start-row">
+          <button id="btn-fight" class="fight-cta" type="button">LUTAR! (ENTER)</button>
+        </div>
+      </section>
+
+      <!-- GAMEPLAY CANVAS -->
+      <section id="arena-screen" class="arena-screen hidden" aria-label="Arena de Luta">
+        <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
+        <div id="match-over-bar" class="match-over-bar hidden">
+          <button id="btn-rematch" class="arcade-btn primary" type="button">Revanche</button>
+          <button id="btn-select-again" class="arcade-btn ghost" type="button">Trocar Lutadores</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- CONTROLS FOOTER -->
+    <footer class="controls-strip">
+      <div class="ctrl-col">
+        <span class="tag p1">P1</span>
+        <span><b>W A S D</b> Mover / Pular / Agachar (2x A/D = Dash · <b>Dash no Esp.1 = PARRY + POWER UP!</b> · Trás = Defesa)</span>
+        <span><b>J</b> Soco Leve · <b>K</b> Forte · <b>L</b> Chute · <b>U</b> Especial 1 · <b>I</b> Especial 2 · <b>O / Espaço</b> SUPER</span>
+      </div>
+      <div class="ctrl-col">
+        <span class="tag p2">P2</span>
+        <span><b>Setas</b> Mover / Pular / Agachar</span>
+        <span><b>1</b> Leve · <b>2</b> Forte · <b>3</b> Chute · <b>4</b> Esp. 1 · <b>5</b> Esp. 2 · <b>6 / Enter</b> SUPER</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MOVE LIST DIALOG -->
+  <dialog id="moves-dialog" class="moves-dialog">
+    <div class="dialog-head">
+      <h2>Lista de Golpes</h2>
+      <button id="btn-close-moves" class="arcade-btn ghost" type="button">Fechar</button>
+    </div>
+    <div id="moves-content" class="moves-grid"></div>
+  </dialog>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,533 @@
+#!/usr/bin/env python3
+"""Build clean, transparent-background sprite atlases using pixel-masked
+connected-component extraction (zero neighbor bleed!), JSON animation manifests,
+and character portraits for all 4 fighters."""
+import json
+import os
+from collections import deque
+from PIL import Image
+
+UPLOAD_DIR = "/home/antigravity/upload/63b696b4-f6c3-46ce-a9ba-0dbdec3e9f4d"
+ROOT_DIR = "/home/antigravity/kof-fighter"
+SPRITE_OUT = os.path.join(ROOT_DIR, "assets", "sprites")
+PORTRAIT_OUT = os.path.join(ROOT_DIR, "assets", "portraits")
+os.makedirs(SPRITE_OUT, exist_ok=True)
+os.makedirs(PORTRAIT_OUT, exist_ok=True)
+
+
+def flood_remove_bg(img, thresh=238):
+    """Remove exterior white background via border flood-fill, keeping interior whites."""
+    rgba = img.convert("RGBA")
+    w, h = rgba.size
+    px = rgba.load()
+    visited = bytearray(w * h)
+    q = deque()
+
+    def is_bg(r, g, b):
+        return r >= thresh and g >= thresh and b >= thresh
+
+    def seed(x, y):
+        idx = y * w + x
+        if not visited[idx]:
+            r, g, b, a = px[x, y]
+            if a == 0 or is_bg(r, g, b):
+                visited[idx] = 1
+                q.append((x, y))
+
+    for x in range(w):
+        seed(x, 0)
+        seed(x, h - 1)
+    for y in range(h):
+        seed(0, y)
+        seed(w - 1, y)
+
+    while q:
+        cx, cy = q.popleft()
+        px[cx, cy] = (0, 0, 0, 0)
+        for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+            if 0 <= nx < w and 0 <= ny < h:
+                nidx = ny * w + nx
+                if not visited[nidx]:
+                    r, g, b, a = px[nx, ny]
+                    if a == 0 or is_bg(r, g, b):
+                        visited[nidx] = 1
+                        q.append((nx, ny))
+
+    # Soften 1px bright white halo adjacent to transparent
+    to_edit = []
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            r, g, b, a = px[x, y]
+            if a > 0 and r >= 218 and g >= 218 and b >= 218:
+                if (px[x - 1, y][3] == 0 or px[x + 1, y][3] == 0 or
+                        px[x, y - 1][3] == 0 or px[x, y + 1][3] == 0):
+                    lum = (r + g + b) // 3
+                    if lum >= 232:
+                        to_edit.append((x, y, 0))
+                    else:
+                        to_edit.append((x, y, max(0, (242 - lum) * 10)))
+    for x, y, na in to_edit:
+        if na == 0:
+            px[x, y] = (0, 0, 0, 0)
+        else:
+            r, g, b, _ = px[x, y]
+            px[x, y] = (r, g, b, na)
+    return rgba
+
+
+def mask_text_bands(rgba, bands):
+    """Clear horizontal text label bands by setting alpha=0."""
+    w, h = rgba.size
+    px = rgba.load()
+    for (y0, y1) in bands:
+        for y in range(max(0, y0), min(h, y1)):
+            for x in range(w):
+                px[x, y] = (0, 0, 0, 0)
+
+
+def segment_row_masked(rgba, y0, y1, split_xs=None, text_top_margin=44):
+    """Segment sprites in [y0..y1] using pixel-masked connected components so
+    adjacent sprites NEVER bleed boots/hands into each other's bounding boxes."""
+    w, h = rgba.size
+    y0 = max(0, y0)
+    y1 = min(h - 1, y1)
+    px = rgba.load()
+    cut_set = set(split_xs or [])
+
+    rh = y1 - y0 + 1
+    visited = bytearray(w * rh)
+    comps = []  # each: {"box": [x0,y0,x1,y1], "pts": [(x,y), ...]}
+
+    for y in range(y0, y1 + 1):
+        for x in range(w):
+            if x in cut_set:
+                continue
+            idx = (y - y0) * w + x
+            if not visited[idx] and px[x, y][3] > 20:
+                q = deque([(x, y)])
+                visited[idx] = 1
+                minx = maxx = x
+                miny = maxy = y
+                pts = []
+                while q:
+                    cx, cy = q.popleft()
+                    pts.append((cx, cy))
+                    if cx < minx: minx = cx
+                    if cx > maxx: maxx = cx
+                    if cy < miny: miny = cy
+                    if cy > maxy: maxy = cy
+                    for dy in (-1, 0, 1):
+                        ny = cy + dy
+                        if ny < y0 or ny > y1:
+                            continue
+                        for dx in (-1, 0, 1):
+                            if dx == 0 and dy == 0:
+                                continue
+                            nx = cx + dx
+                            if 0 <= nx < w and nx not in cut_set:
+                                nidx = (ny - y0) * w + nx
+                                if not visited[nidx] and px[nx, ny][3] > 20:
+                                    visited[nidx] = 1
+                                    q.append((nx, ny))
+                comps.append({"box": [minx, miny, maxx + 1, maxy + 1], "pts": pts})
+
+    majors = []
+    particles = []
+    for c in comps:
+        bx0, by0, bx1, by1 = c["box"]
+        ch = by1 - by0
+        area = len(c["pts"])
+        if ch >= 28 and area >= 320:
+            majors.append(c)
+        elif ch >= 5 and area >= 18:
+            # Filter out residual text header letters near the top of the row
+            if ch <= 16 and area <= 180 and by0 < y0 + text_top_margin:
+                continue
+            particles.append(c)
+
+    majors.sort(key=lambda c: c["box"][0])
+
+    # Merge strongly overlapping vertical halves of the same body (never across explicit cuts)
+    merged = []
+    for m in majors:
+        if merged:
+            prev = merged[-1]
+            pb = prev["box"]
+            mb = m["box"]
+            crossed_cut = any(pb[2] <= cx <= mb[0] or pb[0] < cx < mb[2] for cx in cut_set)
+            overlap = min(pb[2], mb[2]) - max(pb[0], mb[0])
+            min_w = min(pb[2] - pb[0], mb[2] - mb[0])
+            if not crossed_cut and overlap > min_w * 0.35:
+                pb[0] = min(pb[0], mb[0])
+                pb[1] = min(pb[1], mb[1])
+                pb[2] = max(pb[2], mb[2])
+                pb[3] = max(pb[3], mb[3])
+                prev["pts"].extend(m["pts"])
+                continue
+        merged.append(m)
+
+    # Attach satellite particles (dust, aura, sweat drops) to nearest major body
+    for p in particles:
+        pb = p["box"]
+        pcx = (pb[0] + pb[2]) / 2
+        best_m = None
+        best_dist = 15
+        for m in merged:
+            mb = m["box"]
+            mcx = (mb[0] + mb[2]) / 2
+            crossed_cut = any(min(pcx, mcx) < cx < max(pcx, mcx) for cx in cut_set)
+            if crossed_cut:
+                continue
+            dist = 0 if mb[0] <= pcx <= mb[2] else min(abs(pcx - mb[0]), abs(pcx - mb[2]))
+            if dist < best_dist:
+                best_dist = dist
+                best_m = m
+        if best_m is not None:
+            mb = best_m["box"]
+            mb[0] = min(mb[0], pb[0])
+            mb[1] = min(mb[1], pb[1])
+            mb[2] = max(mb[2], pb[2])
+            mb[3] = max(mb[3], pb[3])
+            best_m["pts"].extend(p["pts"])
+
+    # Render each frame strictly from its own pixel mask (zero neighbor bleed!)
+    out_imgs = []
+    for m in merged:
+        bx0, by0, bx1, by1 = m["box"]
+        fw = bx1 - bx0
+        fh = by1 - by0
+        im = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
+        opx = im.load()
+        for (px_x, px_y) in m["pts"]:
+            opx[px_x - bx0, px_y - by0] = px[px_x, px_y]
+        bbox = im.getbbox()
+        out_imgs.append(im.crop(bbox) if bbox else im)
+
+    return out_imgs
+
+
+def pack_atlas(char_id, named_frames, anchor_modes=None):
+    """Pack list of (frame_name, PIL.Image) into a clean row-packed PNG atlas."""
+    anchor_modes = anchor_modes or {}
+    pad = 4
+    max_row_w = 1024
+    placements = []
+    x = pad
+    y = pad
+    row_h = 0
+
+    for fname, im in named_frames:
+        fw, fh = im.size
+        if x + fw + pad > max_row_w and x > pad:
+            x = pad
+            y += row_h + pad
+            row_h = 0
+        placements.append((fname, im, x, y, fw, fh))
+        x += fw + pad
+        if fh > row_h:
+            row_h = fh
+
+    atlas_w = max_row_w
+    atlas_h = y + row_h + pad
+    atlas = Image.new("RGBA", (atlas_w, atlas_h), (0, 0, 0, 0))
+    meta_frames = {}
+
+    for fname, im, px_x, px_y, fw, fh in placements:
+        atlas.paste(im, (px_x, px_y))
+        mode = anchor_modes.get(fname, "center")
+        if mode == "left_body":
+            ax = min(fw * 0.28, 22)
+        elif mode == "left_wide":
+            ax = min(fw * 0.18, 28)
+        elif mode == "right_body":
+            ax = fw - min(fw * 0.28, 22)
+        else:
+            ax = fw * 0.5
+        meta_frames[fname] = {
+            "x": px_x,
+            "y": px_y,
+            "w": fw,
+            "h": fh,
+            "ax": round(ax, 1),
+            "ay": fh,
+        }
+
+    atlas_path = os.path.join(SPRITE_OUT, f"{char_id}.png")
+    atlas.save(atlas_path, optimize=True)
+    return meta_frames, atlas_w, atlas_h
+
+
+def build_portraits():
+    """Extract clean portraits from turnaround sheets."""
+    turnarounds = {
+        "stinky": ("Character_sprite_sheet_turnaround_18aef297.png", (42, 95, 290, 355)),
+        "kazan": ("Pixel_character_sprite_sheet_Kazan_d4a5d66f.png", (72, 38, 305, 295)),
+        "ratmaster": ("Fighter_character_sprite_sheet_t…_49d76f2e.png", (92, 22, 280, 250)),
+        "longneck": ("Fighter_character_sprite_sheet_t…_6414a691.png", (125, 32, 310, 260)),
+    }
+    for cid, (fname, box) in turnarounds.items():
+        img = Image.open(os.path.join(UPLOAD_DIR, fname))
+        rgba = flood_remove_bg(img, thresh=236)
+        crop = rgba.crop(box)
+        if cid == "kazan":
+            cpx = crop.load()
+            for cy in range(min(70, crop.height)):
+                for cx in range(min(60, crop.width)):
+                    cpx[cx, cy] = (0, 0, 0, 0)
+        crop.thumbnail((160, 160), Image.Resampling.LANCZOS)
+        out = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
+        ox = (160 - crop.width) // 2
+        oy = 160 - crop.height
+        out.paste(crop, (ox, oy))
+        out.save(os.path.join(PORTRAIT_OUT, f"{cid}.png"), optimize=True)
+        print(f"Saved portrait: {cid}.png ({crop.size})")
+
+
+def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, text_bands=None, row_scales=None, frame_scales=None):
+    img = Image.open(os.path.join(UPLOAD_DIR, filename))
+    rgba = flood_remove_bg(img, thresh=238)
+    if text_bands:
+        mask_text_bands(rgba, text_bands)
+    row_scales = row_scales or {}
+    frame_scales = frame_scales or {}
+
+    row_frames = []
+    for (ry0, ry1, splits) in row_defs:
+        imgs = segment_row_masked(rgba, ry0, ry1, splits)
+        row_frames.append(imgs)
+        print(f"  {char_id} row {len(row_frames)-1}: {len(imgs)} frames")
+
+    named_frames = []
+    anchor_modes = {}
+    animations = {}
+    used = {}
+
+    for anim_name, spec in anim_map.items():
+        frame_refs = spec["frames"]
+        anim_frame_names = []
+        for (r_idx, f_idx) in frame_refs:
+            key = f"r{r_idx}_f{f_idx}"
+            if key not in used:
+                if r_idx < len(row_frames) and f_idx < len(row_frames[r_idx]):
+                    im = row_frames[r_idx][f_idx]
+                    sc = frame_scales.get((r_idx, f_idx), row_scales.get(r_idx, 1.0))
+                    if abs(sc - 1.0) > 0.01:
+                        nw = max(1, int(round(im.width * sc)))
+                        nh = max(1, int(round(im.height * sc)))
+                        im = im.resize((nw, nh), Image.Resampling.LANCZOS)
+                    used[key] = True
+                    named_frames.append((key, im))
+                    if anchor_rules and (r_idx, f_idx) in anchor_rules:
+                        anchor_modes[key] = anchor_rules[(r_idx, f_idx)]
+                else:
+                    print(f"  WARNING: {char_id} missing frame ({r_idx},{f_idx}) for {anim_name}")
+                    continue
+            anim_frame_names.append(key)
+        animations[anim_name] = {
+            "frames": anim_frame_names,
+            "fps": spec.get("fps", 10),
+            "loop": spec.get("loop", True),
+        }
+
+    meta_frames, aw, ah = pack_atlas(char_id, named_frames, anchor_modes)
+    manifest = {
+        "id": char_id,
+        "atlas": f"assets/sprites/{char_id}.png",
+        "atlasWidth": aw,
+        "atlasHeight": ah,
+        "frames": meta_frames,
+        "animations": animations,
+    }
+    json_path = os.path.join(SPRITE_OUT, f"{char_id}.json")
+    with open(json_path, "w") as f:
+        json.dump(manifest, f, indent=2)
+    print(f"Built {char_id}: {len(named_frames)} unique frames -> {aw}x{ah}")
+
+
+if __name__ == "__main__":
+    build_portraits()
+
+    # 1. KAZAN
+    build_character(
+        "kazan",
+        "Kazan_pixel_art_sprite_sheet_5922fb07.png",
+        row_defs=[
+            (35, 130, None),   # 0..3 idle, 4..7 walk
+            (138, 245, None),  # 0..3 run, 4..6 crouch, 7..11 jump
+            (255, 340, None),  # 0..5 rolling ball
+            (350, 460, None),  # 0..5 leap & heavy stomp
+            (475, 565, None),  # 0..5 belly flop
+        ],
+        text_bands=[(0, 34), (128, 140), (242, 256), (336, 351), (455, 478)],
+        anim_map={
+            "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 8, "loop": True},
+            "walk":       {"frames": [(0,4),(0,5),(0,6),(0,7)], "fps": 9, "loop": True},
+            "retreat":    {"frames": [(0,7),(0,6),(0,5),(0,4)], "fps": 8, "loop": True},
+            "dash":       {"frames": [(1,0),(1,1),(1,2),(1,3)], "fps": 12, "loop": True},
+            "crouch":     {"frames": [(1,4),(1,5),(1,6)], "fps": 10, "loop": False},
+            "jump":       {"frames": [(1,7),(1,8),(1,9),(1,10),(1,11)], "fps": 10, "loop": False},
+            "light":      {"frames": [(0,0),(4,0),(4,0),(0,1)], "fps": 14, "loop": False},
+            "heavy":      {"frames": [(3,0),(3,1),(4,0),(0,0)], "fps": 11, "loop": False},
+            "kick":       {"frames": [(3,0),(3,3),(3,4),(3,5)], "fps": 11, "loop": False},
+            "jump_kick":  {"frames": [(1,8),(4,1),(4,2),(3,3)], "fps": 12, "loop": False},
+            "special1":   {"frames": [(2,0),(2,1),(2,2),(2,3),(2,1),(2,2),(2,3),(2,1),(2,2),(2,3),(2,4),(2,5)], "fps": 16, "loop": False},
+            "special2":   {"frames": [(3,0),(3,1),(3,2),(3,3),(3,4),(3,5)], "fps": 11, "loop": False},
+            "super":      {"frames": [(4,0),(4,1),(4,1),(4,2),(4,3),(4,4),(4,5)], "fps": 10, "loop": False},
+            "hit":        {"frames": [(1,10),(1,5)], "fps": 8, "loop": False},
+            "ko":         {"frames": [(4,2),(4,3),(4,4)], "fps": 7, "loop": False},
+            "win":        {"frames": [(1,8),(0,1),(1,8)], "fps": 6, "loop": True},
+        },
+    )
+
+    # 2. PANO DE PIA (stinky)
+    build_character(
+        "stinky",
+        "Sprite_sheet_of_fighting_character_e6baddc2.png",
+        row_defs=[
+            (54, 145, None),
+            (190, 280, None),
+            (292, 422, None),
+            (462, 558, [962]),  # split win pair
+        ],
+        text_bands=[(0, 54), (144, 190), (278, 319), (420, 468)],
+        row_scales={
+            2: 0.83,
+            3: 0.86,
+        },
+        frame_scales={
+            (0, 7): 1.12, (0, 8): 1.12, (0, 9): 1.12,
+            (0, 10): 1.08, (0, 11): 1.08,
+            (2, 5): 1.0,
+        },
+        anchor_rules={
+            (1, 1): "left_body",
+            (1, 2): "left_body",
+            (1, 4): "left_body",
+            (1, 5): "left_body",
+            (1, 12): "left_body",
+            (2, 4): "left_wide",
+            (3, 1): "left_wide",
+            (3, 2): "left_wide",
+        },
+        anim_map={
+            "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 7, "loop": True},
+            "crouch":     {"frames": [(0,4),(0,5),(0,6)], "fps": 10, "loop": False},
+            "walk":       {"frames": [(0,7),(0,8),(0,9)], "fps": 7, "loop": True},
+            "dash":       {"frames": [(0,7),(0,8),(0,9)], "fps": 13, "loop": True},
+            "retreat":    {"frames": [(0,10),(0,11)], "fps": 7, "loop": True},  # exclude (0,12) which faces left!
+            "jump":       {"frames": [(0,13),(0,14),(0,15),(0,16),(0,17)], "fps": 10, "loop": False},
+            "light":      {"frames": [(1,0),(1,1),(1,2)], "fps": 14, "loop": False},
+            "heavy":      {"frames": [(1,3),(1,4),(1,5)], "fps": 12, "loop": False},
+            "jump_kick":  {"frames": [(1,7),(1,8),(1,9),(1,10)], "fps": 12, "loop": False},
+            "kick":       {"frames": [(1,11),(1,12),(1,13)], "fps": 13, "loop": False},
+            "spin_kick":  {"frames": [(1,15),(1,16),(1,17)], "fps": 12, "loop": False},
+            "charge":     {"frames": [(2,0),(2,1),(2,2),(2,3)], "fps": 9, "loop": False},
+            "special1":   {"frames": [(2,4),(2,4),(2,5)], "fps": 8, "loop": False},
+            "special2":   {"frames": [(2,6),(2,7),(2,8),(2,9)], "fps": 11, "loop": False},
+            "super":      {"frames": [(2,3),(3,1),(3,2),(2,5)], "fps": 7, "loop": False},
+            "hit":        {"frames": [(3,3),(3,4)], "fps": 9, "loop": False},
+            "ko":         {"frames": [(3,4),(3,5),(3,6)], "fps": 7, "loop": False},
+            "win":        {"frames": [(3,7),(3,8),(3,9)], "fps": 5, "loop": True},
+        },
+    )
+
+    # 3. DANILO FIM-DO-RATO (ratmaster)
+    build_character(
+        "ratmaster",
+        "Character_sprite_sheet_attack_poses_43a19280.png",
+        row_defs=[
+            (54, 140, None),
+            (188, 278, [148]),       # split light jab end
+            (315, 420, [154, 621]),  # start below ROWING/RISING/UPPERCUT text!
+            (464, 560, [160, 840]),  # split summon pair & full KO lying frame!
+        ],
+        text_bands=[(0, 52), (140, 188), (277, 315), (420, 464)],
+        row_scales={
+            1: 1.06,  # match idle body height (~82px) during basic attacks
+            2: 1.06,  # match idle body height during specials
+            3: 1.06,  # match idle body height during super/hit/ko
+        },
+        frame_scales={
+            (0, 1): 1.09, (0, 2): 1.03,            # keep all 4 idle frames locked at ~82-83px!
+            (0, 7): 1.14, (0, 8): 1.14, (0, 10): 1.12, # match dash body height to idle
+            (0, 11): 1.06, (0, 12): 1.08, (0, 13): 1.05, (0, 14): 1.06, # match walk/retreat height
+            (2, 7): 1.0,  # Spirit Rat projectile
+            (2, 11): 1.0, # Rising Uppercut (tall with spirit rat)
+            (3, 3): 1.0,  # Epic Summon aura
+            (3, 4): 1.0,  # Giant Spirit Rat Beast
+            (3, 12): 1.0, (3, 13): 1.0, (3, 14): 1.0, # Win frames already 81-84px
+        },
+        anchor_rules={
+            (1, 1): "left_body",
+            (1, 5): "left_body",
+            (1, 6): "left_body",
+            (1, 13): "left_body",
+            (2, 6): "left_body",     # Throw motion
+            (2, 7): "center",        # Spirit Rat projectile
+            (3, 4): "center",        # Spirit Rat Beast
+            (3, 5): "left_body",     # Rat Swarm cast
+        },
+        anim_map={
+            "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 7, "loop": True},
+            "crouch":     {"frames": [(0,4),(0,5),(0,6)], "fps": 10, "loop": False},
+            "dash":       {"frames": [(0,7),(0,8),(0,10)], "fps": 12, "loop": True}, # exclude squeezed (0,9)
+            "walk":       {"frames": [(0,11),(0,12),(0,13),(0,14)], "fps": 9, "loop": True},
+            "retreat":    {"frames": [(0,14),(0,13),(0,12),(0,11)], "fps": 8, "loop": True},
+            "jump":       {"frames": [(0,15),(0,16),(0,17),(0,18),(0,19)], "fps": 10, "loop": False},
+            "light":      {"frames": [(1,0),(1,1),(1,3)], "fps": 14, "loop": False}, # clean jab without sliced (1,2)
+            "heavy":      {"frames": [(1,4),(1,5),(1,6)], "fps": 12, "loop": False},
+            "jump_kick":  {"frames": [(1,8),(1,9),(1,10),(1,11)], "fps": 12, "loop": False},
+            "kick":       {"frames": [(1,12),(1,13),(1,14),(1,15)], "fps": 13, "loop": False},
+            "spin_kick":  {"frames": [(1,16),(1,17),(1,18)], "fps": 12, "loop": False},
+            "special1":   {"frames": [(2,5),(2,6),(2,8)], "fps": 10, "loop": False},
+            "projectile": {"frames": [(2,7)], "fps": 8, "loop": True},
+            "special2":   {"frames": [(2,9),(2,10),(2,11),(2,12),(2,13)], "fps": 12, "loop": False},
+            "super":      {"frames": [(3,1),(3,2),(3,3),(3,5)], "fps": 8, "loop": False},
+            "super_proj": {"frames": [(3,4)], "fps": 8, "loop": True},
+            "hit":        {"frames": [(3,7),(3,8)], "fps": 9, "loop": False},
+            "ko":         {"frames": [(3,8),(3,9),(3,10)], "fps": 7, "loop": False},
+            "win":        {"frames": [(3,12),(3,13),(3,14)], "fps": 5, "loop": True},
+        },
+    )
+
+    # 4. SECÃO (longneck)
+    build_character(
+        "longneck",
+        "Character_sprite_sheet_pixel_art_49514b72.png",
+        row_defs=[
+            (46, 140, [459]),        # clean dash split (no sliced hand!)
+            (184, 276, None),
+            (296, 420, [110]),       # split power charge pair
+            (462, 553, [112]),       # split epic summoning pair
+        ],
+        text_bands=[(0, 45), (140, 184), (276, 297), (420, 462), (553, 576)],
+        anchor_rules={
+            (1, 1): "left_body",
+            (1, 4): "left_body",
+            (1, 5): "left_body",
+            (1, 13): "left_body",
+            (2, 4): "left_wide",
+            (2, 10): "center",
+            (3, 3): "left_wide",
+        },
+        anim_map={
+            "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 7, "loop": True},
+            "crouch":     {"frames": [(0,4),(0,5),(0,6)], "fps": 10, "loop": False},
+            "dash":       {"frames": [(0,7),(0,8),(0,9),(0,10)], "fps": 12, "loop": True},
+            "walk":       {"frames": [(0,11),(0,12),(0,13)], "fps": 9, "loop": True},
+            "retreat":    {"frames": [(0,13),(0,12),(0,11)], "fps": 8, "loop": True},
+            "jump":       {"frames": [(0,14),(0,15),(0,16),(0,17),(0,18)], "fps": 10, "loop": False},
+            "light":      {"frames": [(1,0),(1,1),(1,2)], "fps": 14, "loop": False},
+            "heavy":      {"frames": [(1,3),(1,4),(1,5),(1,6)], "fps": 12, "loop": False},
+            "jump_kick":  {"frames": [(1,7),(1,8),(1,9),(1,10)], "fps": 12, "loop": False},
+            "kick":       {"frames": [(1,11),(1,12),(1,13),(1,14)], "fps": 13, "loop": False},
+            "spin_kick":  {"frames": [(1,15),(1,16),(1,17),(1,18)], "fps": 12, "loop": False},
+            "special1":   {"frames": [(2,3),(2,4),(2,4),(2,5)], "fps": 9, "loop": False},
+            "special2":   {"frames": [(2,6),(2,7),(2,8),(2,9)], "fps": 11, "loop": False},
+            "super":      {"frames": [(3,1),(3,2),(3,3),(3,3),(3,4)], "fps": 7, "loop": False},
+            "super_proj": {"frames": [(3,4)], "fps": 8, "loop": True},
+            "hit":        {"frames": [(3,5),(3,6),(3,7)], "fps": 10, "loop": False},
+            "ko":         {"frames": [(3,8),(3,9)], "fps": 6, "loop": False},
+            "win":        {"frames": [(3,10),(3,11),(3,12)], "fps": 5, "loop": True},
+        },
+    )

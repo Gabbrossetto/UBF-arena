@@ -1,0 +1,324 @@
+// 16-bit Arcade Chiptune / FM Music Sequencer (Web Audio API)
+// Unique looping soundtrack for each stage + character select screen
+
+const NOTE_FREQ = {};
+(function initNotes() {
+  const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  for (let oct = 1; oct <= 7; oct++) {
+    for (let i = 0; i < 12; i++) {
+      const midi = (oct + 1) * 12 + i;
+      NOTE_FREQ[names[i] + oct] = 440 * Math.pow(2, (midi - 69) / 12);
+    }
+  }
+})();
+
+const TRACKS = {
+  // Character Select — Neo Geo arcade groove (Am, 124 BPM)
+  select: {
+    bpm: 124,
+    leadWave: 'square',
+    bassWave: 'triangle',
+    leadVol: 0.055,
+    bassVol: 0.09,
+    drumVol: 0.06,
+    lead: [
+      'A4', null, 'C5', null, 'E5', null, 'D5', 'C5',
+      'B4', null, 'G4', null, 'A4', null, null, null,
+      'A4', null, 'C5', 'E5', 'G5', null, 'E5', 'D5',
+      'C5', null, 'B4', 'G4', 'A4', null, null, null,
+    ],
+    bass: [
+      'A2', null, 'A2', null, 'A2', null, 'G2', null,
+      'G2', null, 'G2', null, 'E2', null, 'G2', null,
+      'F2', null, 'F2', null, 'G2', null, 'G2', null,
+      'E2', null, 'E2', 'G2', 'A2', null, null, null,
+    ],
+    drums: [
+      'K', null, 'H', null, 'S', null, 'H', null,
+      'K', null, 'H', 'K',  'S', null, 'H', null,
+    ],
+  },
+
+  // Oficina do Pano de Pia — 16-bit Garage Rock / Street Funk (Em, 134 BPM)
+  garage: {
+    bpm: 134,
+    leadWave: 'sawtooth',
+    bassWave: 'square',
+    leadVol: 0.062,
+    bassVol: 0.075,
+    drumVol: 0.085,
+    lead: [
+      'E4', 'E4', 'G4', null, 'A4', null, 'B4', 'A4',
+      'G4', 'E4', 'D4', null, 'E4', null, null, null,
+      'E4', 'G4', 'A4', 'B4', 'D5', null, 'B4', 'A4',
+      'G4', 'A4', 'G4', 'E4', 'D4', 'E4', null, null,
+      'C5', null, 'C5', 'B4', 'A4', null, 'G4', null,
+      'B4', null, 'A4', 'G4', 'E4', null, 'D4', null,
+      'E4', 'G4', 'B4', 'E5', 'D5', 'B4', 'A4', 'G4',
+      'A4', 'G4', 'E4', 'D4', 'E4', null, null, null,
+    ],
+    bass: [
+      'E2', null, 'E2', 'E2', 'G2', null, 'A2', null,
+      'E2', null, 'D2', null, 'E2', null, 'B1', null,
+      'E2', null, 'E2', 'G2', 'A2', null, 'B2', null,
+      'G2', null, 'A2', null, 'B2', 'A2', 'G2', 'D2',
+      'C2', null, 'C2', null, 'D2', null, 'D2', null,
+      'E2', null, 'E2', 'G2', 'E2', null, 'D2', null,
+      'C2', null, 'D2', null, 'E2', null, 'G2', null,
+      'A2', null, 'B2', null, 'E2', null, null, null,
+    ],
+    drums: [
+      'K', 'H', 'H', 'K', 'S', 'H', 'K', 'H',
+      'K', 'H', 'K', 'H', 'S', 'H', 'H', 'S',
+    ],
+  },
+
+  // Dojo de Sumô do Kazan — 16-bit Japanese Taiko & Pentatonic In-Sen (Dm, 120 BPM)
+  dojo: {
+    bpm: 120,
+    leadWave: 'triangle',
+    bassWave: 'sawtooth',
+    leadVol: 0.085,
+    bassVol: 0.075,
+    drumVol: 0.11,
+    lead: [
+      'D5', null, 'D5', 'D#5', 'G5', null, 'D#5', 'D5',
+      'C5', null, 'A#4', null, 'A4', null, null, null,
+      'D5', null, 'G5', null, 'A5', null, 'G5', 'D#5',
+      'D5', 'C5', 'A4', 'C5', 'D5', null, null, null,
+      'G5', null, 'G5', 'A5', 'A#5', null, 'A5', 'G5',
+      'D#5', null, 'D5', null, 'C5', null, 'A4', null,
+      'D5', 'D#5', 'G5', 'A5', 'G5', 'D#5', 'D5', 'C5',
+      'A4', null, 'C5', null, 'D5', null, null, null,
+    ],
+    bass: [
+      'D2', null, null, 'D2', 'D2', null, 'A1', null,
+      'A#1', null, null, 'A#1', 'A1', null, 'D2', null,
+      'D2', null, 'G2', null, 'A2', null, 'G2', null,
+      'D2', null, 'C2', null, 'D2', null, 'A1', null,
+      'G2', null, null, 'G2', 'D#2', null, 'D2', null,
+      'C2', null, null, 'C2', 'A1', null, 'A1', null,
+      'D2', null, 'D#2', null, 'G2', null, 'A2', null,
+      'A1', null, 'C2', null, 'D2', null, null, null,
+    ],
+    drums: [
+      'T', null, 'T', 'K', 'S', null, 'T', null,
+      'T', 'K',  'T', null, 'S', 'T', 'K', null,
+    ],
+  },
+
+  // Esgoto do Danilo Fim-do-Rato — 16-bit Dark Sewer Action (Cm Phrygian, 140 BPM)
+  sewer: {
+    bpm: 140,
+    leadWave: 'square',
+    bassWave: 'sawtooth',
+    leadVol: 0.055,
+    bassVol: 0.08,
+    drumVol: 0.085,
+    lead: [
+      'C5', 'C#5', 'C5', 'G4', 'D#5', null, 'C#5', 'C5',
+      'A#4', 'C5', 'G4', null, 'C5', null, null, null,
+      'G4', 'C5', 'D#5', 'F5', 'F#5', 'F5', 'D#5', 'C5',
+      'C#5', null, 'A#4', null, 'G4', null, null, null,
+      'C5', 'G4', 'C#5', 'G4', 'D#5', 'G4', 'F5', 'D#5',
+      'C#5', 'C5', 'A#4', 'G4', 'F4', 'G4', null, null,
+      'G5', null, 'F#5', 'F5', 'D#5', 'C#5', 'C5', 'A#4',
+      'C5', null, 'G4', 'A#4', 'C5', null, null, null,
+    ],
+    bass: [
+      'C2', 'C2', 'C#2', 'C2', 'G2', null, 'F#2', 'F2',
+      'C2', 'C2', 'A#1', 'G1', 'C2', null, 'G1', null,
+      'C2', null, 'D#2', null, 'F2', null, 'F#2', null,
+      'G2', null, 'F2', null, 'D#2', 'C#2', 'C2', 'G1',
+      'C2', 'C2', 'C#2', 'C2', 'D#2', 'D#2', 'F2', 'D#2',
+      'C#2', null, 'A#1', null, 'G1', null, 'G1', null,
+      'C2', null, 'D#2', 'F2', 'F#2', 'F2', 'D#2', 'C#2',
+      'C2', null, 'G1', null, 'C2', null, null, null,
+    ],
+    drums: [
+      'K', 'H', 'S', 'H', 'K', 'K', 'S', 'H',
+      'K', 'H', 'H', 'K', 'S', 'H', 'K', 'S',
+    ],
+  },
+
+  // Fazenda de Soja do Secão — 16-bit Country-Rock / Interior Duel (G Mixolydian, 138 BPM)
+  soybean: {
+    bpm: 138,
+    leadWave: 'square',
+    bassWave: 'triangle',
+    leadVol: 0.06,
+    bassVol: 0.095,
+    drumVol: 0.08,
+    lead: [
+      'G4', 'B4', 'D5', 'E5', 'G5', 'E5', 'D5', 'B4',
+      'C5', 'E5', 'G5', 'E5', 'D5', null, 'B4', null,
+      'G4', 'B4', 'D5', 'F5', 'E5', 'D5', 'B4', 'A4',
+      'G4', 'A4', 'B4', 'D5', 'G4', null, null, null,
+      'C5', 'C5', 'E5', 'G5', 'A5', 'G5', 'E5', 'C5',
+      'B4', 'B4', 'D5', 'G5', 'F5', 'D5', 'B4', 'G4',
+      'A4', 'C5', 'E5', 'D5', 'C5', 'B4', 'A4', 'F#4',
+      'G4', 'B4', 'D5', 'G5', 'G4', null, null, null,
+    ],
+    bass: [
+      'G2', null, 'D3', null, 'G2', null, 'D3', null,
+      'C2', null, 'G2', null, 'D2', null, 'A2', null,
+      'G2', null, 'D3', null, 'F2', null, 'C3', null,
+      'G2', null, 'D2', null, 'G2', null, 'D2', null,
+      'C2', null, 'G2', null, 'C2', null, 'G2', null,
+      'G2', null, 'D3', null, 'G2', null, 'D3', null,
+      'A2', null, 'E3', null, 'D2', null, 'A2', null,
+      'G2', null, 'D2', null, 'G2', null, null, null,
+    ],
+    drums: [
+      'K', null, 'H', 'H', 'S', null, 'H', null,
+      'K', 'K',  'H', null, 'S', null, 'H', 'H',
+    ],
+  },
+};
+
+export class ChiptuneBGM {
+  constructor(audio) {
+    this.audio = audio;
+    this.enabled = true;
+    this.currentTrackId = null;
+    this.step = 0;
+    this._timer = null;
+    this.ducked = false;
+  }
+
+  toggle() {
+    this.enabled = !this.enabled;
+    if (!this.enabled) {
+      this._stopLoop();
+    } else if (this.currentTrackId) {
+      this._startLoop();
+    }
+    return this.enabled;
+  }
+
+  play(trackId) {
+    if (!TRACKS[trackId]) return;
+    if (this.currentTrackId === trackId && this._timer) return;
+    this.currentTrackId = trackId;
+    this.step = 0;
+    this._stopLoop();
+    if (this.enabled) this._startLoop();
+  }
+
+  stop() {
+    this.currentTrackId = null;
+    this._stopLoop();
+  }
+
+  setDucked(val) {
+    this.ducked = val;
+  }
+
+  _stopLoop() {
+    if (this._timer) {
+      clearInterval(this._timer);
+      this._timer = null;
+    }
+  }
+
+  _startLoop() {
+    const track = TRACKS[this.currentTrackId];
+    if (!track) return;
+    const stepMs = (60 / track.bpm / 4) * 1000; // 16th-note arcade sequencer
+    this._stopLoop();
+    this._timer = setInterval(() => this._tick(), stepMs);
+  }
+
+  _tick() {
+    if (!this.enabled || this.audio.muted || !this.audio.ctx) return;
+    if (this.audio.ctx.state !== 'running') return;
+    const track = TRACKS[this.currentTrackId];
+    if (!track) return;
+
+    const volScale = this.ducked ? 0.3 : 1.0;
+    const stepDur = 60 / track.bpm / 4;
+
+    const leadNote = track.lead[this.step % track.lead.length];
+    if (leadNote && NOTE_FREQ[leadNote]) {
+      this._playNote(NOTE_FREQ[leadNote], stepDur * 0.88, track.leadWave, track.leadVol * volScale, 2600);
+    }
+
+    const bassNote = track.bass[this.step % track.bass.length];
+    if (bassNote && NOTE_FREQ[bassNote]) {
+      this._playNote(NOTE_FREQ[bassNote], stepDur * 0.92, track.bassWave, track.bassVol * volScale, 900);
+    }
+
+    const drum = track.drums[this.step % track.drums.length];
+    if (drum) {
+      this._playDrum(drum, track.drumVol * volScale);
+    }
+
+    this.step += 1;
+  }
+
+  _playNote(freq, dur, wave, vol, cutoff) {
+    const ctx = this.audio.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, now);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoff, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.01);
+  }
+
+  _playDrum(type, vol) {
+    const ctx = this.audio.ctx;
+    const now = ctx.currentTime;
+    if (type === 'K' || type === 'T') {
+      // Kick or deep Japanese Taiko
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(type === 'T' ? 125 : 155, now);
+      osc.frequency.exponentialRampToValueAtTime(type === 'T' ? 42 : 36, now + (type === 'T' ? 0.16 : 0.10));
+      gain.gain.setValueAtTime(vol * (type === 'T' ? 1.35 : 1.1), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (type === 'T' ? 0.18 : 0.11));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.19);
+    } else if (type === 'S' || type === 'H') {
+      // Snare or Hi-hat noise burst
+      const dur = type === 'S' ? 0.09 : 0.035;
+      const bufSize = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = type === 'S' ? 'bandpass' : 'highpass';
+      filter.frequency.setValueAtTime(type === 'S' ? 1800 : 6500, now);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(vol * (type === 'S' ? 0.8 : 0.45), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + dur);
+    }
+  }
+}

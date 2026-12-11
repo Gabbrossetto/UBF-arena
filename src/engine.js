@@ -1,0 +1,774 @@
+// Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
+import { Fighter } from './fighter.js';
+import { FighterAI } from './ai.js';
+import { STAGES, drawStageBackground } from './stage.js';
+
+export class GameEngine {
+  constructor(canvas, audio, assets, onMatchEnd) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.audio = audio;
+    this.assets = assets; // { sprites: { id: { data, img } }, portraits: { id: img }, stages: { id: img } }
+    this.onMatchEnd = onMatchEnd;
+
+    this.width = 960;
+    this.height = 540;
+    this.stageWidth = 1280;
+    this.camX = 160;
+    this.shake = 0;
+    this.hitStop = 0;
+    this.superFlash = null; // { timer, name, color, fighter }
+
+    this.time = 0;
+    this.paused = false;
+    this.running = false;
+    this._raf = null;
+    this._lastTs = 0;
+
+    this.keys = new Set();
+    this._bindKeyboard();
+
+    this.particles = [];
+    this.projectiles = [];
+    this.floatingTexts = [];
+    this.banner = null; // { text, subtext, timer, color }
+  }
+
+  _bindKeyboard() {
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        if (this.running) e.preventDefault();
+      }
+      this.keys.add(e.code);
+      if (e.code === 'Escape' && this.running) {
+        this.paused = !this.paused;
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+    });
+  }
+
+  startMatch({ p1Config, p2Config, mode = 'cpu', difficulty = 'normal', stageIndex = 'auto' }) {
+    this.mode = mode;
+    if (stageIndex === 'auto') {
+      this.stage = STAGES.find((s) => s.fighterId === p2Config.id) || STAGES[0];
+    } else {
+      this.stage = STAGES[Number(stageIndex) % STAGES.length] || STAGES[0];
+    }
+    this.ai = mode === 'cpu' ? new FighterAI(difficulty) : null;
+
+    const s1 = this.assets.sprites[p1Config.id];
+    const s2 = this.assets.sprites[p2Config.id];
+
+    this.p1 = new Fighter(1, p1Config, s1.data, s1.img, 420, 1);
+    this.p2 = new Fighter(2, p2Config, s2.data, s2.img, 860, -1);
+
+    this.round = 1;
+    this.paused = false;
+    this._startRound();
+
+    this.running = true;
+    this._lastTs = performance.now();
+    if (this._raf) cancelAnimationFrame(this._raf);
+    this._raf = requestAnimationFrame((ts) => this._loop(ts));
+  }
+
+  stop() {
+    this.running = false;
+    if (this._raf) cancelAnimationFrame(this._raf);
+  }
+
+  _startRound() {
+    this.p1.reset(420, 1);
+    this.p2.reset(860, -1);
+    this.particles = [];
+    this.projectiles = [];
+    this.floatingTexts = [];
+    this.roundTime = 99;
+    this.phase = 'intro'; // intro, fight, ko, round_end, match_end
+    this.phaseTimer = 1.9;
+    this.banner = { text: `ROUND ${this.round}`, subtext: 'READY...', color: '#facc15' };
+    this.audio.roundStart();
+  }
+
+  spawnFloatingText(x, y, text, color = '#93c5fd') {
+    this.floatingTexts.push({
+      x,
+      y: this.stage.floorY + y,
+      text,
+      color,
+      life: 0.65,
+      maxLife: 0.65,
+    });
+  }
+
+  triggerSuperFlash(fighter, moveName) {
+    this.superFlash = {
+      timer: 0.42,
+      name: moveName,
+      color: fighter.config.accent,
+      fighter,
+    };
+    this.hitStop = 0.42;
+    this.audio.superFlash();
+    this.spawnSparks(fighter.x, fighter.y - 85, fighter.config.accent, 26, false);
+  }
+
+  spawnProjectile(owner, spec) {
+    this.projectiles.push({
+      owner,
+      x: owner.x + owner.facing * 52,
+      y: owner.y - 72,
+      vx: owner.facing * spec.speed,
+      facing: owner.facing,
+      spec,
+      life: 2.2,
+      hitDone: false,
+    });
+  }
+
+  spawnSparks(x, y, color, count = 12, isBlock = false) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = (isBlock ? 120 : 180) + Math.random() * 280;
+      this.particles.push({
+        x, y: this.stage.floorY + y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        size: isBlock ? 3 + Math.random() * 3 : 4 + Math.random() * 5,
+        color,
+        life: 0.22 + Math.random() * 0.18,
+        maxLife: 0.35,
+      });
+    }
+  }
+
+  spawnDust(x, y, dir = 0) {
+    for (let i = 0; i < 6; i++) {
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 30,
+        y: this.stage.floorY + y - 4,
+        vx: dir * (40 + Math.random() * 80) + (Math.random() - 0.5) * 60,
+        vy: -20 - Math.random() * 55,
+        size: 6 + Math.random() * 6,
+        color: 'rgba(226, 232, 240, 0.6)',
+        life: 0.28 + Math.random() * 0.15,
+        maxLife: 0.4,
+      });
+    }
+  }
+
+  onKO(winner, loser) {
+    if (this.phase !== 'fight') return;
+    this.phase = 'ko';
+    this.phaseTimer = 2.4;
+    this.hitStop = 0.24;
+    this.shake = 18;
+    this.audio.ko();
+
+    const perfect = winner.hp === winner.config.maxHp;
+    winner.wins += 1;
+    this.banner = {
+      text: 'K.O.!',
+      subtext: perfect ? `PERFECT! ${winner.config.name} VENCE!` : `${winner.config.name} VENCE O ROUND!`,
+      color: '#ef4444',
+    };
+  }
+
+  _readP1Input() {
+    const k = this.keys;
+    return {
+      left:     k.has('KeyA'),
+      right:    k.has('KeyD'),
+      up:       k.has('KeyW'),
+      down:     k.has('KeyS'),
+      light:    k.has('KeyJ') || k.has('KeyF'),
+      heavy:    k.has('KeyK') || k.has('KeyG'),
+      kick:     k.has('KeyL') || k.has('KeyH'),
+      special1: k.has('KeyU') || k.has('KeyR'),
+      special2: k.has('KeyI') || k.has('KeyT'),
+      super:    k.has('KeyO') || k.has('KeyY') || k.has('Space'),
+    };
+  }
+
+  _readP2Input() {
+    const k = this.keys;
+    return {
+      left:     k.has('ArrowLeft'),
+      right:    k.has('ArrowRight'),
+      up:       k.has('ArrowUp'),
+      down:     k.has('ArrowDown'),
+      light:    k.has('Numpad1') || k.has('Digit1'),
+      heavy:    k.has('Numpad2') || k.has('Digit2'),
+      kick:     k.has('Numpad3') || k.has('Digit3'),
+      special1: k.has('Numpad4') || k.has('Digit4'),
+      special2: k.has('Numpad5') || k.has('Digit5'),
+      super:    k.has('Numpad6') || k.has('Digit6') || k.has('Enter'),
+    };
+  }
+
+  _loop(ts) {
+    if (!this.running) return;
+    const dt = Math.min(0.05, (ts - this._lastTs) / 1000);
+    this._lastTs = ts;
+
+    if (!this.paused) {
+      this._update(dt);
+    }
+    this._draw();
+    this._raf = requestAnimationFrame((t) => this._loop(t));
+  }
+
+  _update(dt) {
+    this.time += dt;
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 42);
+
+    if (this.superFlash) {
+      this.superFlash.timer -= dt;
+      if (this.superFlash.timer <= 0) this.superFlash = null;
+    }
+
+    if (this.hitStop > 0) {
+      this.hitStop -= dt;
+      this._updateParticles(dt * 0.35);
+      return;
+    }
+
+    // Round phases
+    const canAct = this.phase === 'fight';
+    if (this.phase === 'intro') {
+      this.phaseTimer -= dt;
+      if (this.phaseTimer < 0.65) {
+        this.banner = { text: 'FIGHT!', subtext: '', color: '#f97316' };
+      }
+      if (this.phaseTimer <= 0) {
+        this.phase = 'fight';
+        this.banner = null;
+      }
+    } else if (this.phase === 'fight') {
+      this.roundTime = Math.max(0, this.roundTime - dt);
+      if (this.roundTime <= 0) {
+        this.phase = 'ko';
+        this.phaseTimer = 2.4;
+        const p1Pct = this.p1.hp / this.p1.config.maxHp;
+        const p2Pct = this.p2.hp / this.p2.config.maxHp;
+        if (p1Pct > p2Pct) {
+          this.p1.wins += 1;
+          this.banner = { text: 'TIME OVER', subtext: `${this.p1.config.name} VENCE!`, color: '#facc15' };
+        } else if (p2Pct > p1Pct) {
+          this.p2.wins += 1;
+          this.banner = { text: 'TIME OVER', subtext: `${this.p2.config.name} VENCE!`, color: '#facc15' };
+        } else {
+          this.banner = { text: 'DRAW GAME', subtext: 'EMPATE!', color: '#94a3b8' };
+        }
+      }
+    } else if (this.phase === 'ko') {
+      this.phaseTimer -= dt;
+      if (this.phaseTimer <= 1.2) {
+        if (this.p1.hp > 0 && this.p2.hp <= 0) { this.p1.state = 'win'; this.p1.setAnim('win'); }
+        if (this.p2.hp > 0 && this.p1.hp <= 0) { this.p2.state = 'win'; this.p2.setAnim('win'); }
+      }
+      if (this.phaseTimer <= 0) {
+        if (this.p1.wins >= 2 || this.p2.wins >= 2) {
+          this.phase = 'match_end';
+          const winner = this.p1.wins >= 2 ? this.p1 : this.p2;
+          this.audio.win();
+          this.banner = {
+            text: `${winner.config.name} WINS!`,
+            subtext: 'VITÓRIA NO TORNEIO K.O.!',
+            color: winner.config.accent,
+          };
+          if (this.onMatchEnd) this.onMatchEnd(winner);
+        } else {
+          this.round += 1;
+          this._startRound();
+        }
+      }
+    }
+
+    const in1 = canAct ? this._readP1Input() : {};
+    const in2 = canAct ? (this.ai ? this.ai.getInput(dt, this.p2, this.p1) : this._readP2Input()) : {};
+
+    this.p1.update(dt, in1, this.p2, this, canAct);
+    this.p2.update(dt, in2, this.p1, this, canAct);
+
+    // Body pushbox separation so fighters don't overlap awkwardly
+    if (this.p1.state !== 'ko' && this.p2.state !== 'ko') {
+      const dx = this.p2.x - this.p1.x;
+      const minSep = 62;
+      if (Math.abs(dx) < minSep && Math.abs(this.p1.y - this.p2.y) < 95) {
+        const push = (minSep - Math.abs(dx)) / 2;
+        const sign = dx >= 0 ? 1 : -1;
+        this.p1.x = Math.max(70, this.p1.x - sign * push);
+        this.p2.x = Math.min(this.stageWidth - 70, this.p2.x + sign * push);
+      }
+    }
+
+    // Melee hit checks
+    if (this.phase === 'fight') {
+      this._checkHit(this.p1, this.p2);
+      this._checkHit(this.p2, this.p1);
+    }
+
+    // Projectiles
+    this._updateProjectiles(dt);
+    this._updateParticles(dt);
+
+    // Smooth camera tracking
+    const midX = (this.p1.x + this.p2.x) / 2;
+    const targetCam = Math.max(0, Math.min(this.stageWidth - this.width, midX - this.width / 2));
+    this.camX += (targetCam - this.camX) * Math.min(1, dt * 8);
+  }
+
+  _rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  _checkHit(attacker, defender) {
+    const hb = attacker.activeHitbox;
+    if (!hb) return;
+    if (this._rectsOverlap(hb, defender.hurtbox)) {
+      // Dash Parry against opponent's Special 1 (long-range / charge special)!
+      if (attacker.currentMoveKey === 'special1' && defender.canDashParry) {
+        attacker.moveHasHit = true;
+        if (attacker.currentMove.bounceOnHit) {
+          attacker.vx = -attacker.facing * 240;
+          attacker.vy = -260;
+        }
+        defender.triggerParry(this);
+        return;
+      }
+      if (defender.takeHit(attacker.currentMove, attacker, this)) {
+        attacker.moveHasHit = true;
+        if (attacker.currentMove.bounceOnHit) {
+          attacker.vx = -attacker.facing * 210;
+          attacker.vy = -250;
+        }
+      }
+    }
+  }
+
+  _updateProjectiles(dt) {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      p.x += p.vx * dt;
+      p.life -= dt;
+
+      if (p.spec.shape === 'toxic_cloud' && Math.random() < 0.65) {
+        this.particles.push({
+          x: p.x - p.facing * 24 + (Math.random() - 0.5) * 18,
+          y: this.stage.floorY + p.y + (Math.random() - 0.5) * 28,
+          vx: -p.facing * (35 + Math.random() * 60),
+          vy: -30 - Math.random() * 45,
+          size: 5 + Math.random() * 6,
+          color: Math.random() < 0.5 ? '#86efac' : '#4ade80',
+          life: 0.28 + Math.random() * 0.16,
+          maxLife: 0.42,
+        });
+      }
+
+      const target = p.owner === this.p1 ? this.p2 : this.p1;
+      const pBox = {
+        x: p.x - p.spec.w / 2,
+        y: p.y - p.spec.h / 2,
+        w: p.spec.w,
+        h: p.spec.h,
+      };
+
+      if (!p.hitDone && this.phase === 'fight' && this._rectsOverlap(pBox, target.hurtbox)) {
+        // Dash Parry against opponent's Special 1 projectile!
+        if (!p.spec.piercing && target.canDashParry) {
+          target.triggerParry(this);
+          this.projectiles.splice(i, 1);
+          continue;
+        }
+        const hitMove = {
+          damage: p.spec.damage,
+          chip: p.spec.chip || 18,
+          knockback: p.spec.knockback || 240,
+          launchY: p.spec.launchY || 0,
+          hitstun: 0.36,
+          powerGain: 16,
+          type: p.spec.piercing ? 'super' : 'special',
+          fxColor: p.spec.color,
+        };
+        if (target.takeHit(hitMove, p.owner, this)) {
+          p.hitDone = true;
+          if (!p.spec.piercing) {
+            this.projectiles.splice(i, 1);
+            continue;
+          }
+        }
+      }
+
+      if (p.life <= 0 || p.x < -120 || p.x > this.stageWidth + 120) {
+        this.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  _updateParticles(dt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 420 * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) this.particles.splice(i, 1);
+    }
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = this.floatingTexts[i];
+      ft.y -= 48 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+    }
+  }
+
+  _draw() {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.width, this.height);
+
+    ctx.save();
+    if (this.shake > 0) {
+      ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+    }
+
+    // 1. Stage
+    const stageImg = this.assets.stages ? this.assets.stages[this.stage.id] : null;
+    drawStageBackground(ctx, this.stage, stageImg, this.width, this.height, this.camX, this.stageWidth);
+
+    // Super Flash dramatic backdrop
+    if (this.superFlash) {
+      ctx.fillStyle = 'rgba(4, 7, 18, 0.72)';
+      ctx.fillRect(0, 0, this.width, this.height);
+      // Speed lines
+      ctx.strokeStyle = this.superFlash.color;
+      ctx.globalAlpha = 0.38;
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 18; i++) {
+        const sy = (i * 31 + this.time * 900) % this.height;
+        ctx.beginPath();
+        ctx.moveTo(0, sy);
+        ctx.lineTo(this.width, sy);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // 2. World space (fighters, projectiles, particles)
+    ctx.save();
+    ctx.translate(-this.camX, 0);
+
+    this.p1.draw(ctx, this.stage.floorY);
+    this.p2.draw(ctx, this.stage.floorY);
+
+    // Draw projectiles
+    for (const p of this.projectiles) {
+      const s = this.assets.sprites[p.owner.config.id];
+      const anim = p.spec.anim ? s.data.animations[p.spec.anim] : null;
+      const frame = anim ? s.data.frames[anim.frames[0]] : null;
+      ctx.save();
+      ctx.translate(p.x, this.stage.floorY + p.y);
+      if (p.spec.shape === 'toxic_cloud') {
+        const pulse = 1 + Math.sin(this.time * 18) * 0.08;
+        ctx.scale(p.facing * pulse, pulse);
+        ctx.shadowColor = '#76e042';
+        ctx.shadowBlur = 18;
+        // Multi-puff toxic gas cloud
+        const puffs = [
+          [-24, 4, 18, '#3f8f29'],
+          [-8, -10, 22, '#5ec934'],
+          [12, 6, 24, '#76e042'],
+          [24, -4, 19, '#a3f75b'],
+          [2, 2, 20, '#86efac'],
+        ];
+        for (const [px, py, r, col] of puffs) {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Dark comic outline dots / toxic bubbles
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(16, -2, 16, -1.2, 1.4);
+        ctx.stroke();
+      } else {
+        ctx.scale(p.facing * (p.spec.scale || 1.4), p.spec.scale || 1.4);
+        ctx.imageSmoothingEnabled = false;
+        if (frame) {
+          ctx.shadowColor = p.spec.color || '#22d3ee';
+          ctx.shadowBlur = 16;
+          ctx.drawImage(s.img, frame.x, frame.y, frame.w, frame.h, -frame.w / 2, -frame.h / 2, frame.w, frame.h);
+        } else {
+          ctx.fillStyle = p.spec.color || '#22d3ee';
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Draw particles
+    for (const pt of this.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+      ctx.restore();
+    }
+
+    // Draw floating guard/chip text
+    for (const ft of this.floatingTexts) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#090d16';
+      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+
+    ctx.restore(); // end world space
+    ctx.restore(); // end shake
+
+    // 3. KOF Arcade HUD
+    this._drawHUD(ctx);
+
+    // 4. Super Move Title Banner
+    if (this.superFlash) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.82)';
+      ctx.fillRect(0, 210, this.width, 76);
+      ctx.fillStyle = this.superFlash.color;
+      ctx.fillRect(0, 210, this.width, 4);
+      ctx.fillRect(0, 282, this.width, 4);
+      ctx.font = 'italic 900 34px "Arial Black", Impact, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = this.superFlash.color;
+      ctx.shadowBlur = 20;
+      ctx.fillText(`★ ${this.superFlash.name} ★`, this.width / 2, 260);
+      ctx.restore();
+    }
+
+    // 5. Round / KO Banner
+    if (this.banner && !this.superFlash) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = 'italic 900 62px "Arial Black", Impact, sans-serif';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#090d16';
+      ctx.strokeText(this.banner.text, this.width / 2, 248);
+      ctx.fillStyle = this.banner.color;
+      ctx.fillText(this.banner.text, this.width / 2, 248);
+
+      if (this.banner.subtext) {
+        ctx.font = 'bold 20px monospace';
+        ctx.lineWidth = 4;
+        ctx.strokeText(this.banner.subtext, this.width / 2, 286);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(this.banner.subtext, this.width / 2, 286);
+      }
+      ctx.restore();
+    }
+
+    // 6. Pause Overlay
+    if (this.paused) {
+      ctx.fillStyle = 'rgba(6, 10, 20, 0.72)';
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'italic 900 44px "Arial Black", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('PAUSADO', this.width / 2, 250);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '16px monospace';
+      ctx.fillText('Pressione ESC para continuar', this.width / 2, 290);
+    }
+  }
+
+  _drawHUD(ctx) {
+    const padX = 24;
+    const barW = 335;
+    const barH = 22;
+    const topY = 26;
+
+    // Portraits
+    this._drawPortrait(ctx, this.p1, padX, 14, false);
+    this._drawPortrait(ctx, this.p2, this.width - padX - 58, 14, true);
+
+    // P1 Health Bar (drains right-to-left toward center)
+    const p1X = padX + 64;
+    this._drawHealthBar(ctx, p1X, topY, barW, barH, this.p1, false);
+
+    // P2 Health Bar (drains left-to-right toward center)
+    const p2X = this.width - padX - 64 - barW;
+    this._drawHealthBar(ctx, p2X, topY, barW, barH, this.p2, true);
+
+    // Center Timer Box
+    const tx = this.width / 2;
+    ctx.save();
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3;
+    ctx.fillRect(tx - 34, 14, 68, 48);
+    ctx.strokeRect(tx - 34, 14, 68, 48);
+    ctx.font = '900 30px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = this.roundTime <= 15 ? '#ef4444' : '#fef08a';
+    ctx.fillText(String(Math.ceil(this.roundTime)).padStart(2, '0'), tx, 49);
+    ctx.restore();
+
+    // Names & Win Orbs
+    ctx.font = 'bold 13px monospace';
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'left';
+    ctx.fillText(this.p1.config.name, p1X, topY + barH + 16);
+    this._drawWinOrbs(ctx, p1X + barW - 34, topY + barH + 11, this.p1.wins);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'right';
+    ctx.fillText(this.p2.config.name, p2X + barW, topY + barH + 16);
+    this._drawWinOrbs(ctx, p2X + 12, topY + barH + 11, this.p2.wins);
+
+    // KOF Power Gauges at bottom
+    this._drawPowerBar(ctx, 28, this.height - 34, 240, 14, this.p1, false);
+    this._drawPowerBar(ctx, this.width - 28 - 240, this.height - 34, 240, 14, this.p2, true);
+
+    // Combo counters
+    if (this.p1.comboCount >= 2) {
+      this._drawCombo(ctx, 50, 138, this.p1.comboCount, this.p1.config.accent, 'left');
+    }
+    if (this.p2.comboCount >= 2) {
+      this._drawCombo(ctx, this.width - 50, 138, this.p2.comboCount, this.p2.config.accent, 'right');
+    }
+  }
+
+  _drawPortrait(ctx, fighter, x, y, flip) {
+    const img = this.assets.portraits[fighter.config.id];
+    ctx.save();
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(x, y, 58, 58);
+    if (img) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + 2, y + 2, 54, 54);
+      ctx.clip();
+      if (flip) {
+        ctx.translate(x + 58, y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, 2, 2, 54, 54);
+      } else {
+        ctx.drawImage(img, x + 2, y + 2, 54, 54);
+      }
+      ctx.restore();
+    }
+    ctx.strokeStyle = fighter.config.accent;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(x, y, 58, 58);
+    ctx.restore();
+  }
+
+  _drawHealthBar(ctx, x, y, w, h, fighter, flip) {
+    const pct = Math.max(0, fighter.hp / fighter.config.maxHp);
+    const dispPct = Math.max(0, fighter.displayHp / fighter.config.maxHp);
+
+    ctx.save();
+    ctx.fillStyle = '#1e1b2e';
+    ctx.fillRect(x, y, w, h);
+
+    // Red damage-trail bar
+    ctx.fillStyle = '#dc2626';
+    if (!flip) {
+      ctx.fillRect(x + w * (1 - dispPct), y + 2, w * dispPct, h - 4);
+    } else {
+      ctx.fillRect(x, y + 2, w * dispPct, h - 4);
+    }
+
+    // Active golden-green KOF HP bar
+    const grad = ctx.createLinearGradient(0, y, 0, y + h);
+    if (pct < 0.25) {
+      grad.addColorStop(0, '#f97316');
+      grad.addColorStop(1, '#b91c1c');
+    } else {
+      grad.addColorStop(0, '#fde047');
+      grad.addColorStop(1, '#22c55e');
+    }
+    ctx.fillStyle = grad;
+    if (!flip) {
+      ctx.fillRect(x + w * (1 - pct), y + 2, w * pct, h - 4);
+    } else {
+      ctx.fillRect(x, y + 2, w * pct, h - 4);
+    }
+
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  _drawWinOrbs(ctx, x, y, wins) {
+    for (let i = 0; i < 2; i++) {
+      ctx.beginPath();
+      ctx.arc(x + i * 18, y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = i < wins ? '#facc15' : '#1e293b';
+      ctx.fill();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  _drawPowerBar(ctx, x, y, w, h, fighter, flip) {
+    const stocks = Math.floor(fighter.power / 100);
+    const rem = (fighter.power % 100) / 100;
+    const fillPct = stocks >= 3 ? 1 : rem;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(x, y, w, h);
+
+    const grad = ctx.createLinearGradient(x, y, x + w, y);
+    grad.addColorStop(0, '#0284c7');
+    grad.addColorStop(1, stocks >= 1 ? '#38bdf8' : '#0369a1');
+    ctx.fillStyle = grad;
+    if (!flip) {
+      ctx.fillRect(x + 2, y + 2, (w - 4) * fillPct, h - 4);
+    } else {
+      const fw = (w - 4) * fillPct;
+      ctx.fillRect(x + w - 2 - fw, y + 2, fw, h - 4);
+    }
+
+    ctx.strokeStyle = stocks >= 1 ? '#38bdf8' : '#475569';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.font = 'bold 12px monospace';
+    ctx.fillStyle = fighter.powerUpTimer > 0 ? '#fde047' : (stocks >= 1 ? '#fde047' : '#94a3b8');
+    ctx.textAlign = flip ? 'right' : 'left';
+    const baseLabel = stocks >= 1 ? `POWER MAX x${stocks} [SUPER PRONTO!]` : `POWER ${Math.floor(fighter.power)}%`;
+    const label = fighter.powerUpTimer > 0
+      ? `★ POWER UP +30% (${Math.ceil(fighter.powerUpTimer)}s) ★`
+      : baseLabel;
+    ctx.fillText(label, flip ? x + w : x, y - 6);
+    ctx.restore();
+  }
+
+  _drawCombo(ctx, x, y, count, color, align) {
+    ctx.save();
+    ctx.textAlign = align;
+    ctx.font = 'italic 900 32px "Arial Black", sans-serif';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#090d16';
+    ctx.strokeText(`${count} HITS!`, x, y);
+    ctx.fillStyle = color;
+    ctx.fillText(`${count} HITS!`, x, y);
+    ctx.restore();
+  }
+}
