@@ -265,6 +265,7 @@ def build_portraits():
         "ratmaster": (os.path.join(UPLOAD_DIR, "Fighter_character_sprite_sheet_t…_49d76f2e.png"), (92, 22, 280, 250)),
         "longneck": (os.path.join(UPLOAD_DIR, "Fighter_character_sprite_sheet_t…_6414a691.png"), (125, 32, 310, 260)),
         "jobson": ("/home/antigravity/upload/e10d5631-f3be-43f4-a1f9-8520dc0c9f72/Character_holding_basketball_015c2e18.png", (335, 16, 655, 336)),
+        "superautista": ("/home/antigravity/upload/a1696f87-df9a-4035-8bd9-9900c775a93a/Fighting_game_character_selectio…_25d26dad.png", (345, 20, 655, 330)),
     }
     for cid, (fpath, box) in turnarounds.items():
         img = Image.open(fpath)
@@ -768,5 +769,55 @@ if __name__ == "__main__":
             "hit":        {"frames": [(3,5),(3,6)], "fps": 9, "loop": False},
             "ko":         {"frames": [(3,7),(3,8),(3,9)], "fps": 7, "loop": False},
             "win":        {"frames": [(3,10),(3,11),(3,12),(3,13)], "fps": 6, "loop": True},
+        },
+    )
+
+    # 6. SUPER AUTISTA (Cordão Bumerangue & Impulso Sensorial)
+    build_character(
+        "superautista",
+        "/home/antigravity/upload/a1696f87-df9a-4035-8bd9-9900c775a93a/Character_animations_for_game_de…_e4b2ca75.png",
+        row_defs=[
+            (20, 74, None),   # 0 idle, 1..2 walk, 3..5 dash
+            (84, 138, None),  # 0..2 boomerang throw, 3 spinning lanyard
+            (146, 202, None), # 0..1 super charge, 2..3 dash punch, 4 burst, 5 land
+            (210, 265, None), # 0..3 win celebration
+            (275, 326, None), # 0..3 punch (guard, jab, heavy, straight)
+            (336, 389, None), # 0..3 kick
+            (390, 452, None), # 0..3 uppercut
+            (457, 513, None), # 0..4 jump
+            (525, 572, None), # 0..2 hit & knockback
+        ],
+        anchor_rules={
+            (1, 2): "left_body",
+            (2, 3): "left_body",
+            (4, 1): "left_body",
+            (4, 2): "left_body",
+            (4, 3): "left_body",
+            (5, 1): "left_body",
+            (5, 2): "left_body",
+            (5, 3): "left_body",
+        },
+        extra_crops={
+            "lanyard_spin": {"box": (310, 86, 382, 132), "scale": 1.0, "anchor": "center"},
+            "ko_lying":     {"box": (305, 538, 392, 575), "scale": 1.0, "anchor": "center"},
+        },
+        anim_map={
+            "idle":       {"frames": [(0,0),(0,1),(0,0),(3,0)], "fps": 6, "loop": True},
+            "walk":       {"frames": [(0,1),(0,2),(0,3)], "fps": 9, "loop": True},
+            "retreat":    {"frames": [(0,2),(0,1)], "fps": 7, "loop": True},
+            "dash":       {"frames": [(0,3),(0,4),(0,5)], "fps": 13, "loop": True},
+            "crouch":     {"frames": [(6,0),(7,0)], "fps": 10, "loop": False},
+            "jump":       {"frames": [(7,0),(7,1),(7,2),(7,3),(7,4)], "fps": 10, "loop": False},
+            "light":      {"frames": [(4,0),(4,1),(4,0)], "fps": 14, "loop": False},
+            "heavy":      {"frames": [(4,0),(4,2),(4,3),(4,0)], "fps": 12, "loop": False},
+            "kick":       {"frames": [(5,0),(5,1),(5,2),(5,3)], "fps": 13, "loop": False},
+            "jump_kick":  {"frames": [(7,1),(5,1),(5,2),(7,3)], "fps": 12, "loop": False},
+            "special1":   {"frames": [(1,0),(1,1),(1,2),(1,2)], "fps": 12, "loop": False},
+            "projectile": {"frames": ["lanyard_spin"], "fps": 8, "loop": True},
+            "special2":   {"frames": [(6,0),(6,1),(6,2),(6,3)], "fps": 12, "loop": False},
+            "super":      {"frames": [(2,0),(2,1),(2,2),(2,3),(2,3),(2,5)], "fps": 9, "loop": False},
+            "hit":        {"frames": [(8,0),(8,1)], "fps": 9, "loop": False},
+            "ko":         {"frames": [(8,1),(8,2),"ko_lying"], "fps": 7, "loop": False},
+            "win":        {"frames": [(3,0),(3,1),(3,2),(3,3),(3,2),(3,3)], "fps": 6, "loop": True},
         },
     )

@@ -567,6 +567,30 @@ export class GameEngine {
   _updateProjectiles(dt) {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
+      if (p.spec.boomerang) {
+        const decel = p.spec.decel || 1150;
+        if (!p.returning) {
+          p.vx -= p.facing * decel * dt;
+          if (p.vx * p.facing <= 0) {
+            p.returning = true;
+            p.hitDone = false; // can hit again on the return trip!
+          }
+        } else {
+          // Home smoothly back toward owner
+          const tx = p.owner.x;
+          const ty = p.owner.y - 78;
+          const dx = tx - p.x;
+          const dy = ty - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 42) {
+            this.projectiles.splice(i, 1);
+            continue;
+          }
+          const retSpeed = (p.spec.speed || 580) * 1.05;
+          p.vx = (dx / dist) * retSpeed;
+          p.vy = (dy / dist) * retSpeed;
+        }
+      }
       p.x += p.vx * dt;
       if (p.vy) p.y += p.vy * dt;
       if (p.spec.spin) p.angle = (p.angle || 0) + p.spec.spin * dt;
@@ -612,7 +636,7 @@ export class GameEngine {
         };
         if (target.takeHit(hitMove, p.owner, this)) {
           p.hitDone = true;
-          if (!p.spec.piercing) {
+          if (!p.spec.piercing && !p.spec.boomerang) {
             this.projectiles.splice(i, 1);
             continue;
           }

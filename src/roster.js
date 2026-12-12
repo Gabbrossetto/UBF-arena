@@ -113,5 +113,27 @@ export const ROSTER = [
       special2: { name: 'Enterrada Ascendente',   damage: 118, chip: 16, startup: 0.08, active: 0.20, recovery: 0.28, range: 114, height: 160, knockback: 215, launchY: -490, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#38bdf8', dashX: 145, dashY: -390 },
       super:    { name: 'ESTRELA DE DAVI GIGANTE',damage: 255, chip: 42, startup: 0.22, active: 0.20, recovery: 0.30, range: 120, height: 130, knockback: 400, launchY: -380, hitstun: 0.58, powerCost: 100, type: 'super', fxColor: '#fde047', projectile: { anim: 'super_proj', speed: 540, w: 160, h: 155, scale: 1.6, damage: 255, chip: 42, knockback: 400, launchY: -380, color: '#fde047', piercing: true, spin: 3.5 } },
     }
+  },
+  {
+    id: 'superautista',
+    name: 'SUPER AUTISTA',
+    subtitle: 'Guardião do Hiperfoco',
+    accent: '#facc15',
+    accentDark: '#a16207',
+    scale: 3.45,
+    maxHp: 1020,
+    walkSpeed: 235,
+    dashSpeed: 490,
+    jumpForce: 700,
+    archetype: 'brawler',
+    moves: {
+      light:    { name: 'Soco Rápido',        damage: 44,  chip: 0,  startup: 0.06, active: 0.10, recovery: 0.13, range: 100, height: 72, knockback: 130, hitstun: 0.22, powerGain: 10, type: 'mid' },
+      heavy:    { name: 'Soco Forte',         damage: 88,  chip: 6,  startup: 0.12, active: 0.15, recovery: 0.21, range: 124, height: 78, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 110 },
+      kick:     { name: 'Chute Arco-Íris',    damage: 72,  chip: 5,  startup: 0.09, active: 0.14, recovery: 0.18, range: 118, height: 86, knockback: 190, hitstun: 0.28, powerGain: 14, type: 'mid' },
+      jump_kick:{ name: 'Voadora Foco Total', damage: 66,  chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 100, height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
+      special1: { name: 'Cordão Bumerangue',  damage: 72,  chip: 16, startup: 0.14, active: 0.14, recovery: 0.22, range: 90,  height: 75, knockback: 185, hitstun: 0.34, powerGain: 16, type: 'special', fxColor: '#facc15', projectile: { anim: 'projectile', boomerang: true, decel: 1180, spin: 18, speed: 620, w: 72, h: 52, scale: 1.75, damage: 72, chip: 16, knockback: 185, color: '#facc15' } },
+      special2: { name: 'Uppercut Sensorial', damage: 120, chip: 16, startup: 0.08, active: 0.20, recovery: 0.28, range: 116, height: 165, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -400 },
+      super:    { name: 'IMPULSO SENSORIAL',  damage: 260, chip: 42, startup: 0.26, active: 0.46, recovery: 0.28, range: 155, height: 125, knockback: 430, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#facc15', sustainDashX: 760 },
+    }
   }
 ];
