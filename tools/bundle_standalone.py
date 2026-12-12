@@ -12,6 +12,13 @@ os.makedirs(DIST, exist_ok=True)
 
 CHAR_IDS = ["stinky", "kazan", "ratmaster", "longneck"]
 STAGE_IDS = ["garage", "dojo", "sewer", "soybean"]
+MUSIC_IDS = ["select", "garage", "dojo", "sewer", "soybean"]
+AUDIO_MIMES = {
+    "m4a": "audio/mp4",
+    "mp3": "audio/mpeg",
+    "ogg": "audio/ogg",
+    "wav": "audio/wav",
+}
 
 
 def b64_file(path, mime):
@@ -27,7 +34,7 @@ def strip_esm(js_code):
 
 
 def build():
-    embedded = {"sprites": {}, "portraits": {}, "stages": {}}
+    embedded = {"sprites": {}, "portraits": {}, "stages": {}, "music": {}}
     for cid in CHAR_IDS:
         with open(os.path.join(ROOT, "assets", "sprites", f"{cid}.json")) as f:
             j = json.load(f)
@@ -42,6 +49,14 @@ def build():
         embedded["stages"][sid] = b64_file(
             os.path.join(ROOT, "assets", "stages", f"{sid}.jpg"), "image/jpeg"
         )
+    music_dir = os.path.join(ROOT, "assets", "music")
+    for mid in MUSIC_IDS:
+        for ext, mime in AUDIO_MIMES.items():
+            mpath = os.path.join(music_dir, f"{mid}.{ext}")
+            if os.path.isfile(mpath):
+                embedded["music"][mid] = b64_file(mpath, mime)
+                print(f"  Embedded music: {mid}.{ext}")
+                break
 
     with open(os.path.join(ROOT, "index.html")) as f:
         html = f.read()
