@@ -110,14 +110,14 @@ export class ArcadeAudio {
     this._tone(120, 28, 0.52, 'square', 0.18, 0.06);
   }
   visceralExplosion() {
-    // Deep meaty splat + wet crunch + bone crackle
-    this._noise(0.55, 0.38, 360);
-    this._noise(0.28, 0.30, 1450, 0.03);
-    this._noise(0.20, 0.26, 2600, 0.09);
-    this._tone(140, 26, 0.50, 'sawtooth', 0.28);
-    this._tone(95, 22, 0.58, 'triangle', 0.26, 0.04);
-    this._tone(340, 85, 0.14, 'square', 0.15, 0.07);
-    this._tone(260, 60, 0.18, 'square', 0.13, 0.15);
+    // Deep meaty splat + wet crunch + bone crackle (+50% louder!)
+    this._noise(0.55, 0.57, 360);
+    this._noise(0.28, 0.45, 1450, 0.03);
+    this._noise(0.20, 0.39, 2600, 0.09);
+    this._tone(140, 26, 0.50, 'sawtooth', 0.42);
+    this._tone(95, 22, 0.58, 'triangle', 0.39, 0.04);
+    this._tone(340, 85, 0.14, 'square', 0.23, 0.07);
+    this._tone(260, 60, 0.18, 'square', 0.20, 0.15);
   }
   async playCustomSuperKO() {
     if (this.muted) return;

@@ -367,7 +367,9 @@ export class GameEngine {
       this.shake = 28;
       this.spawnVisceralExplosion(loser.x, loser.y - 82, winner.facing);
       this.audio.visceralExplosion();
-      this.audio.playCustomSuperKO();
+      if (winner.wins >= 2) {
+        this.audio.playCustomSuperKO();
+      }
       this.banner = {
         text: 'BRUTAL K.O.!',
         subtext: perfect ? `PERFECT! ${winner.config.name} EXTERMINOU O RIVAL!` : `${winner.config.name} FINALIZOU COM SUPER!`,
