@@ -31,6 +31,7 @@ export class GameEngine {
     this.particles = [];
     this.projectiles = [];
     this.floatingTexts = [];
+    this.groundWaves = [];
     this.banner = null; // { text, subtext, timer, color }
   }
 
@@ -172,6 +173,71 @@ export class GameEngine {
         color: 'rgba(226, 232, 240, 0.6)',
         life: 0.28 + Math.random() * 0.15,
         maxLife: 0.4,
+      });
+    }
+  }
+
+  spawnGroundSlam(x, isSuper = false) {
+    this.shake = Math.max(this.shake, isSuper ? 26 : 13);
+    if (isSuper) {
+      this.audio.ko();
+      this.hitStop = Math.max(this.hitStop, 0.08);
+    } else {
+      this.audio.hitHeavy();
+    }
+
+    // Expanding seismic floor shockwaves & crater cracks
+    const rings = isSuper ? 3 : 1;
+    for (let i = 0; i < rings; i++) {
+      this.groundWaves.push({
+        x,
+        y: this.stage.floorY + 2,
+        r: 22 + i * 24,
+        maxR: isSuper ? 220 + i * 55 : 135,
+        color: i === 0 ? '#fde047' : '#f97316',
+        life: isSuper ? 0.55 + i * 0.08 : 0.36,
+        maxLife: isSuper ? 0.55 + i * 0.08 : 0.36,
+        crater: i === 0 && isSuper,
+      });
+    }
+
+    // Flying rock / floor debris chunks that spin and bounce!
+    const rockColors = ['#78716c', '#57534e', '#a8a29e', '#92400e', '#44403c', '#d6d3d1'];
+    const chunkCount = isSuper ? 38 : 16;
+    for (let i = 0; i < chunkCount; i++) {
+      const side = (Math.random() - 0.5) * 2;
+      const spdX = side * (80 + Math.random() * (isSuper ? 360 : 200));
+      const spdY = -(220 + Math.random() * (isSuper ? 480 : 280));
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * (isSuper ? 110 : 60),
+        y: this.stage.floorY - 2 - Math.random() * 10,
+        vx: spdX,
+        vy: spdY,
+        gravity: 1350,
+        bounce: 0.38,
+        size: (isSuper ? 7 : 5) + Math.random() * (isSuper ? 11 : 6),
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 16,
+        isDebris: true,
+        color: rockColors[Math.floor(Math.random() * rockColors.length)],
+        life: (isSuper ? 0.75 : 0.5) + Math.random() * 0.45,
+        maxLife: isSuper ? 1.15 : 0.85,
+      });
+    }
+
+    // Thick sideways dust & ember shock plume
+    const dustCount = isSuper ? 24 : 10;
+    for (let i = 0; i < dustCount; i++) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 80,
+        y: this.stage.floorY - 4,
+        vx: dir * (120 + Math.random() * (isSuper ? 300 : 160)),
+        vy: -(45 + Math.random() * (isSuper ? 160 : 90)),
+        size: (isSuper ? 12 : 8) + Math.random() * 12,
+        color: Math.random() < 0.25 ? 'rgba(251, 146, 60, 0.75)' : 'rgba(214, 211, 209, 0.72)',
+        life: 0.4 + Math.random() * 0.3,
+        maxLife: 0.65,
       });
     }
   }
@@ -432,9 +498,20 @@ export class GameEngine {
       const pt = this.particles[i];
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
-      pt.vy += 420 * dt;
+      pt.vy += (pt.gravity || 420) * dt;
+      if (pt.rot !== undefined && pt.vrot) pt.rot += pt.vrot * dt;
+      if (pt.bounce && pt.y >= this.stage.floorY + 2) {
+        pt.y = this.stage.floorY + 2;
+        pt.vy = -Math.abs(pt.vy) * pt.bounce;
+        pt.vx *= 0.72;
+      }
       pt.life -= dt;
       if (pt.life <= 0) this.particles.splice(i, 1);
+    }
+    for (let i = this.groundWaves.length - 1; i >= 0; i--) {
+      const gw = this.groundWaves[i];
+      gw.life -= dt;
+      if (gw.life <= 0) this.groundWaves.splice(i, 1);
     }
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
       const ft = this.floatingTexts[i];
@@ -534,12 +611,46 @@ export class GameEngine {
       ctx.restore();
     }
 
-    // Draw particles
+    // Draw seismic floor shockwaves & crater cracks
+    for (const gw of this.groundWaves) {
+      const prog = 1 - Math.max(0, gw.life / gw.maxLife);
+      const r = gw.r + (gw.maxR - gw.r) * prog;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - prog);
+      if (gw.crater) {
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 3;
+        for (let c = 0; c < 8; c++) {
+          const ang = (c / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(gw.x, gw.y);
+          ctx.lineTo(gw.x + Math.cos(ang) * 92, gw.y + Math.sin(ang) * 20);
+          ctx.stroke();
+        }
+      }
+      ctx.strokeStyle = gw.color;
+      ctx.lineWidth = 6 * (1 - prog * 0.6);
+      ctx.beginPath();
+      ctx.ellipse(gw.x, gw.y, r, r * 0.22, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw particles & rotating rock debris
     for (const pt of this.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
-      ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+      if (pt.isDebris) {
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot || 0);
+        ctx.fillRect(-pt.size / 2, -pt.size * 0.38, pt.size, pt.size * 0.76);
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-pt.size / 2, -pt.size * 0.38, pt.size, pt.size * 0.76);
+      } else {
+        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+      }
       ctx.restore();
     }
 

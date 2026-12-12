@@ -1077,16 +1077,16 @@ const ROSTER = [
     accent: '#f97316',
     accentDark: '#7c2d12',
     scale: 2.35,
-    maxHp: 1050,
+    maxHp: 950,
     walkSpeed: 215,
     dashSpeed: 430,
     jumpForce: 670,
     archetype: 'brawler',
     moves: {
-      light:    { name: 'Jab de Graxa',          damage: 45,  chip: 0,  startup: 0.07, active: 0.11, recovery: 0.14, range: 98,  height: 70, knockback: 130, hitstun: 0.22, powerGain: 10, type: 'mid' },
-      heavy:    { name: 'Direto de Oficina',     damage: 85,  chip: 5,  startup: 0.13, active: 0.14, recovery: 0.22, range: 118, height: 75, knockback: 230, hitstun: 0.32, powerGain: 16, type: 'mid' },
-      kick:     { name: 'Chute de Botina',       damage: 70,  chip: 4,  startup: 0.10, active: 0.13, recovery: 0.19, range: 112, height: 85, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid' },
-      jump_kick:{ name: 'Voadora Mecânica',      damage: 65,  chip: 0,  startup: 0.07, active: 0.22, recovery: 0.12, range: 96,  height: 75, knockback: 165, hitstun: 0.26, powerGain: 12, type: 'high' },
+      light:    { name: 'Jab de Graxa',            damage: 45,  chip: 0,  startup: 0.07, active: 0.11, recovery: 0.14, range: 98,  height: 70, knockback: 130, hitstun: 0.22, powerGain: 10, type: 'mid' },
+      heavy:    { name: 'Direto de Oficina',       damage: 85,  chip: 5,  startup: 0.13, active: 0.14, recovery: 0.22, range: 118, height: 75, knockback: 230, hitstun: 0.32, powerGain: 16, type: 'mid' },
+      kick:     { name: 'Chute de Botina',         damage: 70,  chip: 4,  startup: 0.10, active: 0.13, recovery: 0.19, range: 112, height: 85, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid' },
+      jump_kick:{ name: 'Voadora Mecânica',        damage: 65,  chip: 0,  startup: 0.07, active: 0.22, recovery: 0.12, range: 96,  height: 75, knockback: 165, hitstun: 0.26, powerGain: 12, type: 'high' },
       special1: { name: 'Arremesso de Ferramenta', damage: 105, chip: 24, startup: 0.13, active: 0.14, recovery: 0.22, range: 95, height: 80, knockback: 250, hitstun: 0.36, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'tools', randomFrame: true, spin: 14, speed: 560, w: 54, h: 54, scale: 1.85, damage: 105, chip: 24, knockback: 250, color: '#f97316' } },
       special2: { name: 'Gancho de Fuligem',       damage: 120, chip: 16, startup: 0.09, active: 0.20, recovery: 0.30, range: 115, height: 155, knockback: 220, launchY: -470, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#f97316', dashX: 140, dashY: -360 },
       super:    { name: 'CHUVA DE FERRAMENTAS',    damage: 245, chip: 38, startup: 0.20, active: 0.32, recovery: 0.30, range: 180, height: 130, knockback: 340, launchY: -320, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#fb923c', projectile: { anim: 'tools', randomFrame: true, spin: 18, volley: 5, speed: 630, w: 54, h: 54, scale: 1.9, damage: 64, chip: 12, knockback: 210, launchY: -220, color: '#fb923c', isSuper: true } },
@@ -1110,8 +1110,8 @@ const ROSTER = [
       kick:     { name: 'Pisão Esmagador',  damage: 84,  chip: 6,  startup: 0.11, active: 0.16, recovery: 0.21, range: 138, height: 85, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'low', fxColor: '#f59e0b', groundWave: true },
       jump_kick:{ name: 'Mergulho Pesado',  damage: 78,  chip: 0,  startup: 0.08, active: 0.24, recovery: 0.14, range: 112, height: 85, knockback: 195, hitstun: 0.30, powerGain: 14, type: 'high', fxColor: '#fbbf24' },
       special1: { name: 'Bola Giratória',   damage: 135, chip: 22, startup: 0.09, active: 0.54, recovery: 0.22, range: 118, height: 100, knockback: 340, launchY: -240, hitstun: 0.44, powerGain: 24, type: 'special', fxColor: '#fbbf24', sustainDashX: 620, bounceOnHit: true },
-      special2: { name: 'Salto Sísmico',    damage: 130, chip: 22, startup: 0.14, active: 0.26, recovery: 0.28, range: 150, height: 120, knockback: 270, launchY: -440, hitstun: 0.44, powerGain: 22, type: 'special', fxColor: '#f59e0b', dashX: 220, dashY: -420, groundWave: true },
-      super:    { name: 'BARRIGADA SUPREMA',damage: 265, chip: 42, startup: 0.18, active: 0.48, recovery: 0.32, range: 205, height: 115, knockback: 420, launchY: -400, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#f97316', sustainDashX: 560, dashY: -260, groundWave: true },
+      special2: { name: 'Salto Sísmico',    damage: 130, chip: 22, startup: 0.14, active: 0.26, recovery: 0.28, range: 150, height: 120, knockback: 270, launchY: -440, hitstun: 0.44, powerGain: 22, type: 'special', fxColor: '#f59e0b', dashX: 220, dashY: -420, groundWave: true, slamOnLand: true },
+      super:    { name: 'BARRIGADA SUPREMA',damage: 265, chip: 42, startup: 0.18, active: 0.48, recovery: 0.32, range: 215, height: 120, knockback: 440, launchY: -420, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#f97316', sustainDashX: 560, dashY: -310, groundWave: true, slamOnLand: true },
     }
   },
   {
@@ -1346,6 +1346,7 @@ class Fighter {
     this.stateTimer = 0;
     this.moveHasHit = false;
     this.moveSpawnedProj = false;
+    this.moveHasSlammed = false;
     this.setAnim(moveKey, true);
 
     if (move.dashX) this.vx = this.facing * move.dashX;
@@ -1654,6 +1655,10 @@ class Fighter {
       if (this.y >= 0) {
         this.y = 0;
         this.vy = 0;
+        if (this.state === 'attack' && this.currentMove && this.currentMove.slamOnLand && !this.moveHasSlammed) {
+          this.moveHasSlammed = true;
+          engine.spawnGroundSlam(this.x + this.facing * 16, this.currentMove.type === 'super');
+        }
         if (this.state === 'jump' || (this.state === 'attack' && this.currentMoveKey === 'jump_kick')) {
           this.state = 'idle';
           this.currentMove = null;
@@ -1955,6 +1960,7 @@ class GameEngine {
     this.particles = [];
     this.projectiles = [];
     this.floatingTexts = [];
+    this.groundWaves = [];
     this.banner = null; // { text, subtext, timer, color }
   }
 
@@ -2096,6 +2102,71 @@ class GameEngine {
         color: 'rgba(226, 232, 240, 0.6)',
         life: 0.28 + Math.random() * 0.15,
         maxLife: 0.4,
+      });
+    }
+  }
+
+  spawnGroundSlam(x, isSuper = false) {
+    this.shake = Math.max(this.shake, isSuper ? 26 : 13);
+    if (isSuper) {
+      this.audio.ko();
+      this.hitStop = Math.max(this.hitStop, 0.08);
+    } else {
+      this.audio.hitHeavy();
+    }
+
+    // Expanding seismic floor shockwaves & crater cracks
+    const rings = isSuper ? 3 : 1;
+    for (let i = 0; i < rings; i++) {
+      this.groundWaves.push({
+        x,
+        y: this.stage.floorY + 2,
+        r: 22 + i * 24,
+        maxR: isSuper ? 220 + i * 55 : 135,
+        color: i === 0 ? '#fde047' : '#f97316',
+        life: isSuper ? 0.55 + i * 0.08 : 0.36,
+        maxLife: isSuper ? 0.55 + i * 0.08 : 0.36,
+        crater: i === 0 && isSuper,
+      });
+    }
+
+    // Flying rock / floor debris chunks that spin and bounce!
+    const rockColors = ['#78716c', '#57534e', '#a8a29e', '#92400e', '#44403c', '#d6d3d1'];
+    const chunkCount = isSuper ? 38 : 16;
+    for (let i = 0; i < chunkCount; i++) {
+      const side = (Math.random() - 0.5) * 2;
+      const spdX = side * (80 + Math.random() * (isSuper ? 360 : 200));
+      const spdY = -(220 + Math.random() * (isSuper ? 480 : 280));
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * (isSuper ? 110 : 60),
+        y: this.stage.floorY - 2 - Math.random() * 10,
+        vx: spdX,
+        vy: spdY,
+        gravity: 1350,
+        bounce: 0.38,
+        size: (isSuper ? 7 : 5) + Math.random() * (isSuper ? 11 : 6),
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 16,
+        isDebris: true,
+        color: rockColors[Math.floor(Math.random() * rockColors.length)],
+        life: (isSuper ? 0.75 : 0.5) + Math.random() * 0.45,
+        maxLife: isSuper ? 1.15 : 0.85,
+      });
+    }
+
+    // Thick sideways dust & ember shock plume
+    const dustCount = isSuper ? 24 : 10;
+    for (let i = 0; i < dustCount; i++) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 80,
+        y: this.stage.floorY - 4,
+        vx: dir * (120 + Math.random() * (isSuper ? 300 : 160)),
+        vy: -(45 + Math.random() * (isSuper ? 160 : 90)),
+        size: (isSuper ? 12 : 8) + Math.random() * 12,
+        color: Math.random() < 0.25 ? 'rgba(251, 146, 60, 0.75)' : 'rgba(214, 211, 209, 0.72)',
+        life: 0.4 + Math.random() * 0.3,
+        maxLife: 0.65,
       });
     }
   }
@@ -2356,9 +2427,20 @@ class GameEngine {
       const pt = this.particles[i];
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
-      pt.vy += 420 * dt;
+      pt.vy += (pt.gravity || 420) * dt;
+      if (pt.rot !== undefined && pt.vrot) pt.rot += pt.vrot * dt;
+      if (pt.bounce && pt.y >= this.stage.floorY + 2) {
+        pt.y = this.stage.floorY + 2;
+        pt.vy = -Math.abs(pt.vy) * pt.bounce;
+        pt.vx *= 0.72;
+      }
       pt.life -= dt;
       if (pt.life <= 0) this.particles.splice(i, 1);
+    }
+    for (let i = this.groundWaves.length - 1; i >= 0; i--) {
+      const gw = this.groundWaves[i];
+      gw.life -= dt;
+      if (gw.life <= 0) this.groundWaves.splice(i, 1);
     }
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
       const ft = this.floatingTexts[i];
@@ -2458,12 +2540,46 @@ class GameEngine {
       ctx.restore();
     }
 
-    // Draw particles
+    // Draw seismic floor shockwaves & crater cracks
+    for (const gw of this.groundWaves) {
+      const prog = 1 - Math.max(0, gw.life / gw.maxLife);
+      const r = gw.r + (gw.maxR - gw.r) * prog;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - prog);
+      if (gw.crater) {
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 3;
+        for (let c = 0; c < 8; c++) {
+          const ang = (c / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(gw.x, gw.y);
+          ctx.lineTo(gw.x + Math.cos(ang) * 92, gw.y + Math.sin(ang) * 20);
+          ctx.stroke();
+        }
+      }
+      ctx.strokeStyle = gw.color;
+      ctx.lineWidth = 6 * (1 - prog * 0.6);
+      ctx.beginPath();
+      ctx.ellipse(gw.x, gw.y, r, r * 0.22, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw particles & rotating rock debris
     for (const pt of this.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
-      ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+      if (pt.isDebris) {
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot || 0);
+        ctx.fillRect(-pt.size / 2, -pt.size * 0.38, pt.size, pt.size * 0.76);
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-pt.size / 2, -pt.size * 0.38, pt.size, pt.size * 0.76);
+      } else {
+        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+      }
       ctx.restore();
     }
 

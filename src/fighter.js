@@ -113,6 +113,7 @@ export class Fighter {
     this.stateTimer = 0;
     this.moveHasHit = false;
     this.moveSpawnedProj = false;
+    this.moveHasSlammed = false;
     this.setAnim(moveKey, true);
 
     if (move.dashX) this.vx = this.facing * move.dashX;
@@ -421,6 +422,10 @@ export class Fighter {
       if (this.y >= 0) {
         this.y = 0;
         this.vy = 0;
+        if (this.state === 'attack' && this.currentMove && this.currentMove.slamOnLand && !this.moveHasSlammed) {
+          this.moveHasSlammed = true;
+          engine.spawnGroundSlam(this.x + this.facing * 16, this.currentMove.type === 'super');
+        }
         if (this.state === 'jump' || (this.state === 'attack' && this.currentMoveKey === 'jump_kick')) {
           this.state = 'idle';
           this.currentMove = null;
