@@ -120,7 +120,7 @@ export const ROSTER = [
     subtitle: 'Guardião do Hiperfoco',
     accent: '#facc15',
     accentDark: '#a16207',
-    scale: 3.45,
+    scale: 2.25,
     maxHp: 1020,
     walkSpeed: 235,
     dashSpeed: 490,

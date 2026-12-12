@@ -432,10 +432,23 @@ def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, te
     animations = {}
     used = {}
 
-    # Extract frames from any additional single-row sprite sheet (e.g. Kazan new win pose)
+    # Cache loaded extra source sheets so repeated crops/rows only flood-fill once
+    extra_src_cache = {}
+    def get_extra_rgba(path, tb=None):
+        key = (path, tuple(tb) if tb else None)
+        if key not in extra_src_cache:
+            im_rgba = flood_remove_bg(Image.open(path), thresh=238)
+            if tb:
+                mask_text_bands(im_rgba, tb)
+            extra_src_cache[key] = im_rgba
+        return extra_src_cache[key]
+
+    # Extract frames from any additional sprite sheet or row (e.g. Kazan win pose, Super Autista fallback rows)
     for es in extra_sheets:
-        es_rgba = flood_remove_bg(Image.open(es["path"]), thresh=238)
-        es_imgs = segment_row_masked(es_rgba, 0, es_rgba.height - 1)
+        es_rgba = get_extra_rgba(es["path"], es.get("text_bands"))
+        ey0 = es.get("y0", 0)
+        ey1 = es.get("y1", es_rgba.height - 1)
+        es_imgs = segment_row_masked(es_rgba, ey0, ey1, es.get("splits"))
         prefix = es["prefix"]
         target_h = es.get("target_h", 92)
         base_h = max(im.height for im in es_imgs) if es_imgs else target_h
@@ -453,8 +466,9 @@ def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, te
 
     # Extract any custom named crops (e.g. individual tool projectiles, full barrage composite)
     for cname, cspec in extra_crops.items():
+        src_rgba = get_extra_rgba(cspec["source"]) if "source" in cspec else rgba
         x0, y0, x1, y1 = cspec["box"]
-        crop = rgba.crop((x0, y0, x1, y1))
+        crop = src_rgba.crop((x0, y0, x1, y1))
         bbox = crop.getbbox()
         if bbox:
             crop = crop.crop(bbox)
@@ -795,58 +809,75 @@ if __name__ == "__main__":
     )
 
     # 6. SUPER AUTISTA (Cordão Bumerangue & Impulso Sensorial)
+    _SA_PREV = "/home/antigravity/upload/3248f7a0-1d3e-4851-8d75-5d6955edc8f4/Character_animations_for_game_de…_84634a63.png"
+    _SA_PREV_TB = [
+        (0, 21), (73, 85), (137, 150), (201, 213),
+        (264, 276), (325, 337),
+        (389, 401, 0, 80),
+        (451, 463, 0, 90),
+        (512, 526),
+    ]
     build_character(
         "superautista",
-        "/home/antigravity/upload/3248f7a0-1d3e-4851-8d75-5d6955edc8f4/Character_animations_for_game_de…_84634a63.png",
+        "/home/antigravity/upload/d9047d8c-1d97-468e-9e40-ce209fb2b7ce/Character_attack_sheet_sprites_a…_8c7f46d4.png",
         row_defs=[
-            (21, 73, None),   # 0 idle, 1..2 walk, 3..5 dash
-            (85, 137, None),  # 0..2 boomerang throw, 3 spinning lanyard
-            (150, 201, None), # 0..1 super charge, 2..3 dash punch, 4 burst, 5 land
-            (213, 264, None), # 0..3 win celebration
-            (276, 325, None), # 0..3 punch (guard, jab, heavy, straight)
-            (337, 388, None), # 0..3 kick
-            (389, 451, None), # 0..3 uppercut
-            (457, 512, None), # 0..4 jump
-            (526, 572, None), # 0..2 hit & knockback
+            (12, 125, None),  # 0..2 movimentacao, 3..5 pulo
+            (132, 240, None), # 0..2 soco, 3..5 soco forte
+            (248, 358, None), # 0..3 cordao de autismo bumerangue
+            (362, 463, None), # 0..3 dash sensorial
+            (468, 568, None), # 0..2 derrotado
         ],
         text_bands=[
-            (0, 21), (73, 85), (137, 150), (201, 213),
-            (264, 276), (325, 337),
-            (389, 401, 0, 80),   # "UPPERCUT" only on left; tall uppercut frames rise into y=390..400
-            (451, 463, 0, 90),   # "PULO (JUMP)" only on left; high jump head rises to y=459
-            (512, 526),
+            (0, 60, 0, 190),      # MOVIMENTAÇÃO
+            (0, 60, 500, 590),    # PULO
+            (125, 175, 0, 140),   # SOCO
+            (125, 175, 500, 620), # SOCO FORTE
+            (245, 315, 0, 240),   # CORDÃO DE AUTISMO BUMERANGUE
+            (360, 410, 0, 210),   # DASH SENSORIAL
+            (465, 520, 0, 210),   # DERROTADO
         ],
-        anchor_rules={
-            (1, 2): "left_body",
-            (2, 3): "left_body",
-            (4, 1): "left_body",
-            (4, 2): "left_body",
-            (4, 3): "left_body",
-            (5, 1): "left_body",
-            (5, 2): "left_body",
-            (5, 3): "left_body",
+        row_scales={
+            0: 0.82,
+            1: 0.82,
+            2: 0.82,
+            3: 0.82,
+            4: 0.82,
         },
+        anchor_rules={
+            (1, 1): "left_body",
+            (1, 4): "left_body",
+            (1, 5): "left_body",
+            (2, 1): "left_wide",
+            (2, 2): "center",
+            (3, 1): "center",
+            (3, 2): "center",
+            (3, 3): "center",
+        },
+        extra_sheets=[
+            {"path": _SA_PREV, "text_bands": _SA_PREV_TB, "y0": 213, "y1": 264, "prefix": "win",      "target_h": 85,  "anchor": "center"},
+            {"path": _SA_PREV, "text_bands": _SA_PREV_TB, "y0": 337, "y1": 388, "prefix": "kick",     "target_h": 85,  "anchor": "left_body"},
+            {"path": _SA_PREV, "text_bands": _SA_PREV_TB, "y0": 389, "y1": 451, "prefix": "uppercut", "target_h": 102, "anchor": "center"},
+        ],
         extra_crops={
-            "lanyard_spin": {"box": (515, 86, 588, 129), "scale": 1.0, "anchor": "center"},
-            "ko_lying":     {"box": (518, 546, 597, 572), "scale": 1.0, "anchor": "center"},
+            "lanyard_spin": {"source": _SA_PREV, "box": (515, 86, 588, 129), "scale": 1.0, "anchor": "center"},
         },
         anim_map={
-            "idle":       {"frames": [(0,0),(0,1),(0,0),(3,0)], "fps": 6, "loop": True},
-            "walk":       {"frames": [(0,1),(0,2),(0,3)], "fps": 9, "loop": True},
+            "idle":       {"frames": [(0,0),(0,2)], "fps": 5, "loop": True},
+            "walk":       {"frames": [(0,0),(0,1),(0,2)], "fps": 8, "loop": True},
             "retreat":    {"frames": [(0,2),(0,1)], "fps": 7, "loop": True},
-            "dash":       {"frames": [(0,3),(0,4),(0,5)], "fps": 13, "loop": True},
-            "crouch":     {"frames": [(6,0),(7,0)], "fps": 10, "loop": False},
-            "jump":       {"frames": [(7,0),(7,1),(7,2),(7,3),(7,4)], "fps": 10, "loop": False},
-            "light":      {"frames": [(4,0),(4,1),(4,0)], "fps": 14, "loop": False},
-            "heavy":      {"frames": [(4,0),(4,2),(4,3),(4,0)], "fps": 12, "loop": False},
-            "kick":       {"frames": [(5,0),(5,1),(5,2),(5,3)], "fps": 13, "loop": False},
-            "jump_kick":  {"frames": [(7,1),(5,1),(5,2),(7,3)], "fps": 12, "loop": False},
-            "special1":   {"frames": [(1,0),(1,1),(1,2),(1,2)], "fps": 12, "loop": False},
+            "dash":       {"frames": [(3,1),(3,3)], "fps": 12, "loop": True},
+            "crouch":     {"frames": [(0,3)], "fps": 10, "loop": False},
+            "jump":       {"frames": [(0,3),(0,4),(0,4),(0,5)], "fps": 10, "loop": False},
+            "light":      {"frames": [(1,0),(1,1),(1,2)], "fps": 14, "loop": False},
+            "heavy":      {"frames": [(1,3),(1,4),(1,5),(1,0)], "fps": 12, "loop": False},
+            "kick":       {"frames": ["kick_0","kick_1","kick_2","kick_3"], "fps": 13, "loop": False},
+            "jump_kick":  {"frames": [(0,4),"kick_1","kick_2",(0,5)], "fps": 12, "loop": False},
+            "special1":   {"frames": [(2,0),(2,1),(2,2),(2,3)], "fps": 11, "loop": False},
             "projectile": {"frames": ["lanyard_spin"], "fps": 8, "loop": True},
-            "special2":   {"frames": [(6,0),(6,1),(6,2),(6,3)], "fps": 12, "loop": False},
-            "super":      {"frames": [(2,0),(2,1),(2,2),(2,3),(2,3),(2,5)], "fps": 9, "loop": False},
-            "hit":        {"frames": [(8,0),(8,1)], "fps": 9, "loop": False},
-            "ko":         {"frames": [(8,1),(8,2),"ko_lying"], "fps": 7, "loop": False},
-            "win":        {"frames": [(3,0),(3,1),(3,2),(3,3),(3,2),(3,3)], "fps": 6, "loop": True},
+            "special2":   {"frames": ["uppercut_0","uppercut_1","uppercut_2","uppercut_3"], "fps": 12, "loop": False},
+            "super":      {"frames": [(3,0),(3,1),(3,2),(3,2),(3,2),(3,3)], "fps": 10, "loop": False},
+            "hit":        {"frames": [(4,0),(4,1)], "fps": 9, "loop": False},
+            "ko":         {"frames": [(4,0),(4,1),(4,2)], "fps": 7, "loop": False},
+            "win":        {"frames": ["win_0","win_1","win_2","win_3","win_2","win_3"], "fps": 6, "loop": True},
         },
     )
