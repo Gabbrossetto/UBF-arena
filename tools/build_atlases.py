@@ -775,17 +775,21 @@ if __name__ == "__main__":
     # 6. SUPER AUTISTA (Cordão Bumerangue & Impulso Sensorial)
     build_character(
         "superautista",
-        "/home/antigravity/upload/a1696f87-df9a-4035-8bd9-9900c775a93a/Character_animations_for_game_de…_e4b2ca75.png",
+        "/home/antigravity/upload/3248f7a0-1d3e-4851-8d75-5d6955edc8f4/Character_animations_for_game_de…_84634a63.png",
         row_defs=[
-            (20, 74, None),   # 0 idle, 1..2 walk, 3..5 dash
-            (84, 138, None),  # 0..2 boomerang throw, 3 spinning lanyard
-            (146, 202, None), # 0..1 super charge, 2..3 dash punch, 4 burst, 5 land
-            (210, 265, None), # 0..3 win celebration
-            (275, 326, None), # 0..3 punch (guard, jab, heavy, straight)
-            (336, 389, None), # 0..3 kick
-            (390, 452, None), # 0..3 uppercut
-            (457, 513, None), # 0..4 jump
-            (525, 572, None), # 0..2 hit & knockback
+            (21, 73, None),   # 0 idle, 1..2 walk, 3..5 dash
+            (85, 137, None),  # 0..2 boomerang throw, 3 spinning lanyard
+            (150, 201, None), # 0..1 super charge, 2..3 dash punch, 4 burst, 5 land
+            (213, 264, None), # 0..3 win celebration
+            (276, 325, None), # 0..3 punch (guard, jab, heavy, straight)
+            (337, 388, None), # 0..3 kick
+            (390, 451, None), # 0..3 uppercut
+            (462, 512, None), # 0..4 jump
+            (526, 572, None), # 0..2 hit & knockback
+        ],
+        text_bands=[
+            (0, 21), (73, 85), (137, 150), (201, 213),
+            (264, 276), (325, 337), (388, 401), (451, 463), (512, 526),
         ],
         anchor_rules={
             (1, 2): "left_body",
@@ -798,8 +802,8 @@ if __name__ == "__main__":
             (5, 3): "left_body",
         },
         extra_crops={
-            "lanyard_spin": {"box": (310, 86, 382, 132), "scale": 1.0, "anchor": "center"},
-            "ko_lying":     {"box": (305, 538, 392, 575), "scale": 1.0, "anchor": "center"},
+            "lanyard_spin": {"box": (515, 86, 588, 129), "scale": 1.0, "anchor": "center"},
+            "ko_lying":     {"box": (518, 546, 597, 572), "scale": 1.0, "anchor": "center"},
         },
         anim_map={
             "idle":       {"frames": [(0,0),(0,1),(0,0),(3,0)], "fps": 6, "loop": True},
