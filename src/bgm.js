@@ -176,6 +176,8 @@ const TRACKS = {
   },
 };
 
+const CUSTOM_AUDIO_EXTS = ['m4a', 'mp3', 'ogg', 'wav'];
+
 export class ChiptuneBGM {
   constructor(audio) {
     this.audio = audio;
@@ -184,48 +186,116 @@ export class ChiptuneBGM {
     this.step = 0;
     this._timer = null;
     this.ducked = false;
+    this._customCache = {}; // trackId -> url string | false
+    this._audioEl = null;
+    this._playToken = 0;
   }
 
   toggle() {
     this.enabled = !this.enabled;
     if (!this.enabled) {
-      this._stopLoop();
+      this._stopAll();
     } else if (this.currentTrackId) {
-      this._startLoop();
+      this._startTrack(this.currentTrackId);
     }
     return this.enabled;
   }
 
+  syncMute() {
+    if (this._audioEl) {
+      this._audioEl.muted = Boolean(this.audio.muted);
+    }
+  }
+
   play(trackId) {
     if (!TRACKS[trackId]) return;
-    if (this.currentTrackId === trackId && this._timer) return;
+    if (this.currentTrackId === trackId && (this._timer || (this._audioEl && !this._audioEl.paused))) return;
     this.currentTrackId = trackId;
     this.step = 0;
-    this._stopLoop();
-    if (this.enabled) this._startLoop();
+    this._stopAll();
+    if (this.enabled) this._startTrack(trackId);
   }
 
   stop() {
     this.currentTrackId = null;
-    this._stopLoop();
+    this._stopAll();
   }
 
   setDucked(val) {
     this.ducked = val;
+    if (this._audioEl) {
+      this._audioEl.volume = val ? 0.16 : 0.48;
+    }
   }
 
-  _stopLoop() {
+  _stopAll() {
+    this._playToken += 1;
     if (this._timer) {
       clearInterval(this._timer);
       this._timer = null;
     }
+    if (this._audioEl) {
+      this._audioEl.pause();
+      this._audioEl.currentTime = 0;
+      this._audioEl = null;
+    }
+  }
+
+  async _resolveCustomUrl(trackId) {
+    // Embedded standalone audio support
+    const embedded = window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__.music;
+    if (embedded && embedded[trackId]) return embedded[trackId];
+
+    // On file:// without embedded music, skip fetch probes and use 16-bit synth
+    if (window.location.protocol === 'file:') return false;
+
+    if (trackId in this._customCache) return this._customCache[trackId];
+
+    for (const ext of CUSTOM_AUDIO_EXTS) {
+      const url = `assets/music/${trackId}.${ext}`;
+      try {
+        const res = await fetch(url, { method: 'HEAD' });
+        if (res.ok) {
+          this._customCache[trackId] = url;
+          return url;
+        }
+      } catch (_) {
+        // ignore and try next extension
+      }
+    }
+    this._customCache[trackId] = false;
+    return false;
+  }
+
+  async _startTrack(trackId) {
+    const token = ++this._playToken;
+    const customUrl = await this._resolveCustomUrl(trackId);
+    if (token !== this._playToken || !this.enabled || this.currentTrackId !== trackId) return;
+
+    if (customUrl) {
+      const el = new Audio(customUrl);
+      el.loop = true;
+      el.volume = this.ducked ? 0.16 : 0.48;
+      el.muted = Boolean(this.audio.muted);
+      this._audioEl = el;
+      el.play().catch(() => {
+        // If browser blocks or format fails, fallback to 16-bit synth
+        if (token === this._playToken && this.enabled && this.currentTrackId === trackId) {
+          this._audioEl = null;
+          this._startLoop();
+        }
+      });
+      return;
+    }
+
+    this._startLoop();
   }
 
   _startLoop() {
     const track = TRACKS[this.currentTrackId];
     if (!track) return;
     const stepMs = (60 / track.bpm / 4) * 1000; // 16th-note arcade sequencer
-    this._stopLoop();
+    if (this._timer) clearInterval(this._timer);
     this._timer = setInterval(() => this._tick(), stepMs);
   }
 

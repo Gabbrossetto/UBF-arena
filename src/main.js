@@ -264,6 +264,7 @@ function bindUI() {
   btnMute.addEventListener('click', () => {
     audio.init();
     const muted = audio.toggleMute();
+    bgm.syncMute();
     btnMute.textContent = muted ? 'Som: OFF' : 'Som: ON';
   });
 
