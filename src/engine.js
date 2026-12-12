@@ -4,10 +4,11 @@ import { FighterAI } from './ai.js';
 import { STAGES, drawStageBackground } from './stage.js';
 
 export class GameEngine {
-  constructor(canvas, audio, assets, onMatchEnd) {
+  constructor(canvas, audio, assets, onMatchEnd, bgm = null) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.audio = audio;
+    this.bgm = bgm;
     this.assets = assets; // { sprites: { id: { data, img } }, portraits: { id: img }, stages: { id: img } }
     this.onMatchEnd = onMatchEnd;
 
@@ -368,7 +369,10 @@ export class GameEngine {
       this.spawnVisceralExplosion(loser.x, loser.y - 82, winner.facing);
       this.audio.visceralExplosion();
       if (winner.wins >= 2) {
-        this.audio.playCustomSuperKO();
+        this.audio.playCustomSuperKO(
+          () => this.bgm && this.bgm.fadeOutAndPause(450),
+          () => this.bgm && this.bgm.resumeWithFadeIn(650)
+        );
       }
       this.banner = {
         text: 'BRUTAL K.O.!',

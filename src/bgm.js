@@ -223,6 +223,69 @@ export class ChiptuneBGM {
     this._customCache = {}; // trackId -> url string | false
     this._audioEl = null;
     this._playToken = 0;
+    this._fadeTimer = null;
+    this._pausedForSfx = false;
+  }
+
+  _clearFade() {
+    if (this._fadeTimer) {
+      clearInterval(this._fadeTimer);
+      this._fadeTimer = null;
+    }
+  }
+
+  _targetVol() {
+    return this.ducked ? 0.16 : 0.48;
+  }
+
+  fadeOutAndPause(durationMs = 450) {
+    this._clearFade();
+    this._pausedForSfx = true;
+    if (this._audioEl) {
+      const el = this._audioEl;
+      const startVol = el.volume;
+      const steps = 15;
+      const stepMs = Math.max(15, durationMs / steps);
+      let i = 0;
+      this._fadeTimer = setInterval(() => {
+        i += 1;
+        el.volume = Math.max(0, startVol * (1 - i / steps));
+        if (i >= steps) {
+          this._clearFade();
+          if (this._pausedForSfx) el.pause();
+        }
+      }, stepMs);
+    } else if (this._timer) {
+      clearInterval(this._timer);
+      this._timer = null;
+    }
+  }
+
+  resumeWithFadeIn(durationMs = 650) {
+    if (!this._pausedForSfx) return;
+    this._pausedForSfx = false;
+    this._clearFade();
+    if (!this.enabled || !this.currentTrackId) return;
+
+    if (this._audioEl) {
+      const el = this._audioEl;
+      const target = this._targetVol();
+      el.volume = 0;
+      el.play().catch(() => {});
+      const steps = 20;
+      const stepMs = Math.max(15, durationMs / steps);
+      let i = 0;
+      this._fadeTimer = setInterval(() => {
+        i += 1;
+        el.volume = Math.min(target, target * (i / steps));
+        if (i >= steps) {
+          this._clearFade();
+          el.volume = target;
+        }
+      }, stepMs);
+    } else {
+      this._startLoop();
+    }
   }
 
   toggle() {
@@ -243,7 +306,7 @@ export class ChiptuneBGM {
 
   play(trackId) {
     if (!TRACKS[trackId]) return;
-    if (this.currentTrackId === trackId && (this._timer || (this._audioEl && !this._audioEl.paused))) return;
+    if (this.currentTrackId === trackId && !this._pausedForSfx && (this._timer || (this._audioEl && !this._audioEl.paused))) return;
     this.currentTrackId = trackId;
     this.step = 0;
     this._stopAll();
@@ -257,13 +320,15 @@ export class ChiptuneBGM {
 
   setDucked(val) {
     this.ducked = val;
-    if (this._audioEl) {
-      this._audioEl.volume = val ? 0.16 : 0.48;
+    if (this._audioEl && !this._pausedForSfx) {
+      this._audioEl.volume = this._targetVol();
     }
   }
 
   _stopAll() {
     this._playToken += 1;
+    this._pausedForSfx = false;
+    this._clearFade();
     if (this._timer) {
       clearInterval(this._timer);
       this._timer = null;

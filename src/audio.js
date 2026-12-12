@@ -119,7 +119,7 @@ export class ArcadeAudio {
     this._tone(340, 85, 0.14, 'square', 0.23, 0.07);
     this._tone(260, 60, 0.18, 'square', 0.20, 0.15);
   }
-  async playCustomSuperKO() {
+  async playCustomSuperKO(onStart, onEnd) {
     if (this.muted) return;
     const embedded = window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__.sfx;
     let url = embedded && embedded.super_ko ? embedded.super_ko : null;
@@ -141,15 +141,26 @@ export class ArcadeAudio {
       url = this._superKoCache || null;
     }
 
+    if (onStart) onStart();
+
     if (url) {
       const el = new Audio(url);
       el.volume = 0.85;
-      el.play().catch(() => {});
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        if (onEnd) onEnd();
+      };
+      el.addEventListener('ended', done, { once: true });
+      el.addEventListener('error', done, { once: true });
+      el.play().catch(done);
     } else {
       // Dramatic arcade Brutality/Fatality synth sting fallback
       this._tone(220, 110, 0.35, 'sawtooth', 0.18, 0.18);
       this._tone(164, 82, 0.45, 'square', 0.16, 0.32);
       this._tone(110, 55, 0.60, 'sawtooth', 0.20, 0.46);
+      if (onEnd) setTimeout(onEnd, 1150);
     }
   }
   win() {

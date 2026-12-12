@@ -1,8 +1,8 @@
-import { ROSTER } from './roster.js?v=10';
-import { STAGES } from './stage.js?v=10';
-import { ArcadeAudio } from './audio.js?v=10';
-import { ChiptuneBGM } from './bgm.js?v=10';
-import { GameEngine } from './engine.js?v=10';
+import { ROSTER } from './roster.js?v=11';
+import { STAGES } from './stage.js?v=11';
+import { ArcadeAudio } from './audio.js?v=11';
+import { ChiptuneBGM } from './bgm.js?v=11';
+import { GameEngine } from './engine.js?v=11';
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
@@ -65,9 +65,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=10`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=10`),
-        loadImage(`assets/portraits/${char.id}.png?v=10`),
+        fetch(`assets/sprites/${char.id}.json?v=11`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=11`),
+        loadImage(`assets/portraits/${char.id}.png?v=11`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -75,7 +75,7 @@ async function loadAllAssets() {
   });
 
   const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=10`;
+    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=11`;
     assets.stages[st.id] = await loadImage(src);
   });
 
@@ -85,8 +85,8 @@ async function loadAllAssets() {
       assets.hitFx = { data: embedded.hitFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/hit_fx.json?v=10').then((r) => r.json()),
-        loadImage('assets/fx/hit_fx.png?v=10'),
+        fetch('assets/fx/hit_fx.json?v=11').then((r) => r.json()),
+        loadImage('assets/fx/hit_fx.png?v=11'),
       ]);
       assets.hitFx = { data, img };
     }
@@ -98,8 +98,8 @@ async function loadAllAssets() {
       assets.goreFx = { data: embedded.goreFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/gore_fx.json?v=10').then((r) => r.json()),
-        loadImage('assets/fx/gore_fx.png?v=10'),
+        fetch('assets/fx/gore_fx.json?v=11').then((r) => r.json()),
+        loadImage('assets/fx/gore_fx.png?v=11'),
       ]);
       assets.goreFx = { data, img };
     }
@@ -216,7 +216,7 @@ function startFight() {
   if (!engine) {
     engine = new GameEngine(canvas, audio, assets, () => {
       matchOverBar.classList.remove('hidden');
-    });
+    }, bgm);
   }
 
   engine.startMatch({
