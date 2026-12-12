@@ -264,6 +264,7 @@ def build_portraits():
         "kazan": (os.path.join(UPLOAD_DIR, "Pixel_character_sprite_sheet_Kazan_d4a5d66f.png"), (72, 38, 305, 295)),
         "ratmaster": (os.path.join(UPLOAD_DIR, "Fighter_character_sprite_sheet_t…_49d76f2e.png"), (92, 22, 280, 250)),
         "longneck": (os.path.join(UPLOAD_DIR, "Fighter_character_sprite_sheet_t…_6414a691.png"), (125, 32, 310, 260)),
+        "jobson": ("/home/antigravity/upload/e10d5631-f3be-43f4-a1f9-8520dc0c9f72/Character_holding_basketball_015c2e18.png", (335, 16, 655, 336)),
     }
     for cid, (fpath, box) in turnarounds.items():
         img = Image.open(fpath)
@@ -563,5 +564,61 @@ if __name__ == "__main__":
             "hit":        {"frames": [(3,5),(3,6),(3,7)], "fps": 10, "loop": False},
             "ko":         {"frames": [(3,8),(3,9)], "fps": 6, "loop": False},
             "win":        {"frames": [(3,10),(3,11),(3,12)], "fps": 5, "loop": True},
+        },
+    )
+
+    # 5. JOBSON (Craque do Basquete Tricolor)
+    build_character(
+        "jobson",
+        "/home/antigravity/upload/e10d5631-f3be-43f4-a1f9-8520dc0c9f72/Sprite_sheet_de_personagem_jogando_f2e20993.png",
+        row_defs=[
+            (54, 145, [446]),        # split touching dash frames
+            (190, 280, None),
+            (292, 422, None),
+            (455, 560, [560]),       # split touching hit-stun frames
+        ],
+        text_bands=[(0, 54), (144, 190), (278, 319), (420, 456)],
+        row_scales={
+            2: 0.90,
+            3: 0.90,
+        },
+        frame_scales={
+            (0, 7): 1.12, (0, 8): 1.12, (0, 9): 1.12,
+            (0, 10): 1.08, (0, 11): 1.08,
+            (1, 16): 1.0,  # flaming basketball projectile
+        },
+        anchor_rules={
+            (1, 1): "left_body",
+            (1, 2): "left_body",
+            (1, 4): "left_body",
+            (1, 5): "left_body",
+            (1, 9): "left_body",
+            (1, 14): "left_body",
+            (1, 15): "left_body",
+            (1, 16): "center",
+        },
+        extra_crops={
+            "star_cast":     {"box": (320, 468, 396, 558), "scale": 0.90, "anchor": "left_body"},
+            "star_of_david": {"box": (395, 450, 498, 556), "scale": 1.0,  "anchor": "center"},
+        },
+        anim_map={
+            "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 7, "loop": True},
+            "crouch":     {"frames": [(0,4),(0,5),(0,6)], "fps": 10, "loop": False},
+            "walk":       {"frames": [(0,7),(0,8),(0,9)], "fps": 7, "loop": True},
+            "dash":       {"frames": [(0,7),(0,8),(0,9)], "fps": 13, "loop": True},
+            "retreat":    {"frames": [(0,10),(0,11)], "fps": 7, "loop": True},
+            "jump":       {"frames": [(0,13),(0,14),(0,15),(0,16),(0,17)], "fps": 10, "loop": False},
+            "light":      {"frames": [(1,0),(1,1),(1,2)], "fps": 14, "loop": False},
+            "heavy":      {"frames": [(1,3),(1,4),(1,5)], "fps": 12, "loop": False},
+            "kick":       {"frames": [(1,7),(1,8),(1,9),(1,10)], "fps": 13, "loop": False},
+            "jump_kick":  {"frames": [(1,7),(1,8),(1,9),(1,10)], "fps": 12, "loop": False},
+            "special1":   {"frames": [(1,11),(1,12),(1,13),(1,14),(1,15)], "fps": 13, "loop": False},
+            "projectile": {"frames": [(1,16)], "fps": 8, "loop": True},
+            "special2":   {"frames": [(2,0),(2,1),(2,2),(2,3)], "fps": 11, "loop": False},
+            "super":      {"frames": [(3,0),(3,1),(3,2),(3,3),"star_cast","star_cast"], "fps": 9, "loop": False},
+            "super_proj": {"frames": ["star_of_david"], "fps": 8, "loop": True},
+            "hit":        {"frames": [(3,5),(3,6)], "fps": 9, "loop": False},
+            "ko":         {"frames": [(3,7),(3,8),(3,9)], "fps": 7, "loop": False},
+            "win":        {"frames": [(3,10),(3,11),(3,12),(3,13)], "fps": 6, "loop": True},
         },
     )

@@ -91,5 +91,27 @@ export const ROSTER = [
       special2: { name: 'Cabeçada Celeste', damage: 115, chip: 16, startup: 0.08, active: 0.20, recovery: 0.28, range: 115, height: 170, knockback: 210, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#7dd3fc', dashX: 135, dashY: -400 },
       super:    { name: 'FÚRIA DO PESCOÇO', damage: 250, chip: 40, startup: 0.18, active: 0.38, recovery: 0.30, range: 310, height: 140, knockback: 390, launchY: -380, hitstun: 0.58, powerCost: 100, type: 'super', fxColor: '#fde047' },
     }
+  },
+  {
+    id: 'jobson',
+    name: 'JOBSON',
+    subtitle: 'Craque do Basquete Tricolor',
+    accent: '#0ea5e9',
+    accentDark: '#0369a1',
+    scale: 2.35,
+    maxHp: 1000,
+    walkSpeed: 235,
+    dashSpeed: 475,
+    jumpForce: 700,
+    archetype: 'zoner',
+    moves: {
+      light:    { name: 'Jab Tricolor',           damage: 44,  chip: 0,  startup: 0.06, active: 0.10, recovery: 0.13, range: 98,  height: 70, knockback: 128, hitstun: 0.22, powerGain: 10, type: 'mid' },
+      heavy:    { name: 'Direto de Craque',       damage: 84,  chip: 5,  startup: 0.12, active: 0.14, recovery: 0.21, range: 120, height: 75, knockback: 225, hitstun: 0.31, powerGain: 15, type: 'mid' },
+      kick:     { name: 'Chute do Imortal',       damage: 68,  chip: 4,  startup: 0.09, active: 0.14, recovery: 0.18, range: 112, height: 85, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid' },
+      jump_kick:{ name: 'Voadora Tricolor',       damage: 64,  chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 98,  height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
+      special1: { name: 'Arremesso de Basquete',  damage: 102, chip: 22, startup: 0.16, active: 0.14, recovery: 0.22, range: 90,  height: 75, knockback: 245, hitstun: 0.36, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'projectile', speed: 580, w: 96, h: 50, scale: 1.75, damage: 102, chip: 22, knockback: 245, color: '#f97316' } },
+      special2: { name: 'Enterrada Ascendente',   damage: 118, chip: 16, startup: 0.08, active: 0.20, recovery: 0.28, range: 114, height: 160, knockback: 215, launchY: -490, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#38bdf8', dashX: 145, dashY: -390 },
+      super:    { name: 'ESTRELA DE DAVI GIGANTE',damage: 255, chip: 42, startup: 0.22, active: 0.20, recovery: 0.30, range: 120, height: 130, knockback: 400, launchY: -380, hitstun: 0.58, powerCost: 100, type: 'super', fxColor: '#fde047', projectile: { anim: 'super_proj', speed: 540, w: 160, h: 155, scale: 1.6, damage: 255, chip: 42, knockback: 400, launchY: -380, color: '#fde047', piercing: true, spin: 3.5 } },
+    }
   }
 ];
