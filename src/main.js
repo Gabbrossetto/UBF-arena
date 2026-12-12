@@ -1,8 +1,8 @@
-import { ROSTER } from './roster.js?v=7';
-import { STAGES } from './stage.js?v=7';
-import { ArcadeAudio } from './audio.js?v=7';
-import { ChiptuneBGM } from './bgm.js?v=7';
-import { GameEngine } from './engine.js?v=7';
+import { ROSTER } from './roster.js?v=8';
+import { STAGES } from './stage.js?v=8';
+import { ArcadeAudio } from './audio.js?v=8';
+import { ChiptuneBGM } from './bgm.js?v=8';
+import { GameEngine } from './engine.js?v=8';
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
@@ -63,9 +63,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=7`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=7`),
-        loadImage(`assets/portraits/${char.id}.png?v=7`),
+        fetch(`assets/sprites/${char.id}.json?v=8`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=8`),
+        loadImage(`assets/portraits/${char.id}.png?v=8`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -73,7 +73,7 @@ async function loadAllAssets() {
   });
 
   const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=7`;
+    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=8`;
     assets.stages[st.id] = await loadImage(src);
   });
 
@@ -83,8 +83,8 @@ async function loadAllAssets() {
       assets.hitFx = { data: embedded.hitFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/hit_fx.json?v=7').then((r) => r.json()),
-        loadImage('assets/fx/hit_fx.png?v=7'),
+        fetch('assets/fx/hit_fx.json?v=8').then((r) => r.json()),
+        loadImage('assets/fx/hit_fx.png?v=8'),
       ]);
       assets.hitFx = { data, img };
     }

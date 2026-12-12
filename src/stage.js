@@ -11,10 +11,10 @@ export const STAGES = [
   {
     id: 'dojo',
     fighterId: 'kazan',
-    name: 'DOJO DE SUMÔ DO KAZAN',
-    shortName: 'Dojo',
+    name: 'PRIVE NIGHT CLUB DO KAZAN',
+    shortName: 'Prive',
     file: 'assets/stages/dojo.jpg',
-    floorY: 474,
+    floorY: 478,
   },
   {
     id: 'sewer',
