@@ -355,14 +355,14 @@ export class GameEngine {
       p.x += p.vx * dt;
       p.life -= dt;
 
-      if (p.spec.shape === 'toxic_cloud' && Math.random() < 0.65) {
+      if (p.spec.shape === 'exhaust_cloud' && Math.random() < 0.7) {
         this.particles.push({
           x: p.x - p.facing * 24 + (Math.random() - 0.5) * 18,
           y: this.stage.floorY + p.y + (Math.random() - 0.5) * 28,
           vx: -p.facing * (35 + Math.random() * 60),
           vy: -30 - Math.random() * 45,
           size: 5 + Math.random() * 6,
-          color: Math.random() < 0.5 ? '#86efac' : '#4ade80',
+          color: Math.random() < 0.28 ? '#fb923c' : (Math.random() < 0.5 ? '#52525b' : '#27272a'),
           life: 0.28 + Math.random() * 0.16,
           maxLife: 0.42,
         });
@@ -470,18 +470,19 @@ export class GameEngine {
       const frame = anim ? s.data.frames[anim.frames[0]] : null;
       ctx.save();
       ctx.translate(p.x, this.stage.floorY + p.y);
-      if (p.spec.shape === 'toxic_cloud') {
+      if (p.spec.shape === 'exhaust_cloud') {
         const pulse = 1 + Math.sin(this.time * 18) * 0.08;
         ctx.scale(p.facing * pulse, pulse);
-        ctx.shadowColor = '#76e042';
-        ctx.shadowBlur = 18;
-        // Multi-puff toxic gas cloud
+        ctx.shadowColor = '#f97316';
+        ctx.shadowBlur = 14;
+        // Multi-puff dark exhaust soot cloud with glowing orange ember core
         const puffs = [
-          [-24, 4, 18, '#3f8f29'],
-          [-8, -10, 22, '#5ec934'],
-          [12, 6, 24, '#76e042'],
-          [24, -4, 19, '#a3f75b'],
-          [2, 2, 20, '#86efac'],
+          [-24, 4, 18, '#18181b'],
+          [-8, -10, 22, '#27272a'],
+          [12, 6, 24, '#3f3f46'],
+          [24, -4, 19, '#52525b'],
+          [6, 0, 14, '#71717a'],
+          [16, -2, 7, '#fb923c'],
         ];
         for (const [px, py, r, col] of puffs) {
           ctx.fillStyle = col;
@@ -489,8 +490,7 @@ export class GameEngine {
           ctx.arc(px, py, r, 0, Math.PI * 2);
           ctx.fill();
         }
-        // Dark comic outline dots / toxic bubbles
-        ctx.strokeStyle = '#14532d';
+        ctx.strokeStyle = '#09090b';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(16, -2, 16, -1.2, 1.4);

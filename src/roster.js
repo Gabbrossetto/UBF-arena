@@ -7,9 +7,9 @@ export const ROSTER = [
   {
     id: 'stinky',
     name: 'PANO DE PIA',
-    subtitle: 'Brawler da Cerveja Tóxica',
-    accent: '#76e042',
-    accentDark: '#2c6b17',
+    subtitle: 'Mecânico da Oficina',
+    accent: '#f97316',
+    accentDark: '#7c2d12',
     scale: 2.35,
     maxHp: 1050,
     walkSpeed: 215,
@@ -17,13 +17,13 @@ export const ROSTER = [
     jumpForce: 670,
     archetype: 'brawler',
     moves: {
-      light:    { name: 'Jab Fétido',       damage: 45,  chip: 0,  startup: 0.07, active: 0.11, recovery: 0.14, range: 98,  height: 70, knockback: 130, hitstun: 0.22, powerGain: 10, type: 'mid' },
-      heavy:    { name: 'Direto Pesado',    damage: 85,  chip: 5,  startup: 0.13, active: 0.14, recovery: 0.22, range: 118, height: 75, knockback: 230, hitstun: 0.32, powerGain: 16, type: 'mid' },
-      kick:     { name: 'Chute Alto',       damage: 70,  chip: 4,  startup: 0.10, active: 0.13, recovery: 0.19, range: 112, height: 85, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid' },
-      jump_kick:{ name: 'Voadora',          damage: 65,  chip: 0,  startup: 0.07, active: 0.22, recovery: 0.12, range: 96,  height: 75, knockback: 165, hitstun: 0.26, powerGain: 12, type: 'high' },
-      special1: { name: 'Arroto Tóxico',    damage: 105, chip: 24, startup: 0.14, active: 0.16, recovery: 0.24, range: 110, height: 85, knockback: 260, hitstun: 0.36, powerGain: 18, type: 'special', fxColor: '#76e042', projectile: { shape: 'toxic_cloud', speed: 510, w: 92, h: 66, damage: 105, chip: 24, knockback: 260, color: '#76e042' } },
-      special2: { name: 'Gancho Fétido',    damage: 120, chip: 16, startup: 0.09, active: 0.20, recovery: 0.30, range: 115, height: 155, knockback: 220, launchY: -470, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#76e042', dashX: 140, dashY: -360 },
-      super:    { name: 'FÚRIA TÓXICA',     damage: 245, chip: 38, startup: 0.18, active: 0.36, recovery: 0.32, range: 270, height: 130, knockback: 380, launchY: -360, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#8dff4d' },
+      light:    { name: 'Jab de Graxa',          damage: 45,  chip: 0,  startup: 0.07, active: 0.11, recovery: 0.14, range: 98,  height: 70, knockback: 130, hitstun: 0.22, powerGain: 10, type: 'mid' },
+      heavy:    { name: 'Direto de Oficina',     damage: 85,  chip: 5,  startup: 0.13, active: 0.14, recovery: 0.22, range: 118, height: 75, knockback: 230, hitstun: 0.32, powerGain: 16, type: 'mid' },
+      kick:     { name: 'Chute de Botina',       damage: 70,  chip: 4,  startup: 0.10, active: 0.13, recovery: 0.19, range: 112, height: 85, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid' },
+      jump_kick:{ name: 'Voadora Mecânica',      damage: 65,  chip: 0,  startup: 0.07, active: 0.22, recovery: 0.12, range: 96,  height: 75, knockback: 165, hitstun: 0.26, powerGain: 12, type: 'high' },
+      special1: { name: 'Fumaça de Escapamento', damage: 105, chip: 24, startup: 0.14, active: 0.16, recovery: 0.24, range: 110, height: 85, knockback: 260, hitstun: 0.36, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { shape: 'exhaust_cloud', speed: 510, w: 92, h: 66, damage: 105, chip: 24, knockback: 260, color: '#f97316' } },
+      special2: { name: 'Gancho de Fuligem',     damage: 120, chip: 16, startup: 0.09, active: 0.20, recovery: 0.30, range: 115, height: 155, knockback: 220, launchY: -470, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#f97316', dashX: 140, dashY: -360 },
+      super:    { name: 'FÚRIA DO ESCAPAMENTO',  damage: 245, chip: 38, startup: 0.18, active: 0.36, recovery: 0.32, range: 270, height: 130, knockback: 380, launchY: -360, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#fb923c' },
     }
   },
   {

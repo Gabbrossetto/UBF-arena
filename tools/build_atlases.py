@@ -260,13 +260,13 @@ def pack_atlas(char_id, named_frames, anchor_modes=None):
 def build_portraits():
     """Extract clean portraits from turnaround sheets."""
     turnarounds = {
-        "stinky": ("Character_sprite_sheet_turnaround_18aef297.png", (42, 95, 290, 355)),
-        "kazan": ("Pixel_character_sprite_sheet_Kazan_d4a5d66f.png", (72, 38, 305, 295)),
-        "ratmaster": ("Fighter_character_sprite_sheet_t…_49d76f2e.png", (92, 22, 280, 250)),
-        "longneck": ("Fighter_character_sprite_sheet_t…_6414a691.png", (125, 32, 310, 260)),
+        "stinky": ("/home/antigravity/upload/04bf7d4d-79d4-4ead-9c4c-f79a29ad508d/Character_sprite_sheet_turnaround_9f7fe5e0.png", (42, 95, 290, 355)),
+        "kazan": (os.path.join(UPLOAD_DIR, "Pixel_character_sprite_sheet_Kazan_d4a5d66f.png"), (72, 38, 305, 295)),
+        "ratmaster": (os.path.join(UPLOAD_DIR, "Fighter_character_sprite_sheet_t…_49d76f2e.png"), (92, 22, 280, 250)),
+        "longneck": (os.path.join(UPLOAD_DIR, "Fighter_character_sprite_sheet_t…_6414a691.png"), (125, 32, 310, 260)),
     }
-    for cid, (fname, box) in turnarounds.items():
-        img = Image.open(os.path.join(UPLOAD_DIR, fname))
+    for cid, (fpath, box) in turnarounds.items():
+        img = Image.open(fpath)
         rgba = flood_remove_bg(img, thresh=236)
         crop = rgba.crop(box)
         if cid == "kazan":
@@ -284,7 +284,8 @@ def build_portraits():
 
 
 def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, text_bands=None, row_scales=None, frame_scales=None):
-    img = Image.open(os.path.join(UPLOAD_DIR, filename))
+    full_path = filename if os.path.isabs(filename) else os.path.join(UPLOAD_DIR, filename)
+    img = Image.open(full_path)
     rgba = flood_remove_bg(img, thresh=238)
     if text_bands:
         mask_text_bands(rgba, text_bands)
@@ -379,10 +380,10 @@ if __name__ == "__main__":
         },
     )
 
-    # 2. PANO DE PIA (stinky)
+    # 2. PANO DE PIA — MECÂNICO (stinky)
     build_character(
         "stinky",
-        "Sprite_sheet_of_fighting_character_e6baddc2.png",
+        "/home/antigravity/upload/04bf7d4d-79d4-4ead-9c4c-f79a29ad508d/Sprite_sheet_of_fighting_character_094b4a8d.png",
         row_defs=[
             (54, 145, None),
             (190, 280, None),
@@ -391,13 +392,13 @@ if __name__ == "__main__":
         ],
         text_bands=[(0, 54), (144, 190), (278, 319), (420, 468)],
         row_scales={
-            2: 0.83,
-            3: 0.86,
+            2: 0.92,
+            3: 0.90,
         },
         frame_scales={
             (0, 7): 1.12, (0, 8): 1.12, (0, 9): 1.12,
             (0, 10): 1.08, (0, 11): 1.08,
-            (2, 5): 1.0,
+            (2, 4): 0.98, (2, 5): 1.0,
         },
         anchor_rules={
             (1, 1): "left_body",
@@ -405,16 +406,16 @@ if __name__ == "__main__":
             (1, 4): "left_body",
             (1, 5): "left_body",
             (1, 12): "left_body",
-            (2, 4): "left_wide",
-            (3, 1): "left_wide",
-            (3, 2): "left_wide",
+            (2, 4): "left_wide",   # Exhaust Blast
+            (3, 2): "left_wide",   # Releasing Soot Fury
+            (3, 3): "left_wide",   # Tool Barrage
         },
         anim_map={
             "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 7, "loop": True},
             "crouch":     {"frames": [(0,4),(0,5),(0,6)], "fps": 10, "loop": False},
             "walk":       {"frames": [(0,7),(0,8),(0,9)], "fps": 7, "loop": True},
             "dash":       {"frames": [(0,7),(0,8),(0,9)], "fps": 13, "loop": True},
-            "retreat":    {"frames": [(0,10),(0,11)], "fps": 7, "loop": True},  # exclude (0,12) which faces left!
+            "retreat":    {"frames": [(0,10),(0,11)], "fps": 7, "loop": True},
             "jump":       {"frames": [(0,13),(0,14),(0,15),(0,16),(0,17)], "fps": 10, "loop": False},
             "light":      {"frames": [(1,0),(1,1),(1,2)], "fps": 14, "loop": False},
             "heavy":      {"frames": [(1,3),(1,4),(1,5)], "fps": 12, "loop": False},
@@ -422,12 +423,12 @@ if __name__ == "__main__":
             "kick":       {"frames": [(1,11),(1,12),(1,13)], "fps": 13, "loop": False},
             "spin_kick":  {"frames": [(1,15),(1,16),(1,17)], "fps": 12, "loop": False},
             "charge":     {"frames": [(2,0),(2,1),(2,2),(2,3)], "fps": 9, "loop": False},
-            "special1":   {"frames": [(2,4),(2,4),(2,5)], "fps": 8, "loop": False},
-            "special2":   {"frames": [(2,6),(2,7),(2,8),(2,9)], "fps": 11, "loop": False},
-            "super":      {"frames": [(2,3),(3,1),(3,2),(2,5)], "fps": 7, "loop": False},
-            "hit":        {"frames": [(3,3),(3,4)], "fps": 9, "loop": False},
-            "ko":         {"frames": [(3,4),(3,5),(3,6)], "fps": 7, "loop": False},
-            "win":        {"frames": [(3,7),(3,8),(3,9)], "fps": 5, "loop": True},
+            "special1":   {"frames": [(2,4),(2,4),(2,5)], "fps": 8, "loop": False},    # Fumaça de Escapamento
+            "special2":   {"frames": [(2,7),(2,8),(2,9),(2,10)], "fps": 11, "loop": False}, # Gancho de Fuligem
+            "super":      {"frames": [(3,1),(3,2),(3,3),(2,5)], "fps": 7, "loop": False},   # Fúria do Escapamento + Chuva de Chaves
+            "hit":        {"frames": [(3,4),(3,5)], "fps": 9, "loop": False},
+            "ko":         {"frames": [(3,5),(3,6),(3,7)], "fps": 7, "loop": False},
+            "win":        {"frames": [(3,8),(3,9),(3,10)], "fps": 5, "loop": True},
         },
     )
 
