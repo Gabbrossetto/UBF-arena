@@ -65,6 +65,22 @@ def build():
             fx_j = json.load(f)
         embedded["hitFx"] = {"json": fx_j, "png": b64_file(fx_png_path, "image/png")}
 
+    gore_json_path = os.path.join(ROOT, "assets", "fx", "gore_fx.json")
+    gore_png_path = os.path.join(ROOT, "assets", "fx", "gore_fx.png")
+    if os.path.isfile(gore_json_path) and os.path.isfile(gore_png_path):
+        with open(gore_json_path) as f:
+            gore_j = json.load(f)
+        embedded["goreFx"] = {"json": gore_j, "png": b64_file(gore_png_path, "image/png")}
+
+    sfx_dir = os.path.join(ROOT, "assets", "sfx")
+    embedded["sfx"] = {}
+    for ext, mime in AUDIO_MIMES.items():
+        spath = os.path.join(sfx_dir, f"super_ko.{ext}")
+        if os.path.isfile(spath):
+            embedded["sfx"]["super_ko"] = b64_file(spath, mime)
+            print(f"  Embedded sfx: super_ko.{ext}")
+            break
+
     with open(os.path.join(ROOT, "index.html")) as f:
         html = f.read()
     with open(os.path.join(ROOT, "styles.css")) as f:

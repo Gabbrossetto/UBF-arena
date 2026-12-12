@@ -32,6 +32,8 @@ export class GameEngine {
     this.projectiles = [];
     this.floatingTexts = [];
     this.groundWaves = [];
+    this.groundRemains = [];
+    this.brutalEnabled = true;
     this.banner = null; // { text, subtext, timer, color }
   }
 
@@ -50,8 +52,9 @@ export class GameEngine {
     });
   }
 
-  startMatch({ p1Config, p2Config, mode = 'cpu', difficulty = 'normal', stageIndex = 'auto' }) {
+  startMatch({ p1Config, p2Config, mode = 'cpu', difficulty = 'normal', stageIndex = 'auto', brutalEnabled = true }) {
     this.mode = mode;
+    this.brutalEnabled = brutalEnabled;
     if (stageIndex === 'auto') {
       this.stage = STAGES.find((s) => s.fighterId === p2Config.id) || STAGES[0];
     } else {
@@ -86,6 +89,8 @@ export class GameEngine {
     this.particles = [];
     this.projectiles = [];
     this.floatingTexts = [];
+    this.groundWaves = [];
+    this.groundRemains = [];
     this.roundTime = 99;
     this.phase = 'intro'; // intro, fight, ko, round_end, match_end
     this.phaseTimer = 1.9;
@@ -283,21 +288,101 @@ export class GameEngine {
     }
   }
 
-  onKO(winner, loser) {
+  spawnVisceralExplosion(x, y, dir) {
+    const gore = this.assets.goreFx;
+    if (!gore || !gore.data || !gore.img) return;
+
+    // 1. Massive blood burst flash at explosion center
+    const bursts = gore.data.bursts || [];
+    for (let i = 0; i < 3; i++) {
+      const bKey = bursts[i % bursts.length];
+      const bf = gore.data.frames[bKey];
+      if (!bf) continue;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 40,
+        y: this.stage.floorY + y + (Math.random() - 0.5) * 35,
+        vx: (Math.random() - 0.5) * 60,
+        vy: -30 - Math.random() * 40,
+        gravity: 80,
+        goreFrame: bf,
+        fxScale: 1.15 + Math.random() * 0.45,
+        facing: i % 2 === 0 ? 1 : -1,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 2,
+        life: 0.42 + i * 0.08,
+        maxLife: 0.58,
+      });
+    }
+
+    // 2. Flying skull, ribcage, heart, organs, spine, femurs, pelvis spinning & bouncing!
+    const giblets = gore.data.giblets || [];
+    for (let i = 0; i < 16; i++) {
+      const gKey = giblets[i % giblets.length];
+      const gf = gore.data.frames[gKey];
+      if (!gf) continue;
+      const spread = (Math.random() - 0.5) * 2;
+      const vx = dir * (60 + Math.random() * 220) + spread * 240;
+      const vy = -(260 + Math.random() * 420);
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 44,
+        y: this.stage.floorY + y + (Math.random() - 0.5) * 56,
+        vx,
+        vy,
+        gravity: 1280,
+        bounce: 0.42,
+        goreFrame: gf,
+        fxScale: 0.72 + Math.random() * 0.34,
+        facing: Math.random() < 0.5 ? 1 : -1,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 14,
+        life: 2.2 + Math.random() * 0.6,
+        maxLife: 2.8,
+      });
+    }
+
+    // 3. Extra blood droplets from hitFx
+    this.spawnHitSplashes(x, y, dir, 260);
+    this.spawnHitSplashes(x, y, -dir, 220);
+
+    // 4. Ground blood puddle + bone pile remains
+    if (gore.data.frames.puddle) {
+      this.groundRemains.push({ x, y: this.stage.floorY + 2, frame: gore.data.frames.puddle, scale: 1.25 });
+    }
+    if (gore.data.frames.pile) {
+      this.groundRemains.push({ x: x + dir * 10, y: this.stage.floorY - 4, frame: gore.data.frames.pile, scale: 1.05 });
+    }
+  }
+
+  onKO(winner, loser, isSuperKO = false) {
     if (this.phase !== 'fight') return;
     this.phase = 'ko';
-    this.phaseTimer = 2.4;
-    this.hitStop = 0.24;
-    this.shake = 18;
-    this.audio.ko();
+    this.phaseTimer = isSuperKO && this.brutalEnabled ? 2.8 : 2.4;
 
     const perfect = winner.hp === winner.config.maxHp;
     winner.wins += 1;
-    this.banner = {
-      text: 'K.O.!',
-      subtext: perfect ? `PERFECT! ${winner.config.name} VENCE!` : `${winner.config.name} VENCE O ROUND!`,
-      color: '#ef4444',
-    };
+
+    if (isSuperKO && this.brutalEnabled) {
+      loser.exploded = true;
+      this.hitStop = 0.28;
+      this.shake = 28;
+      this.spawnVisceralExplosion(loser.x, loser.y - 82, winner.facing);
+      this.audio.visceralExplosion();
+      this.audio.playCustomSuperKO();
+      this.banner = {
+        text: 'BRUTAL K.O.!',
+        subtext: perfect ? `PERFECT! ${winner.config.name} EXTERMINOU O RIVAL!` : `${winner.config.name} FINALIZOU COM SUPER!`,
+        color: '#ef4444',
+      };
+    } else {
+      this.hitStop = 0.24;
+      this.shake = 18;
+      this.audio.ko();
+      this.banner = {
+        text: 'K.O.!',
+        subtext: perfect ? `PERFECT! ${winner.config.name} VENCE!` : `${winner.config.name} VENCE O ROUND!`,
+        color: '#ef4444',
+      };
+    }
   }
 
   _readP1Input() {
@@ -597,6 +682,17 @@ export class GameEngine {
     ctx.save();
     ctx.translate(-this.camX, 0);
 
+    // Draw ground remains (blood puddle + bone pile from Super Brutality)
+    if (this.assets.goreFx) {
+      for (const rem of this.groundRemains) {
+        ctx.save();
+        ctx.translate(rem.x, rem.y);
+        const f = rem.frame;
+        ctx.drawImage(this.assets.goreFx.img, f.x, f.y, f.w, f.h, (-f.w * rem.scale) / 2, -f.h * rem.scale + 10, f.w * rem.scale, f.h * rem.scale);
+        ctx.restore();
+      }
+    }
+
     this.p1.draw(ctx, this.stage.floorY);
     this.p2.draw(ctx, this.stage.floorY);
 
@@ -677,11 +773,17 @@ export class GameEngine {
       ctx.restore();
     }
 
-    // Draw particles, blood/saliva splashes & rotating rock debris
+    // Draw particles, gore giblets, blood/saliva splashes & rotating rock debris
     for (const pt of this.particles) {
       ctx.save();
-      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-      if (pt.fxFrame && this.assets.hitFx) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, (pt.life / pt.maxLife) * 2.2));
+      if (pt.goreFrame && this.assets.goreFx) {
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot || 0);
+        ctx.scale((pt.facing || 1) * pt.fxScale, pt.fxScale);
+        const f = pt.goreFrame;
+        ctx.drawImage(this.assets.goreFx.img, f.x, f.y, f.w, f.h, -f.w / 2, -f.h / 2, f.w, f.h);
+      } else if (pt.fxFrame && this.assets.hitFx) {
         ctx.translate(pt.x, pt.y);
         ctx.rotate(pt.rot || 0);
         ctx.scale((pt.facing || 1) * pt.fxScale, pt.fxScale);

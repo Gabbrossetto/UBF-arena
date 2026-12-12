@@ -109,6 +109,49 @@ export class ArcadeAudio {
     this._tone(180, 32, 0.48, 'sawtooth', 0.24);
     this._tone(120, 28, 0.52, 'square', 0.18, 0.06);
   }
+  visceralExplosion() {
+    // Deep meaty splat + wet crunch + bone crackle
+    this._noise(0.55, 0.38, 360);
+    this._noise(0.28, 0.30, 1450, 0.03);
+    this._noise(0.20, 0.26, 2600, 0.09);
+    this._tone(140, 26, 0.50, 'sawtooth', 0.28);
+    this._tone(95, 22, 0.58, 'triangle', 0.26, 0.04);
+    this._tone(340, 85, 0.14, 'square', 0.15, 0.07);
+    this._tone(260, 60, 0.18, 'square', 0.13, 0.15);
+  }
+  async playCustomSuperKO() {
+    if (this.muted) return;
+    const embedded = window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__.sfx;
+    let url = embedded && embedded.super_ko ? embedded.super_ko : null;
+
+    if (!url && window.location.protocol !== 'file:') {
+      if (this._superKoCache === undefined) {
+        this._superKoCache = false;
+        for (const ext of ['m4a', 'mp3', 'ogg', 'wav']) {
+          const candidate = `assets/sfx/super_ko.${ext}`;
+          try {
+            const res = await fetch(candidate, { method: 'HEAD' });
+            if (res.ok) {
+              this._superKoCache = candidate;
+              break;
+            }
+          } catch (_) {}
+        }
+      }
+      url = this._superKoCache || null;
+    }
+
+    if (url) {
+      const el = new Audio(url);
+      el.volume = 0.85;
+      el.play().catch(() => {});
+    } else {
+      // Dramatic arcade Brutality/Fatality synth sting fallback
+      this._tone(220, 110, 0.35, 'sawtooth', 0.18, 0.18);
+      this._tone(164, 82, 0.45, 'square', 0.16, 0.32);
+      this._tone(110, 55, 0.60, 'sawtooth', 0.20, 0.46);
+    }
+  }
   win() {
     const notes = [523, 659, 784, 1046];
     notes.forEach((n, i) => this._tone(n, n, 0.14, 'square', 0.11, i * 0.11));

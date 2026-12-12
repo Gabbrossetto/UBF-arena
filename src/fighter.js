@@ -43,6 +43,7 @@ export class Fighter {
     this.dashTimer = 0;
     this.parryGraceTimer = 0;
     this.powerUpTimer = 0;
+    this.exploded = false;
     this.afterimages = [];
 
     // Double-tap dash tracking
@@ -173,7 +174,7 @@ export class Fighter {
         this.vy = -300;
         this.vx = attacker.facing * 220;
         this.setAnim('ko', true);
-        engine.onKO(attacker, this);
+        engine.onKO(attacker, this, move.type === 'super');
       }
       return true;
     }
@@ -213,7 +214,7 @@ export class Fighter {
       this.vy = -340;
       this.vx = attacker.facing * 260;
       this.setAnim('ko', true);
-      engine.onKO(attacker, this);
+      engine.onKO(attacker, this, move.type === 'super');
     } else {
       this.state = 'hit';
       this.stateTimer = move.hitstun || 0.25;
@@ -467,6 +468,7 @@ export class Fighter {
   }
 
   draw(ctx, floorY) {
+    if (this.exploded) return;
     const scale = this.config.scale;
 
     // Ground shadow

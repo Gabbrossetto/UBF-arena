@@ -344,6 +344,64 @@ def build_hit_fx():
     print(f"Built hit_fx: {len(picks)} sprites -> {atlas.size}")
 
 
+def build_gore_fx():
+    """Extract transparent skull, ribcage, organs, bones, blood bursts, and ground remains."""
+    fx_dir = os.path.join(ROOT_DIR, "assets", "fx")
+    os.makedirs(fx_dir, exist_ok=True)
+    src_path = "/home/antigravity/upload/aedd0779-4dd4-4710-977a-761e72de68bc/Human_bones_exploding_and_falling_d3ea04f6_2K.png"
+    rgba = flood_remove_bg(Image.open(src_path), thresh=238)
+    w, h = rgba.size
+    row_h = h // 5
+    rows = [segment_row_masked(rgba, r * row_h, (r + 1) * row_h - 1, text_top_margin=0) for r in range(5)]
+
+    picks = [
+        ("skull",       0, 1, "giblet", 64),
+        ("skull_crack", 0, 2, "giblet", 64),
+        ("ribcage",     1, 0, "giblet", 76),
+        ("heart",       1, 3, "giblet", 66),
+        ("organ_1",     1, 6, "giblet", 54),
+        ("organ_2",     1, 7, "giblet", 56),
+        ("organ_3",     1, 8, "giblet", 58),
+        ("spine",       2, 0, "giblet", 68),
+        ("femur",       2, 2, "giblet", 66),
+        ("bone_arm",    2, 5, "giblet", 64),
+        ("pelvis",      2, 7, "giblet", 66),
+        ("burst_0",     3, 0, "burst",  92),
+        ("burst_1",     3, 1, "burst",  92),
+        ("pile",        4, 5, "ground", 110),
+        ("puddle",      4, 7, "ground", 96),
+    ]
+
+    pad = 4
+    max_w = 512
+    x = pad; y = pad; rh = 0
+    placements = []
+    for name, r_idx, c_idx, cat, max_dim in picks:
+        if r_idx >= len(rows) or c_idx >= len(rows[r_idx]):
+            continue
+        im = rows[r_idx][c_idx].copy()
+        im.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+        fw, fh = im.size
+        if x + fw + pad > max_w and x > pad:
+            x = pad; y += rh + pad; rh = 0
+        placements.append((name, cat, im, x, y, fw, fh))
+        x += fw + pad
+        if fh > rh: rh = fh
+
+    atlas = Image.new("RGBA", (max_w, y + rh + pad), (0, 0, 0, 0))
+    meta = {"atlas": "assets/fx/gore_fx.png", "giblets": [], "bursts": [], "frames": {}}
+    for name, cat, im, px_x, px_y, fw, fh in placements:
+        atlas.paste(im, (px_x, px_y))
+        meta["frames"][name] = {"x": px_x, "y": px_y, "w": fw, "h": fh}
+        if cat == "giblet": meta["giblets"].append(name)
+        elif cat == "burst": meta["bursts"].append(name)
+
+    atlas.save(os.path.join(fx_dir, "gore_fx.png"), optimize=True)
+    with open(os.path.join(fx_dir, "gore_fx.json"), "w") as f:
+        json.dump(meta, f, indent=2)
+    print(f"Built gore_fx: {len(placements)} sprites -> {atlas.size}")
+
+
 def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, text_bands=None, row_scales=None, frame_scales=None, extra_crops=None, extra_sheets=None):
     full_path = filename if os.path.isabs(filename) else os.path.join(UPLOAD_DIR, filename)
     img = Image.open(full_path)
@@ -452,6 +510,7 @@ def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, te
 if __name__ == "__main__":
     build_portraits()
     build_hit_fx()
+    build_gore_fx()
 
     # 1. KAZAN
     build_character(

@@ -1,8 +1,8 @@
-import { ROSTER } from './roster.js?v=8';
-import { STAGES } from './stage.js?v=8';
-import { ArcadeAudio } from './audio.js?v=8';
-import { ChiptuneBGM } from './bgm.js?v=8';
-import { GameEngine } from './engine.js?v=8';
+import { ROSTER } from './roster.js?v=9';
+import { STAGES } from './stage.js?v=9';
+import { ArcadeAudio } from './audio.js?v=9';
+import { ChiptuneBGM } from './bgm.js?v=9';
+import { GameEngine } from './engine.js?v=9';
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
@@ -13,9 +13,10 @@ const state = {
   p1Index: 0,
   p2Index: 1,
   pickTarget: 1, // 1 or 2
+  brutalEnabled: true,
 };
 
-const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null };
+const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null, goreFx: null };
 let engine = null;
 
 // DOM refs
@@ -29,6 +30,7 @@ const targetP2Btn = document.getElementById('target-p2');
 const diffGroup = document.getElementById('diff-group');
 const btnFight = document.getElementById('btn-fight');
 const btnBack = document.getElementById('btn-back');
+const btnBrutal = document.getElementById('btn-brutal');
 const btnBgm = document.getElementById('btn-bgm');
 const btnMute = document.getElementById('btn-mute');
 const btnMoves = document.getElementById('btn-moves');
@@ -63,9 +65,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=8`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=8`),
-        loadImage(`assets/portraits/${char.id}.png?v=8`),
+        fetch(`assets/sprites/${char.id}.json?v=9`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=9`),
+        loadImage(`assets/portraits/${char.id}.png?v=9`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -73,7 +75,7 @@ async function loadAllAssets() {
   });
 
   const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=8`;
+    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=9`;
     assets.stages[st.id] = await loadImage(src);
   });
 
@@ -83,14 +85,27 @@ async function loadAllAssets() {
       assets.hitFx = { data: embedded.hitFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/hit_fx.json?v=8').then((r) => r.json()),
-        loadImage('assets/fx/hit_fx.png?v=8'),
+        fetch('assets/fx/hit_fx.json?v=9').then((r) => r.json()),
+        loadImage('assets/fx/hit_fx.png?v=9'),
       ]);
       assets.hitFx = { data, img };
     }
   })();
 
-  await Promise.all([...charPromises, ...stagePromises, fxPromise]);
+  const gorePromise = (async () => {
+    if (embedded && embedded.goreFx) {
+      const img = await loadImage(embedded.goreFx.png);
+      assets.goreFx = { data: embedded.goreFx.json, img };
+    } else {
+      const [data, img] = await Promise.all([
+        fetch('assets/fx/gore_fx.json?v=9').then((r) => r.json()),
+        loadImage('assets/fx/gore_fx.png?v=9'),
+      ]);
+      assets.goreFx = { data, img };
+    }
+  })();
+
+  await Promise.all([...charPromises, ...stagePromises, fxPromise, gorePromise]);
 }
 
 function getPortraitSrc(id) {
@@ -210,6 +225,7 @@ function startFight() {
     mode: state.mode,
     difficulty: state.difficulty,
     stageIndex: state.stageIndex,
+    brutalEnabled: state.brutalEnabled,
   });
   bgm.setDucked(false);
   bgm.play(engine.stage.id);
@@ -267,6 +283,13 @@ function bindUI() {
   btnRematch.addEventListener('click', startFight);
   btnBack.addEventListener('click', returnToSelect);
   btnSelectAgain.addEventListener('click', returnToSelect);
+
+  btnBrutal.addEventListener('click', () => {
+    audio.init(); audio.menuMove();
+    state.brutalEnabled = !state.brutalEnabled;
+    if (engine) engine.brutalEnabled = state.brutalEnabled;
+    btnBrutal.textContent = state.brutalEnabled ? 'Brutal: ON' : 'Brutal: OFF';
+  });
 
   btnBgm.addEventListener('click', () => {
     audio.init();
