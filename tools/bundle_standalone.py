@@ -71,8 +71,8 @@ def build():
 
     bundled_js = "(function(){\n" + "\n".join(bundled_js_parts) + "\n})();"
 
-    html = html.replace('<link rel="stylesheet" href="styles.css" />', f"<style>\n{css}\n</style>")
-    html = html.replace('<script type="module" src="src/main.js"></script>', f"<script>\n{bundled_js}\n</script>")
+    html = re.sub(r'<link rel="stylesheet" href="styles\.css[^"]*"\s*/>', lambda _: f"<style>\n{css}\n</style>", html)
+    html = re.sub(r'<script type="module" src="src/main\.js[^"]*"></script>', lambda _: f"<script>\n{bundled_js}\n</script>", html)
 
     out_path = os.path.join(DIST, "kof-arena-standalone.html")
     with open(out_path, "w") as f:
