@@ -32,6 +32,14 @@ export const STAGES = [
     file: 'assets/stages/soybean.jpg',
     floorY: 474,
   },
+  {
+    id: 'gym',
+    fighterId: 'jobson',
+    name: 'STAR FIT ACADEMIA DO JOBSON',
+    shortName: 'Academia',
+    file: 'assets/stages/gym.jpg',
+    floorY: 478,
+  },
 ];
 
 export function drawStageBackground(ctx, stage, stageImg, w, h, camX, stageWidth) {

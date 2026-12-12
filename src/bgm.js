@@ -174,6 +174,40 @@ const TRACKS = {
       'K', 'K',  'H', null, 'S', null, 'H', 'H',
     ],
   },
+
+  // Star Fit Academia do Jobson — 16-bit Workout Synth-Rock (Am, 142 BPM)
+  gym: {
+    bpm: 142,
+    leadWave: 'sawtooth',
+    bassWave: 'square',
+    leadVol: 0.058,
+    bassVol: 0.08,
+    drumVol: 0.09,
+    lead: [
+      'A4', 'A4', 'C5', 'D5', 'E5', null, 'D5', 'C5',
+      'A4', 'G4', 'A4', null, 'E4', null, null, null,
+      'A4', 'C5', 'E5', 'G5', 'A5', null, 'G5', 'E5',
+      'D5', 'C5', 'D5', 'E5', 'C5', 'A4', null, null,
+      'F5', null, 'F5', 'E5', 'D5', null, 'C5', null,
+      'E5', null, 'D5', 'C5', 'B4', null, 'G4', null,
+      'A4', 'C5', 'E5', 'A5', 'G5', 'E5', 'D5', 'C5',
+      'B4', 'C5', 'D5', 'E5', 'A4', null, null, null,
+    ],
+    bass: [
+      'A2', 'A2', 'A2', 'G2', 'A2', 'A2', 'C3', 'G2',
+      'F2', 'F2', 'F2', 'E2', 'G2', 'G2', 'E2', 'G2',
+      'A2', 'A2', 'A2', 'G2', 'A2', 'A2', 'C3', 'D3',
+      'F2', 'F2', 'G2', 'G2', 'A2', 'A2', 'E2', 'G2',
+      'F2', null, 'F2', 'F2', 'G2', null, 'G2', 'G2',
+      'E2', null, 'E2', 'G2', 'A2', null, 'G2', null,
+      'F2', null, 'G2', null, 'A2', null, 'C3', null,
+      'E2', null, 'G2', null, 'A2', null, null, null,
+    ],
+    drums: [
+      'K', 'H', 'H', 'K', 'S', 'H', 'K', 'H',
+      'K', 'K', 'H', 'H', 'S', 'H', 'K', 'S',
+    ],
+  },
 };
 
 const CUSTOM_AUDIO_EXTS = ['m4a', 'mp3', 'ogg', 'wav'];

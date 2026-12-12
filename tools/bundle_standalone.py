@@ -11,8 +11,8 @@ DIST = os.path.join(ROOT, "dist")
 os.makedirs(DIST, exist_ok=True)
 
 CHAR_IDS = ["stinky", "kazan", "ratmaster", "longneck", "jobson"]
-STAGE_IDS = ["garage", "dojo", "sewer", "soybean"]
-MUSIC_IDS = ["select", "garage", "dojo", "sewer", "soybean"]
+STAGE_IDS = ["garage", "dojo", "sewer", "soybean", "gym"]
+MUSIC_IDS = ["select", "garage", "dojo", "sewer", "soybean", "gym"]
 AUDIO_MIMES = {
     "m4a": "audio/mp4",
     "mp3": "audio/mpeg",
