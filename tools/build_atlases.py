@@ -283,7 +283,7 @@ def build_portraits():
         print(f"Saved portrait: {cid}.png ({crop.size})")
 
 
-def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, text_bands=None, row_scales=None, frame_scales=None):
+def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, text_bands=None, row_scales=None, frame_scales=None, extra_crops=None):
     full_path = filename if os.path.isabs(filename) else os.path.join(UPLOAD_DIR, filename)
     img = Image.open(full_path)
     rgba = flood_remove_bg(img, thresh=238)
@@ -291,6 +291,7 @@ def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, te
         mask_text_bands(rgba, text_bands)
     row_scales = row_scales or {}
     frame_scales = frame_scales or {}
+    extra_crops = extra_crops or {}
 
     row_frames = []
     for (ry0, ry1, splits) in row_defs:
@@ -303,10 +304,32 @@ def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, te
     animations = {}
     used = {}
 
+    # Extract any custom named crops (e.g. individual tool projectiles, full barrage composite)
+    for cname, cspec in extra_crops.items():
+        x0, y0, x1, y1 = cspec["box"]
+        crop = rgba.crop((x0, y0, x1, y1))
+        bbox = crop.getbbox()
+        if bbox:
+            crop = crop.crop(bbox)
+        sc = cspec.get("scale", 1.0)
+        if abs(sc - 1.0) > 0.01:
+            crop = crop.resize((max(1, int(round(crop.width * sc))), max(1, int(round(crop.height * sc)))), Image.Resampling.LANCZOS)
+        used[cname] = True
+        named_frames.append((cname, crop))
+        if "anchor" in cspec:
+            anchor_modes[cname] = cspec["anchor"]
+
     for anim_name, spec in anim_map.items():
         frame_refs = spec["frames"]
         anim_frame_names = []
-        for (r_idx, f_idx) in frame_refs:
+        for ref in frame_refs:
+            if isinstance(ref, str):
+                if ref in used:
+                    anim_frame_names.append(ref)
+                else:
+                    print(f"  WARNING: {char_id} missing extra crop '{ref}' for {anim_name}")
+                continue
+            r_idx, f_idx = ref
             key = f"r{r_idx}_f{f_idx}"
             if key not in used:
                 if r_idx < len(row_frames) and f_idx < len(row_frames[r_idx]):
@@ -410,6 +433,15 @@ if __name__ == "__main__":
             (3, 2): "left_wide",   # Releasing Soot Fury
             (3, 3): "left_wide",   # Tool Barrage
         },
+        extra_crops={
+            "tool_barrage_full": {"box": (405, 462, 567, 557), "scale": 0.90, "anchor": "left_wide"},
+            "tool_throw_body":   {"box": (405, 469, 476, 556), "scale": 0.90, "anchor": "left_body"},
+            "tool_wrench_big":   {"box": (487, 476, 527, 495), "scale": 1.0,  "anchor": "center"},
+            "tool_wrench_mid":   {"box": (484, 508, 521, 524), "scale": 1.0,  "anchor": "center"},
+            "tool_oilcan":       {"box": (527, 504, 556, 528), "scale": 1.0,  "anchor": "center"},
+            "tool_gear":         {"box": (545, 487, 566, 507), "scale": 1.0,  "anchor": "center"},
+            "tool_bolt":         {"box": (494, 521, 513, 540), "scale": 1.0,  "anchor": "center"},
+        },
         anim_map={
             "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 7, "loop": True},
             "crouch":     {"frames": [(0,4),(0,5),(0,6)], "fps": 10, "loop": False},
@@ -423,9 +455,10 @@ if __name__ == "__main__":
             "kick":       {"frames": [(1,11),(1,12),(1,13)], "fps": 13, "loop": False},
             "spin_kick":  {"frames": [(1,15),(1,16),(1,17)], "fps": 12, "loop": False},
             "charge":     {"frames": [(2,0),(2,1),(2,2),(2,3)], "fps": 9, "loop": False},
-            "special1":   {"frames": [(2,4),(2,4),(2,5)], "fps": 8, "loop": False},    # Fumaça de Escapamento
-            "special2":   {"frames": [(2,7),(2,8),(2,9),(2,10)], "fps": 11, "loop": False}, # Gancho de Fuligem
-            "super":      {"frames": [(3,1),(3,2),(3,3),(2,5)], "fps": 7, "loop": False},   # Fúria do Escapamento + Chuva de Chaves
+            "special1":   {"frames": [(1,3),"tool_throw_body",(2,5)], "fps": 10, "loop": False},
+            "tools":      {"frames": ["tool_wrench_big","tool_wrench_mid","tool_oilcan","tool_gear","tool_bolt"], "fps": 8, "loop": True},
+            "special2":   {"frames": [(2,7),(2,8),(2,9),(2,10)], "fps": 11, "loop": False},
+            "super":      {"frames": [(3,0),(3,1),"tool_barrage_full","tool_barrage_full",(2,5)], "fps": 7, "loop": False},
             "hit":        {"frames": [(3,4),(3,5)], "fps": 9, "loop": False},
             "ko":         {"frames": [(3,5),(3,6),(3,7)], "fps": 7, "loop": False},
             "win":        {"frames": [(3,8),(3,9),(3,10)], "fps": 5, "loop": True},

@@ -116,16 +116,33 @@ export class GameEngine {
   }
 
   spawnProjectile(owner, spec) {
-    this.projectiles.push({
-      owner,
-      x: owner.x + owner.facing * 52,
-      y: owner.y - 72,
-      vx: owner.facing * spec.speed,
-      facing: owner.facing,
-      spec,
-      life: 2.2,
-      hitDone: false,
-    });
+    const s = this.assets.sprites[owner.config.id];
+    const anim = spec.anim && s ? s.data.animations[spec.anim] : null;
+    const frames = anim && anim.frames.length ? anim.frames : null;
+    const count = spec.volley || 1;
+
+    for (let i = 0; i < count; i++) {
+      let frameKey = frames ? frames[0] : null;
+      if (frames && spec.randomFrame) {
+        frameKey = count > 1
+          ? frames[i % frames.length]
+          : frames[Math.floor(Math.random() * frames.length)];
+      }
+      const spread = count > 1 ? (i - (count - 1) / 2) : 0;
+      this.projectiles.push({
+        owner,
+        x: owner.x + owner.facing * (54 + i * 24),
+        y: owner.y - 78 + spread * 18,
+        vx: owner.facing * (spec.speed + (count > 1 ? (i % 2) * 55 : 0)),
+        vy: spread * 52,
+        angle: Math.random() * Math.PI * 2,
+        facing: owner.facing,
+        frameKey,
+        spec,
+        life: 2.2,
+        hitDone: false,
+      });
+    }
   }
 
   spawnSparks(x, y, color, count = 12, isBlock = false) {
@@ -353,6 +370,8 @@ export class GameEngine {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       p.x += p.vx * dt;
+      if (p.vy) p.y += p.vy * dt;
+      if (p.spec.spin) p.angle = (p.angle || 0) + p.spec.spin * dt;
       p.life -= dt;
 
       if (p.spec.shape === 'exhaust_cloud' && Math.random() < 0.7) {
@@ -377,8 +396,8 @@ export class GameEngine {
       };
 
       if (!p.hitDone && this.phase === 'fight' && this._rectsOverlap(pBox, target.hurtbox)) {
-        // Dash Parry against opponent's Special 1 projectile!
-        if (!p.spec.piercing && target.canDashParry) {
+        // Dash Parry against opponent's Special 1 projectile (non-super)!
+        if (!p.spec.piercing && !p.spec.isSuper && target.canDashParry) {
           target.triggerParry(this);
           this.projectiles.splice(i, 1);
           continue;
@@ -389,8 +408,8 @@ export class GameEngine {
           knockback: p.spec.knockback || 240,
           launchY: p.spec.launchY || 0,
           hitstun: 0.36,
-          powerGain: 16,
-          type: p.spec.piercing ? 'super' : 'special',
+          powerGain: p.spec.isSuper ? 0 : 16,
+          type: (p.spec.piercing || p.spec.isSuper) ? 'super' : 'special',
           fxColor: p.spec.color,
         };
         if (target.takeHit(hitMove, p.owner, this)) {
@@ -467,7 +486,8 @@ export class GameEngine {
     for (const p of this.projectiles) {
       const s = this.assets.sprites[p.owner.config.id];
       const anim = p.spec.anim ? s.data.animations[p.spec.anim] : null;
-      const frame = anim ? s.data.frames[anim.frames[0]] : null;
+      const fKey = p.frameKey || (anim ? anim.frames[0] : null);
+      const frame = fKey ? s.data.frames[fKey] : null;
       ctx.save();
       ctx.translate(p.x, this.stage.floorY + p.y);
       if (p.spec.shape === 'exhaust_cloud') {
@@ -475,7 +495,6 @@ export class GameEngine {
         ctx.scale(p.facing * pulse, pulse);
         ctx.shadowColor = '#f97316';
         ctx.shadowBlur = 14;
-        // Multi-puff dark exhaust soot cloud with glowing orange ember core
         const puffs = [
           [-24, 4, 18, '#18181b'],
           [-8, -10, 22, '#27272a'],
@@ -496,11 +515,14 @@ export class GameEngine {
         ctx.arc(16, -2, 16, -1.2, 1.4);
         ctx.stroke();
       } else {
+        if (p.spec.spin) {
+          ctx.rotate(p.facing * (p.angle || 0));
+        }
         ctx.scale(p.facing * (p.spec.scale || 1.4), p.spec.scale || 1.4);
         ctx.imageSmoothingEnabled = false;
         if (frame) {
           ctx.shadowColor = p.spec.color || '#22d3ee';
-          ctx.shadowBlur = 16;
+          ctx.shadowBlur = 14;
           ctx.drawImage(s.img, frame.x, frame.y, frame.w, frame.h, -frame.w / 2, -frame.h / 2, frame.w, frame.h);
         } else {
           ctx.fillStyle = p.spec.color || '#22d3ee';
