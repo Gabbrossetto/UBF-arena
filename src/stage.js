@@ -40,6 +40,14 @@ export const STAGES = [
     file: 'assets/stages/gym.jpg',
     floorY: 478,
   },
+  {
+    id: 'market',
+    fighterId: 'superautista',
+    name: 'MARKET DO SUPER AUTISTA',
+    shortName: 'Market',
+    file: 'assets/stages/market.jpg',
+    floorY: 478,
+  },
 ];
 
 export function drawStageBackground(ctx, stage, stageImg, w, h, camX, stageWidth) {

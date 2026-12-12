@@ -10,6 +10,7 @@ Coloque aqui os seus arquivos de áudio em **`.m4a`**, **`.mp3`**, **`.ogg`** ou
 | `sewer.m4a` | Esgoto do Danilo Fim-do-Rato |
 | `soybean.m4a` | Fazenda de Soja do Secão |
 | `gym.m4a` | Star Fit Academia do Jobson |
+| `market.m4a` | Market do Super Autista |
 
 - O jogo detecta automaticamente os arquivos desta pasta e toca em loop.
 - Qualquer mapa que ainda não tiver arquivo aqui continua tocando a trilha 16-bit sintetizada automaticamente!

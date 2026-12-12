@@ -208,6 +208,40 @@ const TRACKS = {
       'K', 'K', 'H', 'H', 'S', 'H', 'K', 'S',
     ],
   },
+
+  // Market do Super Autista — 16-bit Upbeat Street Groove (C Major / Funky Arcade, 132 BPM)
+  market: {
+    bpm: 132,
+    leadWave: 'square',
+    bassWave: 'triangle',
+    leadVol: 0.058,
+    bassVol: 0.09,
+    drumVol: 0.08,
+    lead: [
+      'C5', null, 'E5', 'G5', 'A5', null, 'G5', 'E5',
+      'D5', 'E5', 'C5', null, 'G4', null, null, null,
+      'F5', null, 'E5', 'D5', 'C5', null, 'D5', 'E5',
+      'G5', null, 'E5', 'D5', 'C5', null, null, null,
+      'A5', null, 'G5', 'E5', 'F5', null, 'E5', 'D5',
+      'E5', null, 'D5', 'C5', 'D5', null, 'G4', null,
+      'C5', 'D5', 'E5', 'G5', 'A5', 'G5', 'E5', 'D5',
+      'C5', null, 'E5', null, 'C5', null, null, null,
+    ],
+    bass: [
+      'C2', null, 'C3', null, 'A2', null, 'G2', null,
+      'F2', null, 'G2', null, 'C2', null, 'G2', null,
+      'F2', null, 'F2', 'A2', 'G2', null, 'G2', 'B2',
+      'C2', null, 'E2', 'G2', 'C2', null, 'G2', null,
+      'F2', null, 'F2', null, 'D2', null, 'G2', null,
+      'E2', null, 'A2', null, 'D2', null, 'G2', null,
+      'C2', null, 'E2', null, 'F2', null, 'G2', null,
+      'C2', null, 'G2', null, 'C2', null, null, null,
+    ],
+    drums: [
+      'K', null, 'H', 'K', 'S', null, 'H', null,
+      'K', 'H',  'H', 'K', 'S', null, 'H', 'H',
+    ],
+  },
 };
 
 const CUSTOM_AUDIO_EXTS = ['m4a', 'mp3', 'ogg', 'wav'];
