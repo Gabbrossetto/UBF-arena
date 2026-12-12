@@ -708,6 +708,7 @@ if __name__ == "__main__":
             (1, 13): "left_body",
             (2, 4): "left_wide",     # Long Neck Strike extended neck
             (2, 8): "center",        # Rising elongated-neck headbutt
+            (2, 10): "left_body",    # Vomit attack forward stream
             (3, 3): "left_wide",     # Super Lightning Dragon Neck Strike
         },
         anim_map={
@@ -720,7 +721,7 @@ if __name__ == "__main__":
             "light":      {"frames": [(1,0),(1,1),(1,2)], "fps": 14, "loop": False},
             "heavy":      {"frames": [(1,3),(1,4),(1,5),(1,6)], "fps": 12, "loop": False},
             "jump_kick":  {"frames": [(1,7),(1,8),(1,9),(1,10)], "fps": 12, "loop": False},
-            "kick":       {"frames": [(1,11),(1,12),(1,13),(1,14)], "fps": 13, "loop": False},
+            "kick":       {"frames": [(2,9),(2,10),(2,10),(2,11)], "fps": 10, "loop": False},
             "spin_kick":  {"frames": [(1,15),(1,16),(1,17),(1,18)], "fps": 12, "loop": False},
             "special1":   {"frames": [(2,3),(2,4),(2,4),(2,5)], "fps": 9, "loop": False},
             "special2":   {"frames": [(2,6),(2,7),(2,8),(2,8)], "fps": 11, "loop": False},

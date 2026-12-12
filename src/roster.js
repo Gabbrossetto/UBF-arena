@@ -85,7 +85,7 @@ export const ROSTER = [
     moves: {
       light:    { name: 'Jab Veloz',        damage: 42,  chip: 0,  startup: 0.06, active: 0.10, recovery: 0.12, range: 98,  height: 70, knockback: 125, hitstun: 0.21, powerGain: 10, type: 'mid' },
       heavy:    { name: 'Direto Longo',     damage: 82,  chip: 5,  startup: 0.12, active: 0.14, recovery: 0.20, range: 128, height: 75, knockback: 225, hitstun: 0.31, powerGain: 15, type: 'mid' },
-      kick:     { name: 'Chute Giratório',  damage: 68,  chip: 4,  startup: 0.09, active: 0.13, recovery: 0.18, range: 118, height: 85, knockback: 190, hitstun: 0.28, powerGain: 14, type: 'mid' },
+      kick:     { name: 'Vômito Vaginal',   damage: 78,  chip: 6,  startup: 0.10, active: 0.18, recovery: 0.19, range: 136, height: 90, knockback: 210, hitstun: 0.30, powerGain: 15, type: 'low', fxColor: '#bef264' },
       jump_kick:{ name: 'Voadora Seca',     damage: 64,  chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 100, height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
       special1: { name: 'Pescoçada Elástica',damage: 118,chip: 18, startup: 0.12, active: 0.26, recovery: 0.24, range: 360, height: 110, knockback: 270, hitstun: 0.38, powerGain: 20, type: 'special', fxColor: '#38bdf8' },
       special2: { name: 'Cabeçada Celeste', damage: 118, chip: 16, startup: 0.08, active: 0.24, recovery: 0.26, range: 124, height: 185, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#7dd3fc', dashX: 135, dashY: -400 },
