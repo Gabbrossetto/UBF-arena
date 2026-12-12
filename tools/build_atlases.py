@@ -76,12 +76,19 @@ def flood_remove_bg(img, thresh=238):
 
 
 def mask_text_bands(rgba, bands):
-    """Clear horizontal text label bands by setting alpha=0."""
+    """Clear horizontal text label bands by setting alpha=0.
+    Each band is (y0, y1) for full width or (y0, y1, x0, x1) for a specific region."""
     w, h = rgba.size
     px = rgba.load()
-    for (y0, y1) in bands:
+    for band in bands:
+        if len(band) == 4:
+            y0, y1, x0, x1 = band
+            x_start, x_end = max(0, x0), min(w, x1)
+        else:
+            y0, y1 = band
+            x_start, x_end = 0, w
         for y in range(max(0, y0), min(h, y1)):
-            for x in range(w):
+            for x in range(x_start, x_end):
                 px[x, y] = (0, 0, 0, 0)
 
 
@@ -783,13 +790,16 @@ if __name__ == "__main__":
             (213, 264, None), # 0..3 win celebration
             (276, 325, None), # 0..3 punch (guard, jab, heavy, straight)
             (337, 388, None), # 0..3 kick
-            (390, 451, None), # 0..3 uppercut
-            (462, 512, None), # 0..4 jump
+            (389, 451, None), # 0..3 uppercut
+            (457, 512, None), # 0..4 jump
             (526, 572, None), # 0..2 hit & knockback
         ],
         text_bands=[
             (0, 21), (73, 85), (137, 150), (201, 213),
-            (264, 276), (325, 337), (388, 401), (451, 463), (512, 526),
+            (264, 276), (325, 337),
+            (389, 401, 0, 80),   # "UPPERCUT" only on left; tall uppercut frames rise into y=390..400
+            (451, 463, 0, 90),   # "PULO (JUMP)" only on left; high jump head rises to y=459
+            (512, 526),
         ],
         anchor_rules={
             (1, 2): "left_body",
