@@ -162,6 +162,47 @@ export class GameEngine {
     }
   }
 
+  spawnHitSplashes(x, y, dir, damage) {
+    const fx = this.assets.hitFx;
+    if (!fx || !fx.data || !fx.img) return;
+
+    // Subtle & compact, scaling cleanly with damage (1-2 on light, 3-4 on heavy, 5-7 on special/super)
+    const count = Math.min(7, Math.max(1, Math.round(damage / 38)));
+    for (let i = 0; i < count; i++) {
+      let pool;
+      if (damage < 65) {
+        pool = Math.random() < 0.65 ? fx.data.saliva : fx.data.blood;
+      } else if (damage < 130) {
+        const r = Math.random();
+        pool = r < 0.45 ? fx.data.saliva : (r < 0.8 ? fx.data.blood : fx.data.mixed);
+      } else {
+        const r = Math.random();
+        pool = r < 0.35 ? fx.data.mixed : (r < 0.72 ? fx.data.blood : fx.data.saliva);
+      }
+      const key = pool[Math.floor(Math.random() * pool.length)];
+      const frame = fx.data.frames[key];
+      if (!frame) continue;
+
+      const scale = 0.38 + Math.min(0.28, damage / 750) + Math.random() * 0.16;
+      const spdX = dir * (95 + Math.random() * (130 + damage * 0.65));
+      const spdY = -(55 + Math.random() * (120 + damage * 0.45));
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 18,
+        y: this.stage.floorY + y + (Math.random() - 0.5) * 22,
+        vx: spdX,
+        vy: spdY,
+        gravity: 680,
+        fxFrame: frame,
+        fxScale: scale,
+        facing: dir,
+        rot: (Math.random() - 0.5) * 0.6,
+        vrot: dir * (1.2 + Math.random() * 2.2),
+        life: 0.26 + Math.random() * 0.16,
+        maxLife: 0.42,
+      });
+    }
+  }
+
   spawnDust(x, y, dir = 0) {
     for (let i = 0; i < 6; i++) {
       this.particles.push({
@@ -636,12 +677,18 @@ export class GameEngine {
       ctx.restore();
     }
 
-    // Draw particles & rotating rock debris
+    // Draw particles, blood/saliva splashes & rotating rock debris
     for (const pt of this.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-      ctx.fillStyle = pt.color;
-      if (pt.isDebris) {
+      if (pt.fxFrame && this.assets.hitFx) {
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rot || 0);
+        ctx.scale((pt.facing || 1) * pt.fxScale, pt.fxScale);
+        const f = pt.fxFrame;
+        ctx.drawImage(this.assets.hitFx.img, f.x, f.y, f.w, f.h, -f.w / 2, -f.h / 2, f.w, f.h);
+      } else if (pt.isDebris) {
+        ctx.fillStyle = pt.color;
         ctx.translate(pt.x, pt.y);
         ctx.rotate(pt.rot || 0);
         ctx.fillRect(-pt.size / 2, -pt.size * 0.38, pt.size, pt.size * 0.76);
@@ -649,6 +696,7 @@ export class GameEngine {
         ctx.lineWidth = 1.5;
         ctx.strokeRect(-pt.size / 2, -pt.size * 0.38, pt.size, pt.size * 0.76);
       } else {
+        ctx.fillStyle = pt.color;
         ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
       }
       ctx.restore();

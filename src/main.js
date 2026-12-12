@@ -1,8 +1,8 @@
-import { ROSTER } from './roster.js?v=6';
-import { STAGES } from './stage.js?v=6';
-import { ArcadeAudio } from './audio.js?v=6';
-import { ChiptuneBGM } from './bgm.js?v=6';
-import { GameEngine } from './engine.js?v=6';
+import { ROSTER } from './roster.js?v=7';
+import { STAGES } from './stage.js?v=7';
+import { ArcadeAudio } from './audio.js?v=7';
+import { ChiptuneBGM } from './bgm.js?v=7';
+import { GameEngine } from './engine.js?v=7';
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
@@ -15,7 +15,7 @@ const state = {
   pickTarget: 1, // 1 or 2
 };
 
-const assets = { sprites: {}, portraits: {}, stages: {} };
+const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null };
 let engine = null;
 
 // DOM refs
@@ -63,9 +63,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png`),
-        loadImage(`assets/portraits/${char.id}.png`),
+        fetch(`assets/sprites/${char.id}.json?v=7`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=7`),
+        loadImage(`assets/portraits/${char.id}.png?v=7`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -73,11 +73,24 @@ async function loadAllAssets() {
   });
 
   const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : st.file;
+    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=7`;
     assets.stages[st.id] = await loadImage(src);
   });
 
-  await Promise.all([...charPromises, ...stagePromises]);
+  const fxPromise = (async () => {
+    if (embedded && embedded.hitFx) {
+      const img = await loadImage(embedded.hitFx.png);
+      assets.hitFx = { data: embedded.hitFx.json, img };
+    } else {
+      const [data, img] = await Promise.all([
+        fetch('assets/fx/hit_fx.json?v=7').then((r) => r.json()),
+        loadImage('assets/fx/hit_fx.png?v=7'),
+      ]);
+      assets.hitFx = { data, img };
+    }
+  })();
+
+  await Promise.all([...charPromises, ...stagePromises, fxPromise]);
 }
 
 function getPortraitSrc(id) {

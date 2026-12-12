@@ -58,6 +58,13 @@ def build():
                 print(f"  Embedded music: {mid}.{ext}")
                 break
 
+    fx_json_path = os.path.join(ROOT, "assets", "fx", "hit_fx.json")
+    fx_png_path = os.path.join(ROOT, "assets", "fx", "hit_fx.png")
+    if os.path.isfile(fx_json_path) and os.path.isfile(fx_png_path):
+        with open(fx_json_path) as f:
+            fx_j = json.load(f)
+        embedded["hitFx"] = {"json": fx_j, "png": b64_file(fx_png_path, "image/png")}
+
     with open(os.path.join(ROOT, "index.html")) as f:
         html = f.read()
     with open(os.path.join(ROOT, "styles.css")) as f:

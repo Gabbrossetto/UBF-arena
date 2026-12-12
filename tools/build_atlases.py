@@ -284,7 +284,67 @@ def build_portraits():
         print(f"Saved portrait: {cid}.png ({crop.size})")
 
 
-def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, text_bands=None, row_scales=None, frame_scales=None, extra_crops=None):
+def build_hit_fx():
+    """Extract compact, transparent blood & saliva splash sprites from dark-bg sheet."""
+    fx_dir = os.path.join(ROOT_DIR, "assets", "fx")
+    os.makedirs(fx_dir, exist_ok=True)
+    src_path = "/home/antigravity/upload/b3070caf-6b06-4e6b-aa95-f4a3ebd65e33/Blood_and_saliva_sprites_8a3d3ac4.jpg"
+    img = Image.open(src_path).convert("RGBA")
+    w, h = img.size
+    px = img.load()
+
+    # Sample dark background color from corner (~22, 24, 29) and key smoothly by distance
+    bg_r, bg_g, bg_b = px[4, 4][:3]
+    for y in range(h):
+        for x in range(w):
+            r, g, b, _ = px[x, y]
+            dist = max(abs(r - bg_r), abs(g - bg_g), abs(b - bg_b))
+            if dist <= 14:
+                px[x, y] = (0, 0, 0, 0)
+            elif dist < 44:
+                a = int((dist - 14) / 30.0 * 255)
+                px[x, y] = (r, g, b, a)
+
+    # Pick 12 clean, varied cells from the 12x7 grid (blood, saliva, mixed)
+    # Grid cell size is ~85x82
+    picks = [
+        # Blood (rows 0-2)
+        ("blood_0", 2, 0), ("blood_1", 3, 0), ("blood_2", 10, 0), ("blood_3", 4, 2),
+        # Saliva (rows 3-4)
+        ("saliva_0", 2, 3), ("saliva_1", 3, 3), ("saliva_2", 10, 3), ("saliva_3", 6, 4),
+        # Mixed blood + saliva (rows 5-6)
+        ("mixed_0", 2, 5), ("mixed_1", 3, 5), ("mixed_2", 9, 5), ("mixed_3", 3, 6),
+    ]
+    cw = w / 12.0
+    ch = h / 7.0
+    tile = 56
+    atlas = Image.new("RGBA", (tile * len(picks), tile), (0, 0, 0, 0))
+    meta = {"atlas": "assets/fx/hit_fx.png", "blood": [], "saliva": [], "mixed": [], "frames": {}}
+
+    for idx, (name, col, row) in enumerate(picks):
+        x0 = int(col * cw)
+        y0 = int(row * ch)
+        x1 = int((col + 1) * cw)
+        y1 = int((row + 1) * ch)
+        crop = img.crop((x0, y0, x1, y1))
+        bbox = crop.getbbox()
+        if bbox:
+            crop = crop.crop(bbox)
+        crop.thumbnail((tile - 4, tile - 4), Image.Resampling.LANCZOS)
+        ox = idx * tile + (tile - crop.width) // 2
+        oy = (tile - crop.height) // 2
+        atlas.paste(crop, (ox, oy))
+        meta["frames"][name] = {"x": ox, "y": oy, "w": crop.width, "h": crop.height}
+        cat = name.split("_")[0]
+        meta[cat].append(name)
+
+    atlas.save(os.path.join(fx_dir, "hit_fx.png"), optimize=True)
+    with open(os.path.join(fx_dir, "hit_fx.json"), "w") as f:
+        json.dump(meta, f, indent=2)
+    print(f"Built hit_fx: {len(picks)} sprites -> {atlas.size}")
+
+
+def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, text_bands=None, row_scales=None, frame_scales=None, extra_crops=None, extra_sheets=None):
     full_path = filename if os.path.isabs(filename) else os.path.join(UPLOAD_DIR, filename)
     img = Image.open(full_path)
     rgba = flood_remove_bg(img, thresh=238)
@@ -293,6 +353,7 @@ def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, te
     row_scales = row_scales or {}
     frame_scales = frame_scales or {}
     extra_crops = extra_crops or {}
+    extra_sheets = extra_sheets or []
 
     row_frames = []
     for (ry0, ry1, splits) in row_defs:
@@ -304,6 +365,25 @@ def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, te
     anchor_modes = {}
     animations = {}
     used = {}
+
+    # Extract frames from any additional single-row sprite sheet (e.g. Kazan new win pose)
+    for es in extra_sheets:
+        es_rgba = flood_remove_bg(Image.open(es["path"]), thresh=238)
+        es_imgs = segment_row_masked(es_rgba, 0, es_rgba.height - 1)
+        prefix = es["prefix"]
+        target_h = es.get("target_h", 92)
+        base_h = max(im.height for im in es_imgs) if es_imgs else target_h
+        scale = target_h / base_h
+        for i, im in enumerate(es_imgs):
+            nw = max(1, int(round(im.width * scale)))
+            nh = max(1, int(round(im.height * scale)))
+            im = im.resize((nw, nh), Image.Resampling.LANCZOS)
+            key = f"{prefix}_{i}"
+            used[key] = True
+            named_frames.append((key, im))
+            if "anchor" in es:
+                anchor_modes[key] = es["anchor"]
+        print(f"  {char_id} extra sheet '{prefix}': {len(es_imgs)} frames (scale={scale:.2f})")
 
     # Extract any custom named crops (e.g. individual tool projectiles, full barrage composite)
     for cname, cspec in extra_crops.items():
@@ -371,6 +451,7 @@ def build_character(char_id, filename, row_defs, anim_map, anchor_rules=None, te
 
 if __name__ == "__main__":
     build_portraits()
+    build_hit_fx()
 
     # 1. KAZAN
     build_character(
@@ -384,6 +465,14 @@ if __name__ == "__main__":
             (475, 565, None),  # 0..5 belly flop
         ],
         text_bands=[(0, 34), (128, 140), (242, 256), (336, 351), (455, 478)],
+        extra_sheets=[
+            {
+                "path": "/home/antigravity/upload/b3070caf-6b06-4e6b-aa95-f4a3ebd65e33/imagem_997f005a.png",
+                "prefix": "win",
+                "target_h": 98,
+                "anchor": "center",
+            }
+        ],
         anim_map={
             "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 8, "loop": True},
             "walk":       {"frames": [(0,4),(0,5),(0,6),(0,7)], "fps": 9, "loop": True},
@@ -400,7 +489,7 @@ if __name__ == "__main__":
             "super":      {"frames": [(4,0),(4,1),(4,1),(4,2),(4,3),(4,4),(4,5)], "fps": 10, "loop": False},
             "hit":        {"frames": [(1,10),(1,5)], "fps": 8, "loop": False},
             "ko":         {"frames": [(4,2),(4,3),(4,4)], "fps": 7, "loop": False},
-            "win":        {"frames": [(1,8),(0,1),(1,8)], "fps": 6, "loop": True},
+            "win":        {"frames": ["win_0","win_1","win_2","win_3","win_4","win_3","win_4"], "fps": 6, "loop": True},
         },
     )
 

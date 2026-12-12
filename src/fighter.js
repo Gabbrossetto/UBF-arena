@@ -206,6 +206,7 @@ export class Fighter {
 
     const sparkColor = move.fxColor || (isHeavy ? '#fbbf24' : '#ffffff');
     engine.spawnSparks(this.x - attacker.facing * 18, this.y - 95, sparkColor, isHeavy ? 18 : 10, false);
+    engine.spawnHitSplashes(this.x - attacker.facing * 10, this.y - 114, attacker.facing, scaledDamage);
 
     if (this.hp <= 0) {
       this.state = 'ko';
