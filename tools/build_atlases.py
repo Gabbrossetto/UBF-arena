@@ -684,22 +684,31 @@ if __name__ == "__main__":
     # 4. SECÃO (longneck)
     build_character(
         "longneck",
-        "Character_sprite_sheet_pixel_art_49514b72.png",
+        "/home/antigravity/upload/560c97d7-484c-424d-b222-2875e43204d2/Character_sprite_sheet_pixel_art_16d08adc.png",
         row_defs=[
-            (46, 140, [459]),        # clean dash split (no sliced hand!)
-            (184, 276, None),
-            (296, 420, [110]),       # split power charge pair
-            (462, 553, [112]),       # split epic summoning pair
+            (45, 140, [459]),        # clean dash split
+            (185, 276, None),
+            (295, 418, [108]),       # split power charge aura pair
+            (442, 556, [104]),       # split epic summoning lightning pair
         ],
-        text_bands=[(0, 45), (140, 184), (276, 297), (420, 462), (553, 576)],
+        text_bands=[
+            (0, 45),
+            (140, 184),
+            (276, 315, 0, 610),      # SPECIAL MOVES / POWER CHARGE / LONG NECK STRIKE headers
+            (276, 315, 670, 1024),   # 08 GROUND SLAM header (leaves tall uppercut headbutt untouched!)
+            (420, 441),              # GOLPE SUPER title
+            (440, 458, 0, 100),      # EPIC SUMMONING label on left (leaves lightning aura untouched!)
+            (440, 458, 550, 1024),   # HIT-STUN / KNOCKOUT / 08 WIN labels
+            (555, 576),
+        ],
         anchor_rules={
             (1, 1): "left_body",
             (1, 4): "left_body",
             (1, 5): "left_body",
             (1, 13): "left_body",
-            (2, 4): "left_wide",
-            (2, 10): "center",
-            (3, 3): "left_wide",
+            (2, 4): "left_wide",     # Long Neck Strike extended neck
+            (2, 8): "center",        # Rising elongated-neck headbutt
+            (3, 3): "left_wide",     # Super Lightning Dragon Neck Strike
         },
         anim_map={
             "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 7, "loop": True},
@@ -714,26 +723,32 @@ if __name__ == "__main__":
             "kick":       {"frames": [(1,11),(1,12),(1,13),(1,14)], "fps": 13, "loop": False},
             "spin_kick":  {"frames": [(1,15),(1,16),(1,17),(1,18)], "fps": 12, "loop": False},
             "special1":   {"frames": [(2,3),(2,4),(2,4),(2,5)], "fps": 9, "loop": False},
-            "special2":   {"frames": [(2,6),(2,7),(2,8),(2,9)], "fps": 11, "loop": False},
-            "super":      {"frames": [(3,1),(3,2),(3,3),(3,3),(3,4)], "fps": 7, "loop": False},
-            "super_proj": {"frames": [(3,4)], "fps": 8, "loop": True},
-            "hit":        {"frames": [(3,5),(3,6),(3,7)], "fps": 10, "loop": False},
-            "ko":         {"frames": [(3,8),(3,9)], "fps": 6, "loop": False},
-            "win":        {"frames": [(3,10),(3,11),(3,12)], "fps": 5, "loop": True},
+            "special2":   {"frames": [(2,6),(2,7),(2,8),(2,8)], "fps": 11, "loop": False},
+            "super":      {"frames": [(3,0),(3,1),(3,2),(3,3),(3,3),(3,3)], "fps": 10, "loop": False},
+            "hit":        {"frames": [(3,4),(3,5),(3,6)], "fps": 10, "loop": False},
+            "ko":         {"frames": [(3,7),(3,8)], "fps": 6, "loop": False},
+            "win":        {"frames": [(3,9),(3,10),(3,11)], "fps": 5, "loop": True},
         },
     )
 
     # 5. JOBSON (Craque do Basquete Tricolor)
     build_character(
         "jobson",
-        "/home/antigravity/upload/e10d5631-f3be-43f4-a1f9-8520dc0c9f72/Sprite_sheet_de_personagem_jogando_f2e20993.png",
+        "/home/antigravity/upload/560c97d7-484c-424d-b222-2875e43204d2/Sprite_sheet_de_personagem_jogando_072a546e.png",
         row_defs=[
             (54, 145, [446]),        # split touching dash frames
             (190, 280, None),
-            (292, 422, None),
+            (305, 420, None),
             (455, 560, [560]),       # split touching hit-stun frames
         ],
-        text_bands=[(0, 54), (144, 190), (278, 319), (420, 456)],
+        text_bands=[
+            (0, 54),
+            (144, 190),
+            (278, 322, 0, 620),      # SPECIAL MOVES / 07 UPPERCUT labels (leaves raised fist intact)
+            (420, 442),              # DESPERATION MOVE title
+            (440, 463, 0, 260),      # 08 EPIC FINAL MOVE label
+            (440, 456, 500, 1024),   # HIT-STUN & WIN labels (leaves Star of David top peak intact!)
+        ],
         row_scales={
             2: 0.90,
             3: 0.90,
@@ -742,6 +757,7 @@ if __name__ == "__main__":
             (0, 7): 1.12, (0, 8): 1.12, (0, 9): 1.12,
             (0, 10): 1.08, (0, 11): 1.08,
             (1, 16): 1.0,  # flaming basketball projectile
+            (3, 5): 1.0,   # giant Star of David projectile
         },
         anchor_rules={
             (1, 1): "left_body",
@@ -752,10 +768,8 @@ if __name__ == "__main__":
             (1, 14): "left_body",
             (1, 15): "left_body",
             (1, 16): "center",
-        },
-        extra_crops={
-            "star_cast":     {"box": (320, 468, 396, 558), "scale": 0.90, "anchor": "left_body"},
-            "star_of_david": {"box": (395, 450, 498, 556), "scale": 1.0,  "anchor": "center"},
+            (3, 4): "left_body",
+            (3, 5): "center",
         },
         anim_map={
             "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 7, "loop": True},
@@ -771,11 +785,11 @@ if __name__ == "__main__":
             "special1":   {"frames": [(1,11),(1,12),(1,13),(1,14),(1,15)], "fps": 13, "loop": False},
             "projectile": {"frames": [(1,16)], "fps": 8, "loop": True},
             "special2":   {"frames": [(2,0),(2,1),(2,2),(2,3)], "fps": 11, "loop": False},
-            "super":      {"frames": [(3,0),(3,1),(3,2),(3,3),"star_cast","star_cast"], "fps": 9, "loop": False},
-            "super_proj": {"frames": ["star_of_david"], "fps": 8, "loop": True},
-            "hit":        {"frames": [(3,5),(3,6)], "fps": 9, "loop": False},
-            "ko":         {"frames": [(3,7),(3,8),(3,9)], "fps": 7, "loop": False},
-            "win":        {"frames": [(3,10),(3,11),(3,12),(3,13)], "fps": 6, "loop": True},
+            "super":      {"frames": [(3,0),(3,1),(3,2),(3,3),(3,4),(3,4)], "fps": 10, "loop": False},
+            "super_proj": {"frames": [(3,5)], "fps": 8, "loop": True},
+            "hit":        {"frames": [(3,6),(3,7)], "fps": 9, "loop": False},
+            "ko":         {"frames": [(3,8),(3,9),(3,10)], "fps": 7, "loop": False},
+            "win":        {"frames": [(3,11),(3,12),(3,13),(3,14)], "fps": 6, "loop": True},
         },
     )
 

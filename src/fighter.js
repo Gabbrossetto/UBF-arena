@@ -76,8 +76,9 @@ export class Fighter {
     if (this.stateTimer < m.startup || this.stateTimer > m.startup + m.active) return null;
     const hbW = m.range;
     const hbH = m.height;
-    const x = this.facing === 1 ? this.x + 10 : this.x - 10 - hbW;
-    const y = this.y - 30 - hbH;
+    const offsetX = m.range >= 180 ? -16 : 6;
+    const x = this.facing === 1 ? this.x + offsetX : this.x - offsetX - hbW;
+    const y = this.y - (m.type === 'super' ? 12 : 30) - hbH;
     return { x, y, w: hbW, h: hbH };
   }
 

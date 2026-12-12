@@ -87,9 +87,9 @@ export const ROSTER = [
       heavy:    { name: 'Direto Longo',     damage: 82,  chip: 5,  startup: 0.12, active: 0.14, recovery: 0.20, range: 128, height: 75, knockback: 225, hitstun: 0.31, powerGain: 15, type: 'mid' },
       kick:     { name: 'Chute Giratório',  damage: 68,  chip: 4,  startup: 0.09, active: 0.13, recovery: 0.18, range: 118, height: 85, knockback: 190, hitstun: 0.28, powerGain: 14, type: 'mid' },
       jump_kick:{ name: 'Voadora Seca',     damage: 64,  chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 100, height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Pescoçada Elástica',damage: 118,chip: 18, startup: 0.13, active: 0.24, recovery: 0.26, range: 265, height: 95, knockback: 270, hitstun: 0.38, powerGain: 20, type: 'special', fxColor: '#38bdf8' },
-      special2: { name: 'Cabeçada Celeste', damage: 115, chip: 16, startup: 0.08, active: 0.20, recovery: 0.28, range: 115, height: 170, knockback: 210, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#7dd3fc', dashX: 135, dashY: -400 },
-      super:    { name: 'FÚRIA DO PESCOÇO', damage: 250, chip: 40, startup: 0.18, active: 0.38, recovery: 0.30, range: 310, height: 140, knockback: 390, launchY: -380, hitstun: 0.58, powerCost: 100, type: 'super', fxColor: '#fde047' },
+      special1: { name: 'Pescoçada Elástica',damage: 118,chip: 18, startup: 0.12, active: 0.26, recovery: 0.24, range: 360, height: 110, knockback: 270, hitstun: 0.38, powerGain: 20, type: 'special', fxColor: '#38bdf8' },
+      special2: { name: 'Cabeçada Celeste', damage: 118, chip: 16, startup: 0.08, active: 0.24, recovery: 0.26, range: 124, height: 185, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#7dd3fc', dashX: 135, dashY: -400 },
+      super:    { name: 'FÚRIA DO PESCOÇO', damage: 260, chip: 42, startup: 0.24, active: 0.44, recovery: 0.26, range: 430, height: 185, knockback: 410, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#fde047' },
     }
   },
   {
