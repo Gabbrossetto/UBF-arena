@@ -854,7 +854,7 @@ if __name__ == "__main__":
             (3, 3): "center",
         },
         extra_sheets=[
-            {"path": _SA_PREV, "text_bands": _SA_PREV_TB, "y0": 213, "y1": 264, "prefix": "win",      "target_h": 85,  "anchor": "center"},
+            {"path": "/home/antigravity/upload/1c57bb35-dd93-45c0-80d0-fa8f7db5c9aa/Sprite_tossing_hair_and_smiling_b1ac9586.png", "text_bands": [(0, 82)], "y0": 82, "y1": 575, "prefix": "win", "target_h": 88, "anchor": "center"},
             {"path": _SA_PREV, "text_bands": _SA_PREV_TB, "y0": 337, "y1": 388, "prefix": "kick",     "target_h": 85,  "anchor": "left_body"},
             {"path": _SA_PREV, "text_bands": _SA_PREV_TB, "y0": 389, "y1": 451, "prefix": "uppercut", "target_h": 102, "anchor": "center"},
         ],
