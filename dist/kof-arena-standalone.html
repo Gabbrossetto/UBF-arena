@@ -2,7 +2,11 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>ULTIMATE BERADEIROS FIGHTERS — Jogo de Luta Arcade</title>
   <meta name="description" content="Jogo de luta 2D leve estilo King of Fighters com sprites customizados, especiais, super ataques e modos 1P vs CPU e 1P vs 2P." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f131b'/><text x='16' y='23' font-family='sans-serif' font-weight='900' font-size='18' text-anchor='middle' fill='%23f5b922'>KO</text></svg>" />
@@ -49,8 +53,10 @@ body {
 
 .top-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 8px 12px;
   padding: 10px 18px;
   background: #0f131b;
   border-bottom: 1px solid var(--border-subtle);
@@ -82,6 +88,8 @@ body {
 
 .top-controls {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -408,13 +416,31 @@ body {
   position: relative;
   width: 100%;
   height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #05070c;
+}
+
+.arena-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #05070c;
 }
 
 #game-canvas {
   width: 100%;
   height: 100%;
+  max-width: 100%;
+  max-height: 100%;
   display: block;
   outline: none;
+  touch-action: none;
 }
 
 .match-over-bar {
@@ -1152,10 +1178,541 @@ body {
   flex-wrap: wrap;
 }
 
-@media (max-width: 780px) {
-  .menu-grid { grid-template-columns: 1fr; }
-  .tower-layout { grid-template-columns: 1fr; justify-items: center; }
+/* STORY TOUCH SKIP BUTTON */
+.story-skip-btn {
+  font-size: 12px;
+  padding: 6px 12px;
+  border-color: rgba(249, 115, 22, 0.55);
+  color: #fed7aa;
+  background: rgba(15, 23, 42, 0.88);
 }
+
+/* VIRTUAL TOUCH GAMEPAD */
+.touch-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px max(10px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, #0c1018 0%, #07090f 100%);
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.touch-left,
+.touch-right,
+.touch-center {
+  display: flex;
+  align-items: center;
+}
+
+.touch-dpad {
+  position: relative;
+  width: clamp(96px, 26vw, 138px);
+  height: clamp(96px, 26vw, 138px);
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.95));
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7), 0 6px 20px rgba(0, 0, 0, 0.45);
+  touch-action: none;
+}
+
+.touch-dpad.active {
+  border-color: rgba(56, 189, 248, 0.75);
+}
+
+.dpad-arrow {
+  position: absolute;
+  font-size: 13px;
+  color: rgba(148, 163, 184, 0.55);
+  pointer-events: none;
+  transition: color 0.08s ease, transform 0.08s ease;
+}
+
+.dpad-arrow.up { top: 10px; left: 50%; transform: translateX(-50%); }
+.dpad-arrow.down { bottom: 10px; left: 50%; transform: translateX(-50%); }
+.dpad-arrow.left { left: 11px; top: 50%; transform: translateY(-50%); }
+.dpad-arrow.right { right: 11px; top: 50%; transform: translateY(-50%); }
+
+.touch-dpad.dir-up .dpad-arrow.up,
+.touch-dpad.dir-down .dpad-arrow.down,
+.touch-dpad.dir-left .dpad-arrow.left,
+.touch-dpad.dir-right .dpad-arrow.right {
+  color: #38bdf8;
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.9);
+}
+
+.touch-dpad-nub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44%;
+  height: 44%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #475569, #1e293b 70%);
+  border: 2px solid rgba(226, 232, 240, 0.38);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+
+.touch-center {
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.touch-mini-btn {
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.touch-mini-btn:active {
+  transform: scale(0.92);
+  background: rgba(51, 65, 85, 0.95);
+}
+
+.touch-right {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.touch-btn-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.touch-btn {
+  width: clamp(40px, 10.5vw, 54px);
+  height: clamp(40px, 10.5vw, 54px);
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: radial-gradient(circle at 30% 30%, rgba(51, 65, 85, 0.92), rgba(15, 23, 42, 0.95));
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  gap: 2px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.06s ease, filter 0.06s ease;
+}
+
+.touch-btn span {
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+}
+
+.touch-btn small {
+  font-size: 8.5px;
+  opacity: 0.65;
+  font-weight: 700;
+}
+
+.touch-btn.lgt { border-color: #38bdf8; }
+.touch-btn.hvy { border-color: #f59e0b; }
+.touch-btn.kck { border-color: #4ade80; }
+.touch-btn.sp1 { border-color: #a855f7; }
+.touch-btn.sp2 { border-color: #ec4899; }
+.touch-btn.sup {
+  border-color: #facc15;
+  background: radial-gradient(circle at 30% 30%, rgba(234, 88, 12, 0.9), rgba(124, 45, 18, 0.95));
+}
+.touch-btn.max {
+  width: clamp(36px, 9.5vw, 48px);
+  height: clamp(36px, 9.5vw, 48px);
+  border-color: #fb923c;
+}
+
+.touch-btn.pressed {
+  transform: scale(0.9);
+  filter: brightness(1.35);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.65);
+}
+
+/* Global touch/target polish */
+button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
+  touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  .arcade-btn,
+  .seg-btn,
+  .target-pill {
+    min-height: 38px;
+  }
+  .story-skip-label,
+  .story-skip-track {
+    display: none;
+  }
+}
+
+/* MOBILE & TABLET RESPONSIVE ADAPTATION */
+@media (max-width: 780px) {
+  body {
+    padding: 0;
+    align-items: flex-start;
+    min-height: 100dvh;
+  }
+
+  .cabinet-shell {
+    min-height: 100dvh;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .top-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: max(8px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px));
+  }
+
+  .brand h1 {
+    font-size: clamp(14px, 4vw, 18px);
+  }
+
+  .top-controls {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .top-controls .arcade-btn {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+
+  .stage-frame {
+    aspect-ratio: auto;
+    overflow: visible;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .menu-screen {
+    min-height: auto;
+    padding: 20px 14px 26px;
+    gap: 18px;
+  }
+
+  .menu-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .menu-card {
+    padding: 16px;
+  }
+
+  .story-intro-screen {
+    min-height: auto;
+    flex: 1 1 auto;
+  }
+
+  .story-stage {
+    max-height: 76dvh;
+  }
+
+  .story-bottombar {
+    padding: 16px 12px 12px;
+  }
+
+  .story-skip-wrap {
+    min-width: auto;
+  }
+
+  .select-screen {
+    height: auto;
+    gap: 10px;
+    padding: 10px 12px 16px;
+  }
+
+  .select-header {
+    gap: 6px;
+  }
+
+  .mode-group {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .seg-btn {
+    font-size: 11px;
+    padding: 5px 8px;
+  }
+
+  .matchup-preview {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .vs-emblem {
+    display: none;
+  }
+
+  .fighter-preview,
+  .p2-preview {
+    flex-direction: column;
+    text-align: center;
+    padding: 8px;
+    min-height: auto;
+    gap: 6px;
+  }
+
+  .p2-preview .team-strip {
+    justify-content: center;
+  }
+
+  .team-strip {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .preview-portrait {
+    width: 64px;
+    height: 64px;
+  }
+
+  .preview-name {
+    font-size: 15px;
+  }
+
+  .preview-specials {
+    font-size: 10.5px;
+  }
+
+  .story-hero-portrait-wrap {
+    width: 132px;
+    height: 140px;
+  }
+
+  .roster-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .roster-card img {
+    width: 52px;
+    height: 52px;
+  }
+
+  .roster-card .card-name {
+    font-size: 10.5px;
+  }
+
+  .fight-cta {
+    width: 100%;
+    max-width: 360px;
+    min-height: 48px;
+    padding: 12px 20px;
+    font-size: 15px;
+  }
+
+  .tower-screen {
+    min-height: auto;
+    padding: 14px 12px;
+  }
+
+  .tower-layout {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 14px;
+  }
+
+  .tower-viewport {
+    width: min(330px, 100%);
+    height: 360px;
+  }
+
+  .tower-track {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 330 / 592;
+  }
+
+  .tower-info-panel {
+    width: 100%;
+    padding: 14px;
+  }
+
+  .tower-heading {
+    font-size: 20px;
+  }
+
+  .tower-fighter-card img {
+    width: 82px;
+    height: 92px;
+  }
+
+  .match-over-bar {
+    bottom: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: calc(100% - 20px);
+    max-width: 420px;
+    padding: 8px 10px;
+  }
+
+  .training-bar {
+    bottom: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: calc(100% - 16px);
+  }
+
+  .controls-strip {
+    display: none;
+  }
+}
+
+@media (max-width: 540px) {
+  .volume-control {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .roster-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .touch-dpad {
+    width: 108px;
+    height: 108px;
+  }
+  .touch-btn {
+    width: 42px;
+    height: 42px;
+  }
+  .touch-btn.max {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* LANDSCAPE MOBILE GAMEPLAY: FULL-BLEED CANVAS + TRANSLUCENT OVERLAY GAMEPAD */
+@media (max-height: 540px) {
+  body.in-arena {
+    padding: 0;
+  }
+
+  body.in-arena .top-bar,
+  body.in-arena .controls-strip {
+    display: none;
+  }
+
+  body.in-arena .cabinet-shell,
+  body.in-arena .stage-frame,
+  body.in-arena .arena-screen {
+    height: 100dvh;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    border: none;
+    border-radius: 0;
+  }
+
+  body.in-arena .arena-canvas-wrap {
+    height: 100dvh;
+    aspect-ratio: auto;
+  }
+
+  body.in-arena #game-canvas {
+    width: auto;
+    height: 100%;
+    max-width: 100vw;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+  }
+
+  body.in-arena .touch-controls {
+    position: absolute;
+    inset: auto 0 0 0;
+    background: transparent;
+    border-top: none;
+    padding: 0 max(14px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+    pointer-events: none;
+    z-index: 8;
+  }
+
+  body.in-arena .touch-left,
+  body.in-arena .touch-center,
+  body.in-arena .touch-right {
+    pointer-events: auto;
+  }
+
+  body.in-arena .touch-dpad {
+    width: 112px;
+    height: 112px;
+    opacity: 0.72;
+  }
+
+  body.in-arena .touch-btn {
+    width: 44px;
+    height: 44px;
+    opacity: 0.78;
+  }
+
+  body.in-arena .touch-btn.max {
+    width: 40px;
+    height: 40px;
+  }
+
+  body.in-arena .touch-mini-btn {
+    opacity: 0.72;
+  }
+
+  body.in-arena .match-over-bar {
+    z-index: 12;
+  }
+}
+
+/* DESKTOP WHEN USER MANUALLY TOGGLES TOUCH ON */
+@media (min-width: 781px) and (min-height: 541px) {
+  .touch-controls {
+    position: absolute;
+    inset: auto 0 0 0;
+    background: transparent;
+    border-top: none;
+    padding: 0 16px 12px;
+    pointer-events: none;
+    z-index: 8;
+  }
+  .touch-left,
+  .touch-center,
+  .touch-right {
+    pointer-events: auto;
+  }
+  .touch-dpad,
+  .touch-btn,
+  .touch-mini-btn {
+    opacity: 0.78;
+  }
+}
+
 
 
 </style>
@@ -1178,6 +1735,8 @@ body {
           <input id="vol-slider" type="range" min="0" max="100" value="60" aria-label="Volume" />
           <span class="vol-pct" id="vol-pct">60%</span>
         </label>
+        <button id="btn-touch-toggle" class="arcade-btn ghost" type="button" title="Mostrar/ocultar controles virtuais na tela">Touch: Auto</button>
+        <button id="btn-fullscreen" class="arcade-btn ghost" type="button" title="Tela cheia" aria-label="Tela cheia">⛶</button>
         <button id="btn-back" class="arcade-btn danger hidden" type="button">Seleção</button>
       </div>
     </header>
@@ -1223,8 +1782,9 @@ body {
             <button id="btn-story-menu" class="arcade-btn ghost" type="button">← Menu</button>
           </div>
           <div class="story-bottombar">
-            <div class="story-advance-hint">Clique ou aperte qualquer tecla para avançar ▸</div>
+            <div class="story-advance-hint">Toque, clique ou aperte qualquer tecla para avançar ▸</div>
             <div class="story-skip-wrap" id="story-skip-wrap">
+              <button id="btn-story-skip" class="arcade-btn ghost story-skip-btn" type="button">Pular Intro ⏭</button>
               <span class="story-skip-label" id="story-skip-label">Segure <b>ESPAÇO</b> (1s) para pular tudo</span>
               <div class="story-skip-track"><div class="story-skip-fill" id="story-skip-fill"></div></div>
             </div>
@@ -1332,16 +1892,49 @@ body {
 
       <!-- GAMEPLAY CANVAS -->
       <section id="arena-screen" class="arena-screen hidden" aria-label="Arena de Luta">
-        <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
-        <div id="training-bar" class="training-bar hidden">
-          <button id="btn-hitboxes" class="arcade-btn ghost" type="button">Hitboxes: OFF</button>
-          <button id="btn-dummy" class="arcade-btn ghost" type="button">Boneco: Parado</button>
-          <button id="btn-reset-pos" class="arcade-btn ghost" type="button">Reset (R)</button>
+        <div class="arena-canvas-wrap">
+          <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
+          <div id="training-bar" class="training-bar hidden">
+            <button id="btn-hitboxes" class="arcade-btn ghost" type="button">Hitboxes: OFF</button>
+            <button id="btn-dummy" class="arcade-btn ghost" type="button">Boneco: Parado</button>
+            <button id="btn-reset-pos" class="arcade-btn ghost" type="button">Reset (R)</button>
+          </div>
+          <div id="match-over-bar" class="match-over-bar hidden">
+            <button id="btn-next-arcade" class="arcade-btn primary hidden" type="button">Próximo Desafiante →</button>
+            <button id="btn-rematch" class="arcade-btn primary" type="button">Revanche</button>
+            <button id="btn-select-again" class="arcade-btn ghost" type="button">Trocar Lutadores</button>
+          </div>
         </div>
-        <div id="match-over-bar" class="match-over-bar hidden">
-          <button id="btn-next-arcade" class="arcade-btn primary hidden" type="button">Próximo Desafiante →</button>
-          <button id="btn-rematch" class="arcade-btn primary" type="button">Revanche</button>
-          <button id="btn-select-again" class="arcade-btn ghost" type="button">Trocar Lutadores</button>
+
+        <!-- VIRTUAL TOUCH GAMEPAD FOR MOBILE -->
+        <div id="touch-controls" class="touch-controls hidden" aria-label="Controles Touch">
+          <div class="touch-left">
+            <div id="touch-dpad" class="touch-dpad" role="application" aria-label="Direcional">
+              <span class="dpad-arrow up" aria-hidden="true">▲</span>
+              <span class="dpad-arrow right" aria-hidden="true">▶</span>
+              <span class="dpad-arrow down" aria-hidden="true">▼</span>
+              <span class="dpad-arrow left" aria-hidden="true">◀</span>
+              <div id="touch-dpad-nub" class="touch-dpad-nub"></div>
+            </div>
+          </div>
+
+          <div class="touch-center">
+            <button id="touch-pause-btn" class="touch-mini-btn" type="button" aria-label="Pausar">⏸</button>
+          </div>
+
+          <div class="touch-right" id="touch-buttons">
+            <div class="touch-btn-row top">
+              <button class="touch-btn sp1" data-touch-btn="special1" type="button" aria-label="Especial 1"><span>E1</span><small>U</small></button>
+              <button class="touch-btn sp2" data-touch-btn="special2" type="button" aria-label="Especial 2"><span>E2</span><small>I</small></button>
+              <button class="touch-btn sup" data-touch-btn="super" type="button" aria-label="Super Ataque"><span>SUP</span><small>O</small></button>
+              <button class="touch-btn max" data-touch-btn="maxMode" type="button" aria-label="MAX Mode e Guard Cancel"><span>MAX</span><small>Q</small></button>
+            </div>
+            <div class="touch-btn-row bottom">
+              <button class="touch-btn lgt" data-touch-btn="light" type="button" aria-label="Golpe Leve"><span>LEVE</span><small>J</small></button>
+              <button class="touch-btn hvy" data-touch-btn="heavy" type="button" aria-label="Golpe Forte"><span>FORTE</span><small>K</small></button>
+              <button class="touch-btn kck" data-touch-btn="kick" type="button" aria-label="Chute"><span>CHUTE</span><small>L</small></button>
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -3500,6 +4093,7 @@ class GameEngine {
     this._lastTs = 0;
 
     this.keys = new Set();
+    this.touchInput = {};
     this._bindKeyboard();
 
     this.particles = [];
@@ -4072,20 +4666,25 @@ class GameEngine {
     }
   }
 
+  setTouchInput(nextInput) {
+    this.touchInput = nextInput || {};
+  }
+
   _readP1Input() {
     const k = this.keys;
+    const t = this.touchInput;
     return {
-      left:     k.has('KeyA'),
-      right:    k.has('KeyD'),
-      up:       k.has('KeyW'),
-      down:     k.has('KeyS'),
-      light:    k.has('KeyJ') || k.has('KeyF'),
-      heavy:    k.has('KeyK') || k.has('KeyG'),
-      kick:     k.has('KeyL') || k.has('KeyH'),
-      special1: k.has('KeyU') || k.has('KeyR'),
-      special2: k.has('KeyI') || k.has('KeyT'),
-      super:    k.has('KeyO') || k.has('KeyY') || k.has('Space'),
-      maxMode:  k.has('KeyQ'),
+      left:     k.has('KeyA') || Boolean(t.left),
+      right:    k.has('KeyD') || Boolean(t.right),
+      up:       k.has('KeyW') || Boolean(t.up),
+      down:     k.has('KeyS') || Boolean(t.down),
+      light:    k.has('KeyJ') || k.has('KeyF') || Boolean(t.light),
+      heavy:    k.has('KeyK') || k.has('KeyG') || Boolean(t.heavy),
+      kick:     k.has('KeyL') || k.has('KeyH') || Boolean(t.kick),
+      special1: k.has('KeyU') || k.has('KeyR') || Boolean(t.special1),
+      special2: k.has('KeyI') || k.has('KeyT') || Boolean(t.special2),
+      super:    k.has('KeyO') || k.has('KeyY') || k.has('Space') || Boolean(t.super),
+      maxMode:  k.has('KeyQ') || Boolean(t.maxMode),
     };
   }
 
@@ -5926,7 +6525,196 @@ class OnlineClient {
   }
 }
 
+// --- touch.js ---
+// Virtual Touch Gamepad for Mobile / Tablet play (multi-touch Pointer Events)
+
+const DIR_KEYS = ['left', 'right', 'up', 'down'];
+const BTN_KEYS = ['light', 'heavy', 'kick', 'special1', 'special2', 'super', 'maxMode'];
+
+function createTouchController({
+  rootEl,
+  dpadEl,
+  nubEl,
+  buttonsRootEl,
+  pauseBtnEl,
+  onInputChange,
+  onPauseToggle,
+  onFirstTouch,
+}) {
+  const state = {
+    left: false,
+    right: false,
+    up: false,
+    down: false,
+    light: false,
+    heavy: false,
+    kick: false,
+    special1: false,
+    special2: false,
+    super: false,
+    maxMode: false,
+  };
+
+  let dpadPointerId = null;
+  // Map<pointerId, string> for action buttons
+  const activeBtnPointers = new Map();
+
+  function emit() {
+    if (onInputChange) onInputChange({ ...state });
+  }
+
+  function clearDpad() {
+    dpadPointerId = null;
+    for (const k of DIR_KEYS) state[k] = false;
+    if (dpadEl) {
+      dpadEl.classList.remove('active', 'dir-left', 'dir-right', 'dir-up', 'dir-down');
+    }
+    if (nubEl) {
+      nubEl.style.transform = 'translate(-50%, -50%)';
+    }
+    emit();
+  }
+
+  function updateDpadFromEvent(e) {
+    if (!dpadEl) return;
+    const rect = dpadEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = Math.max(24, rect.width * 0.42);
+    const dx = e.clientX - cx;
+    const dy = e.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+
+    // Clamp visual nub inside pad
+    const clampedDist = Math.min(dist, maxR);
+    const angle = Math.atan2(dy, dx);
+    const vx = dist > 0 ? Math.cos(angle) * clampedDist : 0;
+    const vy = dist > 0 ? Math.sin(angle) * clampedDist : 0;
+    if (nubEl) {
+      nubEl.style.transform = `translate(calc(-50% + ${vx.toFixed(1)}px), calc(-50% + ${vy.toFixed(1)}px))`;
+    }
+
+    const deadzone = rect.width * 0.13;
+    if (dist < deadzone) {
+      state.left = false;
+      state.right = false;
+      state.up = false;
+      state.down = false;
+    } else {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      // Slightly stricter vertical threshold for up to avoid accidental jumps when walking
+      state.left = nx < -0.38;
+      state.right = nx > 0.38;
+      state.up = ny < -0.48;
+      state.down = ny > 0.40;
+    }
+
+    dpadEl.classList.toggle('dir-left', state.left);
+    dpadEl.classList.toggle('dir-right', state.right);
+    dpadEl.classList.toggle('dir-up', state.up);
+    dpadEl.classList.toggle('dir-down', state.down);
+    emit();
+  }
+
+  function syncButtonStates() {
+    for (const k of BTN_KEYS) state[k] = false;
+    for (const key of activeBtnPointers.values()) {
+      if (key in state) state[key] = true;
+    }
+    if (buttonsRootEl) {
+      buttonsRootEl.querySelectorAll('[data-touch-btn]').forEach((btn) => {
+        const k = btn.dataset.touchBtn;
+        btn.classList.toggle('pressed', Boolean(state[k]));
+      });
+    }
+    emit();
+  }
+
+  if (dpadEl) {
+    dpadEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (onFirstTouch) onFirstTouch();
+      if (dpadPointerId !== null) return;
+      dpadPointerId = e.pointerId;
+      dpadEl.classList.add('active');
+      try {
+        dpadEl.setPointerCapture(e.pointerId);
+      } catch (_) {}
+      updateDpadFromEvent(e);
+    });
+
+    dpadEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== dpadPointerId) return;
+      e.preventDefault();
+      updateDpadFromEvent(e);
+    });
+
+    const endDpad = (e) => {
+      if (e.pointerId !== dpadPointerId) return;
+      e.preventDefault();
+      clearDpad();
+    };
+    dpadEl.addEventListener('pointerup', endDpad);
+    dpadEl.addEventListener('pointercancel', endDpad);
+    dpadEl.addEventListener('lostpointercapture', endDpad);
+  }
+
+  if (buttonsRootEl) {
+    buttonsRootEl.querySelectorAll('[data-touch-btn]').forEach((btn) => {
+      const actionKey = btn.dataset.touchBtn;
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (onFirstTouch) onFirstTouch();
+        activeBtnPointers.set(e.pointerId, actionKey);
+        try {
+          btn.setPointerCapture(e.pointerId);
+        } catch (_) {}
+        syncButtonStates();
+      });
+
+      const endBtn = (e) => {
+        if (!activeBtnPointers.has(e.pointerId)) return;
+        e.preventDefault();
+        activeBtnPointers.delete(e.pointerId);
+        syncButtonStates();
+      };
+      btn.addEventListener('pointerup', endBtn);
+      btn.addEventListener('pointercancel', endBtn);
+      btn.addEventListener('lostpointercapture', endBtn);
+    });
+  }
+
+  if (pauseBtnEl) {
+    pauseBtnEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (onFirstTouch) onFirstTouch();
+      if (onPauseToggle) onPauseToggle();
+    });
+  }
+
+  // Prevent context menu on long-press over touch controls
+  if (rootEl) {
+    rootEl.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  function reset() {
+    activeBtnPointers.clear();
+    if (buttonsRootEl) {
+      buttonsRootEl.querySelectorAll('[data-touch-btn]').forEach((b) => b.classList.remove('pressed'));
+    }
+    for (const k of BTN_KEYS) state[k] = false;
+    clearDpad();
+  }
+
+  return {
+    reset,
+    getState: () => ({ ...state }),
+  };
+}
+
 // --- main.js ---
+
 
 
 
@@ -5966,6 +6754,12 @@ const state = {
 const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null, goreFx: null };
 let engine = null;
 let net = null;
+let touchController = null;
+let touchMode = 'auto'; // 'auto' | 'on' | 'off'
+try {
+  const savedTouch = localStorage.getItem('kof_touch_mode');
+  if (savedTouch === 'auto' || savedTouch === 'on' || savedTouch === 'off') touchMode = savedTouch;
+} catch (_) {}
 
 // DOM refs
 const menuScreen = document.getElementById('menu-screen');
@@ -5974,6 +6768,7 @@ const storyStage = document.getElementById('story-stage');
 const storyComicImg = document.getElementById('story-comic-img');
 const storyPageBadge = document.getElementById('story-page-badge');
 const btnStoryMenu = document.getElementById('btn-story-menu');
+const btnStorySkip = document.getElementById('btn-story-skip');
 const storySkipFill = document.getElementById('story-skip-fill');
 const storySkipLabel = document.getElementById('story-skip-label');
 const selectScreen = document.getElementById('select-screen');
@@ -6015,6 +6810,8 @@ const btnLeaveRoom = document.getElementById('btn-leave-room');
 const onlineStatus = document.getElementById('online-status');
 const btnFight = document.getElementById('btn-fight');
 const btnBack = document.getElementById('btn-back');
+const btnTouchToggle = document.getElementById('btn-touch-toggle');
+const btnFullscreen = document.getElementById('btn-fullscreen');
 const btnBrutal = document.getElementById('btn-brutal');
 const btnBgm = document.getElementById('btn-bgm');
 const btnMute = document.getElementById('btn-mute');
@@ -6034,6 +6831,11 @@ const btnHitboxes = document.getElementById('btn-hitboxes');
 const btnDummy = document.getElementById('btn-dummy');
 const btnResetPos = document.getElementById('btn-reset-pos');
 const canvas = document.getElementById('game-canvas');
+const touchControlsEl = document.getElementById('touch-controls');
+const touchDpadEl = document.getElementById('touch-dpad');
+const touchDpadNubEl = document.getElementById('touch-dpad-nub');
+const touchButtonsEl = document.getElementById('touch-buttons');
+const touchPauseBtnEl = document.getElementById('touch-pause-btn');
 
 function getStoryAssetSrc(key) {
   return (window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__.story && window.__EMBEDDED_ASSETS__.story[key])
@@ -6288,6 +7090,29 @@ function updateOnlinePanelUI() {
   btnFight.disabled = isOnline && (!connected || isGuest);
 }
 
+function isTouchDevice() {
+  return window.matchMedia('(pointer: coarse)').matches
+    || 'ontouchstart' in window
+    || navigator.maxTouchPoints > 0;
+}
+
+function isTouchControlsVisible() {
+  if (touchMode === 'on') return true;
+  if (touchMode === 'off') return false;
+  return isTouchDevice();
+}
+
+function updateTouchControlsVisibility() {
+  if (!touchControlsEl) return;
+  const visible = state.screen === 'arena' && isTouchControlsVisible();
+  touchControlsEl.classList.toggle('hidden', !visible);
+  if (!visible && touchController) touchController.reset();
+  if (btnTouchToggle) {
+    const labels = { auto: 'Touch: Auto', on: 'Touch: ON', off: 'Touch: OFF' };
+    btnTouchToggle.textContent = labels[touchMode] || 'Touch: Auto';
+  }
+}
+
 function showScreen(name) {
   state.screen = name;
   menuScreen.classList.toggle('hidden', name !== 'menu');
@@ -6296,6 +7121,8 @@ function showScreen(name) {
   towerScreen.classList.toggle('hidden', name !== 'tower');
   arenaScreen.classList.toggle('hidden', name !== 'arena');
   btnBack.classList.toggle('hidden', name !== 'arena');
+  document.body.classList.toggle('in-arena', name === 'arena');
+  updateTouchControlsVisibility();
 }
 
 // --- STORY COMIC INTRO (fade transitions + hold SPACE 3s to skip) ---
@@ -6632,6 +7459,7 @@ function setOnlineStatus(msg, cls = '') {
 function ensureEngine() {
   if (!engine) {
     engine = new GameEngine(canvas, audio, assets, (winner, meta = {}) => {
+      if (touchController) touchController.reset();
       matchOverBar.classList.remove('hidden');
       const isArcade = meta.mode === 'arcade';
       const canAdvanceArcade = isArcade && meta.p1Won && !meta.isBossMatch && (state.arcadeStep + 1 < state.arcadeLadder.length);
@@ -6864,6 +7692,65 @@ function bindUI() {
       audio.init(); audio.menuMove();
       returnToMenu();
     });
+  }
+
+  if (btnStorySkip) {
+    btnStorySkip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.init(); audio.menuSelect();
+      finishStoryIntro();
+    });
+  }
+
+  // Virtual touch gamepad controller
+  touchController = createTouchController({
+    rootEl: touchControlsEl,
+    dpadEl: touchDpadEl,
+    nubEl: touchDpadNubEl,
+    buttonsRootEl: touchButtonsEl,
+    pauseBtnEl: touchPauseBtnEl,
+    onFirstTouch: () => audio.init(),
+    onInputChange: (nextInput) => {
+      if (engine) engine.setTouchInput(nextInput);
+    },
+    onPauseToggle: () => {
+      if (engine && engine.running) {
+        engine.paused = !engine.paused;
+      }
+    },
+  });
+
+  if (btnTouchToggle) {
+    btnTouchToggle.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      const order = ['auto', 'on', 'off'];
+      touchMode = order[(order.indexOf(touchMode) + 1) % order.length];
+      try { localStorage.setItem('kof_touch_mode', touchMode); } catch (_) {}
+      updateTouchControlsVisibility();
+    });
+    updateTouchControlsVisibility();
+  }
+
+  if (btnFullscreen) {
+    const syncFsLabel = () => {
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      btnFullscreen.textContent = isFs ? '🗗' : '⛶';
+      btnFullscreen.title = isFs ? 'Sair da tela cheia' : 'Tela cheia';
+    };
+    btnFullscreen.addEventListener('click', () => {
+      audio.init();
+      const root = document.documentElement;
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!isFs) {
+        const req = root.requestFullscreen || root.webkitRequestFullscreen;
+        if (req) Promise.resolve(req.call(root)).catch(() => {});
+      } else {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+      }
+    });
+    document.addEventListener('fullscreenchange', syncFsLabel);
+    document.addEventListener('webkitfullscreenchange', syncFsLabel);
   }
 
   // Story comic click to advance

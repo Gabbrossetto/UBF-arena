@@ -43,6 +43,7 @@ export class GameEngine {
     this._lastTs = 0;
 
     this.keys = new Set();
+    this.touchInput = {};
     this._bindKeyboard();
 
     this.particles = [];
@@ -615,20 +616,25 @@ export class GameEngine {
     }
   }
 
+  setTouchInput(nextInput) {
+    this.touchInput = nextInput || {};
+  }
+
   _readP1Input() {
     const k = this.keys;
+    const t = this.touchInput;
     return {
-      left:     k.has('KeyA'),
-      right:    k.has('KeyD'),
-      up:       k.has('KeyW'),
-      down:     k.has('KeyS'),
-      light:    k.has('KeyJ') || k.has('KeyF'),
-      heavy:    k.has('KeyK') || k.has('KeyG'),
-      kick:     k.has('KeyL') || k.has('KeyH'),
-      special1: k.has('KeyU') || k.has('KeyR'),
-      special2: k.has('KeyI') || k.has('KeyT'),
-      super:    k.has('KeyO') || k.has('KeyY') || k.has('Space'),
-      maxMode:  k.has('KeyQ'),
+      left:     k.has('KeyA') || Boolean(t.left),
+      right:    k.has('KeyD') || Boolean(t.right),
+      up:       k.has('KeyW') || Boolean(t.up),
+      down:     k.has('KeyS') || Boolean(t.down),
+      light:    k.has('KeyJ') || k.has('KeyF') || Boolean(t.light),
+      heavy:    k.has('KeyK') || k.has('KeyG') || Boolean(t.heavy),
+      kick:     k.has('KeyL') || k.has('KeyH') || Boolean(t.kick),
+      special1: k.has('KeyU') || k.has('KeyR') || Boolean(t.special1),
+      special2: k.has('KeyI') || k.has('KeyT') || Boolean(t.special2),
+      super:    k.has('KeyO') || k.has('KeyY') || k.has('Space') || Boolean(t.super),
+      maxMode:  k.has('KeyQ') || Boolean(t.maxMode),
     };
   }
 

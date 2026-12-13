@@ -2,8 +2,9 @@ import { ROSTER } from './roster.js?v=36';
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=36';
 import { ChiptuneBGM } from './bgm.js?v=36';
-import { GameEngine } from './engine.js?v=36';
+import { GameEngine } from './engine.js?v=37';
 import { OnlineClient } from './net.js?v=36';
+import { createTouchController } from './touch.js?v=37';
 
 const STORY_COMICS = [
   'comic_01', 'comic_02', 'comic_03', 'comic_04',
@@ -38,6 +39,12 @@ const state = {
 const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null, goreFx: null };
 let engine = null;
 let net = null;
+let touchController = null;
+let touchMode = 'auto'; // 'auto' | 'on' | 'off'
+try {
+  const savedTouch = localStorage.getItem('kof_touch_mode');
+  if (savedTouch === 'auto' || savedTouch === 'on' || savedTouch === 'off') touchMode = savedTouch;
+} catch (_) {}
 
 // DOM refs
 const menuScreen = document.getElementById('menu-screen');
@@ -46,6 +53,7 @@ const storyStage = document.getElementById('story-stage');
 const storyComicImg = document.getElementById('story-comic-img');
 const storyPageBadge = document.getElementById('story-page-badge');
 const btnStoryMenu = document.getElementById('btn-story-menu');
+const btnStorySkip = document.getElementById('btn-story-skip');
 const storySkipFill = document.getElementById('story-skip-fill');
 const storySkipLabel = document.getElementById('story-skip-label');
 const selectScreen = document.getElementById('select-screen');
@@ -87,6 +95,8 @@ const btnLeaveRoom = document.getElementById('btn-leave-room');
 const onlineStatus = document.getElementById('online-status');
 const btnFight = document.getElementById('btn-fight');
 const btnBack = document.getElementById('btn-back');
+const btnTouchToggle = document.getElementById('btn-touch-toggle');
+const btnFullscreen = document.getElementById('btn-fullscreen');
 const btnBrutal = document.getElementById('btn-brutal');
 const btnBgm = document.getElementById('btn-bgm');
 const btnMute = document.getElementById('btn-mute');
@@ -106,6 +116,11 @@ const btnHitboxes = document.getElementById('btn-hitboxes');
 const btnDummy = document.getElementById('btn-dummy');
 const btnResetPos = document.getElementById('btn-reset-pos');
 const canvas = document.getElementById('game-canvas');
+const touchControlsEl = document.getElementById('touch-controls');
+const touchDpadEl = document.getElementById('touch-dpad');
+const touchDpadNubEl = document.getElementById('touch-dpad-nub');
+const touchButtonsEl = document.getElementById('touch-buttons');
+const touchPauseBtnEl = document.getElementById('touch-pause-btn');
 
 function getStoryAssetSrc(key) {
   return (window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__.story && window.__EMBEDDED_ASSETS__.story[key])
@@ -360,6 +375,29 @@ function updateOnlinePanelUI() {
   btnFight.disabled = isOnline && (!connected || isGuest);
 }
 
+function isTouchDevice() {
+  return window.matchMedia('(pointer: coarse)').matches
+    || 'ontouchstart' in window
+    || navigator.maxTouchPoints > 0;
+}
+
+function isTouchControlsVisible() {
+  if (touchMode === 'on') return true;
+  if (touchMode === 'off') return false;
+  return isTouchDevice();
+}
+
+function updateTouchControlsVisibility() {
+  if (!touchControlsEl) return;
+  const visible = state.screen === 'arena' && isTouchControlsVisible();
+  touchControlsEl.classList.toggle('hidden', !visible);
+  if (!visible && touchController) touchController.reset();
+  if (btnTouchToggle) {
+    const labels = { auto: 'Touch: Auto', on: 'Touch: ON', off: 'Touch: OFF' };
+    btnTouchToggle.textContent = labels[touchMode] || 'Touch: Auto';
+  }
+}
+
 function showScreen(name) {
   state.screen = name;
   menuScreen.classList.toggle('hidden', name !== 'menu');
@@ -368,6 +406,8 @@ function showScreen(name) {
   towerScreen.classList.toggle('hidden', name !== 'tower');
   arenaScreen.classList.toggle('hidden', name !== 'arena');
   btnBack.classList.toggle('hidden', name !== 'arena');
+  document.body.classList.toggle('in-arena', name === 'arena');
+  updateTouchControlsVisibility();
 }
 
 // --- STORY COMIC INTRO (fade transitions + hold SPACE 3s to skip) ---
@@ -704,6 +744,7 @@ function setOnlineStatus(msg, cls = '') {
 function ensureEngine() {
   if (!engine) {
     engine = new GameEngine(canvas, audio, assets, (winner, meta = {}) => {
+      if (touchController) touchController.reset();
       matchOverBar.classList.remove('hidden');
       const isArcade = meta.mode === 'arcade';
       const canAdvanceArcade = isArcade && meta.p1Won && !meta.isBossMatch && (state.arcadeStep + 1 < state.arcadeLadder.length);
@@ -936,6 +977,65 @@ function bindUI() {
       audio.init(); audio.menuMove();
       returnToMenu();
     });
+  }
+
+  if (btnStorySkip) {
+    btnStorySkip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.init(); audio.menuSelect();
+      finishStoryIntro();
+    });
+  }
+
+  // Virtual touch gamepad controller
+  touchController = createTouchController({
+    rootEl: touchControlsEl,
+    dpadEl: touchDpadEl,
+    nubEl: touchDpadNubEl,
+    buttonsRootEl: touchButtonsEl,
+    pauseBtnEl: touchPauseBtnEl,
+    onFirstTouch: () => audio.init(),
+    onInputChange: (nextInput) => {
+      if (engine) engine.setTouchInput(nextInput);
+    },
+    onPauseToggle: () => {
+      if (engine && engine.running) {
+        engine.paused = !engine.paused;
+      }
+    },
+  });
+
+  if (btnTouchToggle) {
+    btnTouchToggle.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      const order = ['auto', 'on', 'off'];
+      touchMode = order[(order.indexOf(touchMode) + 1) % order.length];
+      try { localStorage.setItem('kof_touch_mode', touchMode); } catch (_) {}
+      updateTouchControlsVisibility();
+    });
+    updateTouchControlsVisibility();
+  }
+
+  if (btnFullscreen) {
+    const syncFsLabel = () => {
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      btnFullscreen.textContent = isFs ? '🗗' : '⛶';
+      btnFullscreen.title = isFs ? 'Sair da tela cheia' : 'Tela cheia';
+    };
+    btnFullscreen.addEventListener('click', () => {
+      audio.init();
+      const root = document.documentElement;
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!isFs) {
+        const req = root.requestFullscreen || root.webkitRequestFullscreen;
+        if (req) Promise.resolve(req.call(root)).catch(() => {});
+      } else {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+      }
+    });
+    document.addEventListener('fullscreenchange', syncFsLabel);
+    document.addEventListener('webkitfullscreenchange', syncFsLabel);
   }
 
   // Story comic click to advance

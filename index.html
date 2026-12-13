@@ -2,11 +2,15 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>ULTIMATE BERADEIROS FIGHTERS — Jogo de Luta Arcade</title>
   <meta name="description" content="Jogo de luta 2D leve estilo King of Fighters com sprites customizados, especiais, super ataques e modos 1P vs CPU e 1P vs 2P." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f131b'/><text x='16' y='23' font-family='sans-serif' font-weight='900' font-size='18' text-anchor='middle' fill='%23f5b922'>KO</text></svg>" />
-  <link rel="stylesheet" href="styles.css?v=36" />
+  <link rel="stylesheet" href="styles.css?v=37" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
@@ -26,6 +30,8 @@
           <input id="vol-slider" type="range" min="0" max="100" value="60" aria-label="Volume" />
           <span class="vol-pct" id="vol-pct">60%</span>
         </label>
+        <button id="btn-touch-toggle" class="arcade-btn ghost" type="button" title="Mostrar/ocultar controles virtuais na tela">Touch: Auto</button>
+        <button id="btn-fullscreen" class="arcade-btn ghost" type="button" title="Tela cheia" aria-label="Tela cheia">⛶</button>
         <button id="btn-back" class="arcade-btn danger hidden" type="button">Seleção</button>
       </div>
     </header>
@@ -71,8 +77,9 @@
             <button id="btn-story-menu" class="arcade-btn ghost" type="button">← Menu</button>
           </div>
           <div class="story-bottombar">
-            <div class="story-advance-hint">Clique ou aperte qualquer tecla para avançar ▸</div>
+            <div class="story-advance-hint">Toque, clique ou aperte qualquer tecla para avançar ▸</div>
             <div class="story-skip-wrap" id="story-skip-wrap">
+              <button id="btn-story-skip" class="arcade-btn ghost story-skip-btn" type="button">Pular Intro ⏭</button>
               <span class="story-skip-label" id="story-skip-label">Segure <b>ESPAÇO</b> (1s) para pular tudo</span>
               <div class="story-skip-track"><div class="story-skip-fill" id="story-skip-fill"></div></div>
             </div>
@@ -180,16 +187,49 @@
 
       <!-- GAMEPLAY CANVAS -->
       <section id="arena-screen" class="arena-screen hidden" aria-label="Arena de Luta">
-        <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
-        <div id="training-bar" class="training-bar hidden">
-          <button id="btn-hitboxes" class="arcade-btn ghost" type="button">Hitboxes: OFF</button>
-          <button id="btn-dummy" class="arcade-btn ghost" type="button">Boneco: Parado</button>
-          <button id="btn-reset-pos" class="arcade-btn ghost" type="button">Reset (R)</button>
+        <div class="arena-canvas-wrap">
+          <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
+          <div id="training-bar" class="training-bar hidden">
+            <button id="btn-hitboxes" class="arcade-btn ghost" type="button">Hitboxes: OFF</button>
+            <button id="btn-dummy" class="arcade-btn ghost" type="button">Boneco: Parado</button>
+            <button id="btn-reset-pos" class="arcade-btn ghost" type="button">Reset (R)</button>
+          </div>
+          <div id="match-over-bar" class="match-over-bar hidden">
+            <button id="btn-next-arcade" class="arcade-btn primary hidden" type="button">Próximo Desafiante →</button>
+            <button id="btn-rematch" class="arcade-btn primary" type="button">Revanche</button>
+            <button id="btn-select-again" class="arcade-btn ghost" type="button">Trocar Lutadores</button>
+          </div>
         </div>
-        <div id="match-over-bar" class="match-over-bar hidden">
-          <button id="btn-next-arcade" class="arcade-btn primary hidden" type="button">Próximo Desafiante →</button>
-          <button id="btn-rematch" class="arcade-btn primary" type="button">Revanche</button>
-          <button id="btn-select-again" class="arcade-btn ghost" type="button">Trocar Lutadores</button>
+
+        <!-- VIRTUAL TOUCH GAMEPAD FOR MOBILE -->
+        <div id="touch-controls" class="touch-controls hidden" aria-label="Controles Touch">
+          <div class="touch-left">
+            <div id="touch-dpad" class="touch-dpad" role="application" aria-label="Direcional">
+              <span class="dpad-arrow up" aria-hidden="true">▲</span>
+              <span class="dpad-arrow right" aria-hidden="true">▶</span>
+              <span class="dpad-arrow down" aria-hidden="true">▼</span>
+              <span class="dpad-arrow left" aria-hidden="true">◀</span>
+              <div id="touch-dpad-nub" class="touch-dpad-nub"></div>
+            </div>
+          </div>
+
+          <div class="touch-center">
+            <button id="touch-pause-btn" class="touch-mini-btn" type="button" aria-label="Pausar">⏸</button>
+          </div>
+
+          <div class="touch-right" id="touch-buttons">
+            <div class="touch-btn-row top">
+              <button class="touch-btn sp1" data-touch-btn="special1" type="button" aria-label="Especial 1"><span>E1</span><small>U</small></button>
+              <button class="touch-btn sp2" data-touch-btn="special2" type="button" aria-label="Especial 2"><span>E2</span><small>I</small></button>
+              <button class="touch-btn sup" data-touch-btn="super" type="button" aria-label="Super Ataque"><span>SUP</span><small>O</small></button>
+              <button class="touch-btn max" data-touch-btn="maxMode" type="button" aria-label="MAX Mode e Guard Cancel"><span>MAX</span><small>Q</small></button>
+            </div>
+            <div class="touch-btn-row bottom">
+              <button class="touch-btn lgt" data-touch-btn="light" type="button" aria-label="Golpe Leve"><span>LEVE</span><small>J</small></button>
+              <button class="touch-btn hvy" data-touch-btn="heavy" type="button" aria-label="Golpe Forte"><span>FORTE</span><small>K</small></button>
+              <button class="touch-btn kck" data-touch-btn="kick" type="button" aria-label="Chute"><span>CHUTE</span><small>L</small></button>
+            </div>
+          </div>
         </div>
       </section>
     </main>
