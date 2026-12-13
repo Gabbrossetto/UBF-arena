@@ -1750,16 +1750,14 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
     justify-content: space-between;
   }
   .select-header {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 5px;
-    scrollbar-width: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 6px;
     align-items: center;
   }
-  .select-header::-webkit-scrollbar { display: none; }
   .mode-group {
-    flex-wrap: nowrap;
-    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: center;
   }
   .seg-btn {
     font-size: 10.5px;
@@ -1881,8 +1879,11 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
     font-size: 11px;
   }
   .tower-slot-boost {
-    font-size: 7px;
-    padding: 0 3px;
+    right: 1px;
+    bottom: 1px;
+    font-size: 6.5px;
+    line-height: 1.1;
+    padding: 0 2px;
   }
   .tower-info-panel {
     padding: 9px 12px;
