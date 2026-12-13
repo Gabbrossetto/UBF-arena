@@ -242,6 +242,40 @@ const TRACKS = {
       'K', 'H',  'H', 'K', 'S', null, 'H', 'H',
     ],
   },
+
+  // RBS Tratores do Kadu — 16-bit Stressed Heavy Industrial Rock (Dm, 142 BPM)
+  tratores: {
+    bpm: 142,
+    leadWave: 'sawtooth',
+    bassWave: 'square',
+    leadVol: 0.06,
+    bassVol: 0.08,
+    drumVol: 0.09,
+    lead: [
+      'D5', 'D5', 'F5', null, 'G5', 'F5', 'D5', 'C5',
+      'D5', null, 'A4', null, 'D5', null, null, null,
+      'D5', 'F5', 'G5', 'A5', 'G5', 'F5', 'D5', 'C5',
+      'A#4', null, 'C5', null, 'D5', null, null, null,
+      'A5', null, 'A5', 'G5', 'F5', null, 'E5', 'D5',
+      'F5', null, 'E5', 'D5', 'C5', null, 'A4', null,
+      'D5', 'E5', 'F5', 'G5', 'A5', 'G5', 'F5', 'E5',
+      'D5', null, 'C5', 'A4', 'D5', null, null, null,
+    ],
+    bass: [
+      'D2', 'D2', 'D2', null, 'F2', null, 'G2', null,
+      'D2', 'D2', 'C2', null, 'D2', null, 'A1', null,
+      'D2', null, 'F2', null, 'G2', null, 'A2', null,
+      'A#1', null, 'C2', null, 'D2', null, 'A1', null,
+      'F2', 'F2', 'G2', null, 'A2', null, 'G2', null,
+      'F2', null, 'E2', null, 'C2', null, 'A1', null,
+      'A#1', null, 'C2', null, 'D2', null, 'F2', null,
+      'G2', null, 'A2', null, 'D2', null, null, null,
+    ],
+    drums: [
+      'K', 'H', 'K', 'H', 'S', 'H', 'K', 'H',
+      'K', 'K', 'H', 'K', 'S', 'H', 'S', 'H',
+    ],
+  },
 };
 
 const CUSTOM_AUDIO_EXTS = ['m4a', 'mp3', 'ogg', 'wav'];

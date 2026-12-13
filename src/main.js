@@ -1,8 +1,8 @@
-import { ROSTER } from './roster.js?v=22';
-import { STAGES } from './stage.js?v=22';
-import { ArcadeAudio } from './audio.js?v=22';
-import { ChiptuneBGM } from './bgm.js?v=22';
-import { GameEngine } from './engine.js?v=22';
+import { ROSTER } from './roster.js?v=23';
+import { STAGES } from './stage.js?v=23';
+import { ArcadeAudio } from './audio.js?v=23';
+import { ChiptuneBGM } from './bgm.js?v=23';
+import { GameEngine } from './engine.js?v=23';
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
@@ -65,9 +65,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=22`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=22`),
-        loadImage(`assets/portraits/${char.id}.png?v=22`),
+        fetch(`assets/sprites/${char.id}.json?v=23`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=23`),
+        loadImage(`assets/portraits/${char.id}.png?v=23`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -75,7 +75,7 @@ async function loadAllAssets() {
   });
 
   const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=22`;
+    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=23`;
     assets.stages[st.id] = await loadImage(src);
   });
 
@@ -85,8 +85,8 @@ async function loadAllAssets() {
       assets.hitFx = { data: embedded.hitFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/hit_fx.json?v=22').then((r) => r.json()),
-        loadImage('assets/fx/hit_fx.png?v=22'),
+        fetch('assets/fx/hit_fx.json?v=23').then((r) => r.json()),
+        loadImage('assets/fx/hit_fx.png?v=23'),
       ]);
       assets.hitFx = { data, img };
     }
@@ -98,8 +98,8 @@ async function loadAllAssets() {
       assets.goreFx = { data: embedded.goreFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/gore_fx.json?v=22').then((r) => r.json()),
-        loadImage('assets/fx/gore_fx.png?v=22'),
+        fetch('assets/fx/gore_fx.json?v=23').then((r) => r.json()),
+        loadImage('assets/fx/gore_fx.png?v=23'),
       ]);
       assets.goreFx = { data, img };
     }

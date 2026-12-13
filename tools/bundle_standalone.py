@@ -10,9 +10,9 @@ ROOT = "/home/antigravity/kof-fighter"
 DIST = os.path.join(ROOT, "dist")
 os.makedirs(DIST, exist_ok=True)
 
-CHAR_IDS = ["stinky", "kazan", "ratmaster", "longneck", "jobson", "superautista"]
-STAGE_IDS = ["garage", "dojo", "sewer", "soybean", "gym", "market"]
-MUSIC_IDS = ["select", "garage", "dojo", "sewer", "soybean", "gym", "market"]
+CHAR_IDS = ["stinky", "kazan", "ratmaster", "longneck", "jobson", "superautista", "kadu"]
+STAGE_IDS = ["garage", "dojo", "sewer", "soybean", "gym", "market", "tratores"]
+MUSIC_IDS = ["select", "garage", "dojo", "sewer", "soybean", "gym", "market", "tratores"]
 AUDIO_MIMES = {
     "m4a": "audio/mp4",
     "mp3": "audio/mpeg",

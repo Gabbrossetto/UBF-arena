@@ -273,6 +273,7 @@ def build_portraits():
         "longneck": (os.path.join(UPLOAD_DIR, "Fighter_character_sprite_sheet_t…_6414a691.png"), (125, 32, 310, 260)),
         "jobson": ("/home/antigravity/upload/e10d5631-f3be-43f4-a1f9-8520dc0c9f72/Character_holding_basketball_015c2e18.png", (335, 16, 655, 336)),
         "superautista": ("/home/antigravity/upload/a1696f87-df9a-4035-8bd9-9900c775a93a/Fighting_game_character_selectio…_25d26dad.png", (345, 20, 655, 330)),
+        "kadu": ("/home/antigravity/upload/d272ba2e-6991-4418-93a7-d4c0e23f7bc6/Creating_16-bit_character_35c2f927.png", (392, 30, 635, 292)),
     }
     for cid, (fpath, box) in turnarounds.items():
         img = Image.open(fpath)
@@ -879,5 +880,68 @@ if __name__ == "__main__":
             "hit":        {"frames": [(4,0),(4,1)], "fps": 9, "loop": False},
             "ko":         {"frames": [(4,0),(4,1),(4,2)], "fps": 7, "loop": False},
             "win":        {"frames": ["win_0","win_1","win_2","win_3","win_2","win_3"], "fps": 6, "loop": True},
+        },
+    )
+
+    # 7. KADU (Fúria do Estresse — Xingo Explosivo & Surto Total)
+    _KADU_MOVE = "/home/antigravity/upload/d272ba2e-6991-4418-93a7-d4c0e23f7bc6/Spreadsheet_of_animations_moving…_0608f28f.png"
+    _KADU_MOVE_TB = [(0, 576, 0, 232)]
+    build_character(
+        "kadu",
+        "/home/antigravity/upload/d272ba2e-6991-4418-93a7-d4c0e23f7bc6/Criar_spreadsheet_de_golpes_espe…_5b806d4f.png",
+        row_defs=[
+            (10, 125, None),  # 0..4 soco
+            (125, 235, None), # 0..3, 5 soco forte (4 is detached burst)
+            (235, 348, None), # 0..4 uppercut preocupado
+            (348, 460, None), # 0..3 golpe a distancia
+            (460, 572, None), # 0..4 golpe super (surto total)
+        ],
+        text_bands=[
+            (0, 576, 0, 235), # All left-column Portuguese labels
+        ],
+        row_scales={
+            0: 0.85,
+            1: 0.85,
+            2: 0.85,
+            3: 0.85,
+            4: 0.85,
+        },
+        anchor_rules={
+            (0, 2): "left_body",
+            (0, 3): "left_body",
+            (1, 1): "left_body",
+            (1, 2): "left_body",
+            (1, 3): "left_body",
+            (4, 2): "center",
+            (4, 3): "center",
+        },
+        extra_sheets=[
+            {"path": _KADU_MOVE, "text_bands": _KADU_MOVE_TB, "y0": 10,  "y1": 150, "prefix": "move",   "target_h": 85, "anchor": "center"},
+            {"path": _KADU_MOVE, "text_bands": _KADU_MOVE_TB, "y0": 150, "y1": 290, "prefix": "jump",   "target_h": 82, "anchor": "center"},
+            {"path": _KADU_MOVE, "text_bands": _KADU_MOVE_TB, "y0": 290, "y1": 425, "prefix": "defeat", "target_h": 85, "anchor": "center"},
+            {"path": _KADU_MOVE, "text_bands": _KADU_MOVE_TB, "y0": 425, "y1": 570, "prefix": "win",    "target_h": 88, "anchor": "center"},
+        ],
+        extra_crops={
+            "rage_cast":  {"box": (465, 350, 555, 456), "scale": 0.85, "anchor": "left_body"},
+            "rage_blast": {"box": (558, 348, 690, 456), "scale": 0.90, "anchor": "center"},
+        },
+        anim_map={
+            "idle":       {"frames": ["move_0",(0,0),"move_0",(0,4)], "fps": 5, "loop": True},
+            "walk":       {"frames": ["move_0","move_1","move_4"], "fps": 8, "loop": True},
+            "retreat":    {"frames": ["move_1","move_0"], "fps": 7, "loop": True},
+            "dash":       {"frames": ["move_2","move_3","move_4"], "fps": 13, "loop": True},
+            "crouch":     {"frames": ["jump_0","jump_4"], "fps": 10, "loop": False},
+            "jump":       {"frames": ["jump_0","jump_1","jump_2","jump_3","jump_4"], "fps": 10, "loop": False},
+            "light":      {"frames": [(0,0),(0,2),(0,3),(0,4)], "fps": 14, "loop": False},
+            "heavy":      {"frames": [(1,0),(1,2),(1,3),(1,5)], "fps": 12, "loop": False},
+            "kick":       {"frames": [(1,0),(1,1),(1,2),(1,5)], "fps": 13, "loop": False},
+            "jump_kick":  {"frames": ["jump_1",(1,2),(1,3),"jump_3"], "fps": 12, "loop": False},
+            "special1":   {"frames": [(3,0),(3,1),"rage_cast","rage_cast",(3,3)], "fps": 11, "loop": False},
+            "projectile": {"frames": ["rage_blast"], "fps": 8, "loop": True},
+            "special2":   {"frames": [(2,0),(2,1),(2,2),(2,3),(2,4)], "fps": 12, "loop": False},
+            "super":      {"frames": [(4,0),(4,1),(4,2),(4,3),(4,3),(4,4)], "fps": 9, "loop": False},
+            "hit":        {"frames": ["defeat_0","defeat_1"], "fps": 9, "loop": False},
+            "ko":         {"frames": ["defeat_1","defeat_2","defeat_3","defeat_4"], "fps": 7, "loop": False},
+            "win":        {"frames": ["win_0","win_1","win_2","win_3","win_4","win_3","win_4"], "fps": 6, "loop": True},
         },
     )

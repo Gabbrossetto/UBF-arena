@@ -48,6 +48,14 @@ export const STAGES = [
     file: 'assets/stages/market.jpg',
     floorY: 478,
   },
+  {
+    id: 'tratores',
+    fighterId: 'kadu',
+    name: 'RBS TRATORES DO KADU',
+    shortName: 'RBS Tratores',
+    file: 'assets/stages/tratores.jpg',
+    floorY: 478,
+  },
 ];
 
 export function drawStageBackground(ctx, stage, stageImg, w, h, camX, stageWidth) {
