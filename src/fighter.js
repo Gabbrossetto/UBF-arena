@@ -225,17 +225,17 @@ export class Fighter {
       name: 'Agarrão',
       damage: dmg,
       startup: 0.04,
-      active: 0.06,
-      recovery: 0.24,
+      active: 0.08,
+      recovery: 0.44,
       range: 0,
       height: 0,
       type: 'throw',
     };
-    this.currentMoveKey = 'heavy';
+    this.currentMoveKey = 'throw';
     this.stateTimer = 0;
     this.moveHasHit = true;
     this.vx = 0;
-    this.setAnim('heavy', true);
+    this.setAnim('throw', true);
 
     opponent.hp = Math.max(0, opponent.hp - dmg);
     opponent.flashTimer = 0.16;

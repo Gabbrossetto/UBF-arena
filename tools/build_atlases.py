@@ -535,6 +535,8 @@ if __name__ == "__main__":
     build_hit_fx()
     build_gore_fx()
 
+    _THROW_DIR = "/home/antigravity/upload/f06dd639-c8d4-4859-80a4-bcd8a176006d"
+
     # 1. KAZAN
     build_character(
         "kazan",
@@ -553,7 +555,14 @@ if __name__ == "__main__":
                 "prefix": "win",
                 "target_h": 98,
                 "anchor": "center",
-            }
+            },
+            {
+                "path": f"{_THROW_DIR}/Sprites_de_golpe_de_agarrão_87d53640.png",
+                "y0": 150, "y1": 420,
+                "prefix": "throw",
+                "target_h": 112,
+                "anchor": "center",
+            },
         ],
         anim_map={
             "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 8, "loop": True},
@@ -569,6 +578,7 @@ if __name__ == "__main__":
             "special1":   {"frames": [(2,0),(2,1),(2,2),(2,3),(2,1),(2,2),(2,3),(2,1),(2,2),(2,3),(2,4),(2,5)], "fps": 16, "loop": False},
             "special2":   {"frames": [(3,0),(3,1),(3,2),(3,3),(3,4),(3,5)], "fps": 11, "loop": False},
             "super":      {"frames": [(4,0),(4,1),(4,1),(4,2),(4,3),(4,4),(4,5)], "fps": 10, "loop": False},
+            "throw":      {"frames": ["throw_0","throw_1","throw_2","throw_3","throw_4","throw_5","throw_6","throw_7"], "fps": 15, "loop": False},
             "hit":        {"frames": [(1,10),(1,5)], "fps": 8, "loop": False},
             "ko":         {"frames": [(4,2),(4,3),(4,4)], "fps": 7, "loop": False},
             "win":        {"frames": ["win_0","win_1","win_2","win_3","win_4","win_3","win_4"], "fps": 6, "loop": True},
@@ -605,6 +615,16 @@ if __name__ == "__main__":
             (3, 2): "left_wide",   # Releasing Soot Fury
             (3, 3): "left_wide",   # Tool Barrage
         },
+        extra_sheets=[
+            {
+                "path": f"{_THROW_DIR}/Sprites_de_golpe_de_agarrão_b8e13306.png",
+                "text_bands": [(385, 430)],
+                "y0": 425, "y1": 572,
+                "prefix": "throw",
+                "target_h": 96,
+                "anchor": "center",
+            },
+        ],
         extra_crops={
             "tool_barrage_full": {"box": (405, 462, 567, 557), "scale": 0.90, "anchor": "left_wide"},
             "tool_throw_body":   {"box": (405, 469, 476, 556), "scale": 0.90, "anchor": "left_body"},
@@ -631,6 +651,7 @@ if __name__ == "__main__":
             "tools":      {"frames": ["tool_wrench_big","tool_wrench_mid","tool_oilcan","tool_gear","tool_bolt"], "fps": 8, "loop": True},
             "special2":   {"frames": [(2,7),(2,8),(2,9),(2,10)], "fps": 11, "loop": False},
             "super":      {"frames": [(3,0),(3,1),"tool_barrage_full","tool_barrage_full",(2,5)], "fps": 7, "loop": False},
+            "throw":      {"frames": ["throw_0","throw_1","throw_2","throw_3","throw_3","throw_4"], "fps": 12, "loop": False},
             "hit":        {"frames": [(3,4),(3,5)], "fps": 9, "loop": False},
             "ko":         {"frames": [(3,5),(3,6),(3,7)], "fps": 7, "loop": False},
             "win":        {"frames": [(3,8),(3,9),(3,10)], "fps": 5, "loop": True},
@@ -673,6 +694,16 @@ if __name__ == "__main__":
             (3, 4): "center",        # Spirit Rat Beast
             (3, 5): "left_body",     # Rat Swarm cast
         },
+        extra_sheets=[
+            {
+                "path": f"{_THROW_DIR}/Sprites_de_golpe_de_agarrão_481b785b.png",
+                "text_bands": [(395, 445)],
+                "y0": 440, "y1": 570,
+                "prefix": "throw",
+                "target_h": 88,
+                "anchor": "left_body",
+            },
+        ],
         anim_map={
             "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 7, "loop": True},
             "crouch":     {"frames": [(0,4),(0,5),(0,6)], "fps": 10, "loop": False},
@@ -690,6 +721,7 @@ if __name__ == "__main__":
             "special2":   {"frames": [(2,9),(2,10),(2,11),(2,12),(2,13)], "fps": 12, "loop": False},
             "super":      {"frames": [(3,1),(3,2),(3,3),(3,5)], "fps": 8, "loop": False},
             "super_proj": {"frames": [(3,4)], "fps": 8, "loop": True},
+            "throw":      {"frames": ["throw_0","throw_1","throw_2","throw_2"], "fps": 10, "loop": False},
             "hit":        {"frames": [(3,7),(3,8)], "fps": 9, "loop": False},
             "ko":         {"frames": [(3,8),(3,9),(3,10)], "fps": 7, "loop": False},
             "win":        {"frames": [(3,12),(3,13),(3,14)], "fps": 5, "loop": True},
@@ -726,6 +758,22 @@ if __name__ == "__main__":
             (2, 10): "left_body",    # Vomit attack forward stream
             (3, 3): "left_wide",     # Super Lightning Dragon Neck Strike
         },
+        extra_sheets=[
+            {
+                "path": f"{_THROW_DIR}/Sprites_de_golpe_de_agarrão_f62ef224.png",
+                "y0": 80, "y1": 310,
+                "prefix": "throwa",
+                "target_h": 92,
+                "anchor": "left_body",
+            },
+            {
+                "path": f"{_THROW_DIR}/Sprites_de_golpe_de_agarrão_f62ef224.png",
+                "y0": 315, "y1": 570,
+                "prefix": "throwb",
+                "target_h": 92,
+                "anchor": "left_body",
+            },
+        ],
         anim_map={
             "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 7, "loop": True},
             "crouch":     {"frames": [(0,4),(0,5),(0,6)], "fps": 10, "loop": False},
@@ -741,6 +789,7 @@ if __name__ == "__main__":
             "special1":   {"frames": [(2,3),(2,4),(2,4),(2,5)], "fps": 9, "loop": False},
             "special2":   {"frames": [(2,6),(2,7),(2,8),(2,8)], "fps": 11, "loop": False},
             "super":      {"frames": [(3,0),(3,1),(3,2),(3,3),(3,3),(3,3)], "fps": 10, "loop": False},
+            "throw":      {"frames": ["throwa_0","throwa_2","throwa_3","throwb_0","throwb_1","throwb_2","throwb_3"], "fps": 14, "loop": False},
             "hit":        {"frames": [(3,4),(3,5),(3,6)], "fps": 10, "loop": False},
             "ko":         {"frames": [(3,7),(3,8)], "fps": 6, "loop": False},
             "win":        {"frames": [(3,9),(3,10),(3,11)], "fps": 5, "loop": True},
@@ -787,6 +836,15 @@ if __name__ == "__main__":
             (3, 4): "left_body",
             (3, 5): "center",
         },
+        extra_sheets=[
+            {
+                "path": f"{_THROW_DIR}/Sprites_de_golpe_de_agarrão_ba3dbd21.png",
+                "y0": 180, "y1": 430,
+                "prefix": "throw",
+                "target_h": 88,
+                "anchor": "center",
+            },
+        ],
         anim_map={
             "idle":       {"frames": [(0,0),(0,1),(0,2),(0,3)], "fps": 7, "loop": True},
             "crouch":     {"frames": [(0,4),(0,5),(0,6)], "fps": 10, "loop": False},
@@ -803,6 +861,7 @@ if __name__ == "__main__":
             "special2":   {"frames": [(2,0),(2,1),(2,2),(2,3)], "fps": 11, "loop": False},
             "super":      {"frames": [(3,0),(3,1),(3,2),(3,3),(3,4),(3,4)], "fps": 10, "loop": False},
             "super_proj": {"frames": [(3,5)], "fps": 8, "loop": True},
+            "throw":      {"frames": ["throw_0","throw_1","throw_2","throw_3","throw_4","throw_5"], "fps": 13, "loop": False},
             "hit":        {"frames": [(3,6),(3,7)], "fps": 9, "loop": False},
             "ko":         {"frames": [(3,8),(3,9),(3,10)], "fps": 7, "loop": False},
             "win":        {"frames": [(3,11),(3,12),(3,13),(3,14)], "fps": 6, "loop": True},
@@ -858,6 +917,7 @@ if __name__ == "__main__":
             {"path": "/home/antigravity/upload/1c57bb35-dd93-45c0-80d0-fa8f7db5c9aa/Sprite_tossing_hair_and_smiling_b1ac9586.png", "text_bands": [(0, 82)], "y0": 82, "y1": 575, "prefix": "win", "target_h": 88, "anchor": "center"},
             {"path": "/home/antigravity/upload/aa0636ca-f5c6-4e67-a451-7a1e4a9cf733/Sprites_executing_uppercut_and_kick_963f575f.png", "text_bands": [(0, 52, 0, 210), (315, 355, 0, 180)], "y0": 318, "y1": 565, "prefix": "kick", "target_h": 106, "anchor": "left_body"},
             {"path": "/home/antigravity/upload/aa0636ca-f5c6-4e67-a451-7a1e4a9cf733/Sprites_executing_uppercut_and_kick_963f575f.png", "text_bands": [(0, 52, 0, 210), (315, 355, 0, 180)], "y0": 12, "y1": 308, "prefix": "uppercut", "target_h": 127, "anchor": "center"},
+            {"path": f"{_THROW_DIR}/Sprites_de_golpe_de_agarrão_33e65c82.png", "y0": 150, "y1": 450, "prefix": "throw", "target_h": 92, "anchor": "center"},
         ],
         extra_crops={
             "lanyard_spin": {"source": _SA_PREV, "box": (515, 86, 588, 129), "scale": 1.0, "anchor": "center"},
@@ -877,6 +937,7 @@ if __name__ == "__main__":
             "projectile": {"frames": ["lanyard_spin"], "fps": 8, "loop": True},
             "special2":   {"frames": ["uppercut_0","uppercut_1","uppercut_2","uppercut_3","uppercut_4","uppercut_5"], "fps": 12, "loop": False},
             "super":      {"frames": [(3,0),(3,1),(3,2),(3,2),(3,2),(3,3)], "fps": 10, "loop": False},
+            "throw":      {"frames": ["throw_0","throw_1","throw_2","throw_3","throw_4","throw_5"], "fps": 13, "loop": False},
             "hit":        {"frames": [(4,0),(4,1)], "fps": 9, "loop": False},
             "ko":         {"frames": [(4,0),(4,1),(4,2)], "fps": 7, "loop": False},
             "win":        {"frames": ["win_0","win_1","win_2","win_3","win_2","win_3"], "fps": 6, "loop": True},
@@ -920,6 +981,7 @@ if __name__ == "__main__":
             {"path": _KADU_MOVE, "text_bands": _KADU_MOVE_TB, "y0": 150, "y1": 290, "prefix": "jump",   "target_h": 82, "anchor": "center"},
             {"path": _KADU_MOVE, "text_bands": _KADU_MOVE_TB, "y0": 290, "y1": 425, "prefix": "defeat", "target_h": 85, "anchor": "center"},
             {"path": _KADU_MOVE, "text_bands": _KADU_MOVE_TB, "y0": 425, "y1": 570, "prefix": "win",    "target_h": 88, "anchor": "center"},
+            {"path": f"{_THROW_DIR}/Grapple_punch_sprite_fighting_game_f5da94c4.png", "text_bands": [(150, 200)], "y0": 200, "y1": 420, "prefix": "throw", "target_h": 92, "anchor": "center"},
         ],
         extra_crops={
             "rage_cast":  {"box": (465, 350, 563, 456), "scale": 0.85, "anchor": "left_body"},
@@ -940,6 +1002,7 @@ if __name__ == "__main__":
             "projectile": {"frames": ["rage_blast"], "fps": 8, "loop": True},
             "special2":   {"frames": [(2,0),(2,1),(2,2),(2,3),(2,4)], "fps": 12, "loop": False},
             "super":      {"frames": [(4,0),(4,1),(4,2),(4,3),(4,3),(4,4)], "fps": 9, "loop": False},
+            "throw":      {"frames": ["throw_0","throw_1","throw_2","throw_3","throw_4","throw_5","throw_6"], "fps": 14, "loop": False},
             "hit":        {"frames": ["defeat_0","defeat_1"], "fps": 9, "loop": False},
             "ko":         {"frames": ["defeat_1","defeat_2","defeat_3","defeat_4"], "fps": 7, "loop": False},
             "win":        {"frames": ["win_0","win_1","win_2","win_3","win_4","win_3","win_4"], "fps": 6, "loop": True},
