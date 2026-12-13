@@ -12,7 +12,7 @@ os.makedirs(DIST, exist_ok=True)
 
 CHAR_IDS = ["stinky", "kazan", "ratmaster", "longneck", "jobson", "superautista", "kadu"]
 STAGE_IDS = ["garage", "dojo", "sewer", "soybean", "gym", "market", "tratores"]
-MUSIC_IDS = ["select", "garage", "dojo", "sewer", "soybean", "gym", "market", "tratores"]
+MUSIC_IDS = ["select", "story", "garage", "dojo", "sewer", "soybean", "gym", "market", "tratores"]
 AUDIO_MIMES = {
     "m4a": "audio/mp4",
     "mp3": "audio/mpeg",
@@ -34,7 +34,7 @@ def strip_esm(js_code):
 
 
 def build():
-    embedded = {"sprites": {}, "portraits": {}, "stages": {}, "music": {}}
+    embedded = {"sprites": {}, "portraits": {}, "stages": {}, "music": {}, "story": {}}
     for cid in CHAR_IDS:
         with open(os.path.join(ROOT, "assets", "sprites", f"{cid}.json")) as f:
             j = json.load(f)
@@ -49,6 +49,12 @@ def build():
         embedded["stages"][sid] = b64_file(
             os.path.join(ROOT, "assets", "stages", f"{sid}.jpg"), "image/jpeg"
         )
+    story_dir = os.path.join(ROOT, "assets", "story")
+    if os.path.isdir(story_dir):
+        for fname in sorted(os.listdir(story_dir)):
+            if fname.endswith(".jpg"):
+                key = os.path.splitext(fname)[0]
+                embedded["story"][key] = b64_file(os.path.join(story_dir, fname), "image/jpeg")
     music_dir = os.path.join(ROOT, "assets", "music")
     for mid in MUSIC_IDS:
         for ext, mime in AUDIO_MIMES.items():

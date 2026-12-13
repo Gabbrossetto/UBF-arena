@@ -13,6 +13,7 @@ export class Fighter {
     this.wins = 0;
     this.isBoss = false;
     this.hpMult = 1.0;
+    this.dmgMult = 1.0;
     this.reset(startX, facing);
   }
 
@@ -234,7 +235,7 @@ export class Fighter {
     if (opponent.state === 'ko' || opponent.invulnTimer > 0) return false;
     if (Math.abs(opponent.x - this.x) > 95) return false;
 
-    const dmgMult = (this.powerUpTimer > 0 ? 1.3 : 1.0) * (this.maxModeTimer > 0 ? 1.2 : 1.0);
+    const dmgMult = (this.dmgMult || 1.0) * (this.powerUpTimer > 0 ? 1.3 : 1.0) * (this.maxModeTimer > 0 ? 1.2 : 1.0);
     const dmg = Math.round(95 * dmgMult);
 
     this.state = 'attack';
@@ -292,6 +293,7 @@ export class Fighter {
     if (this.state === 'ko' || this.invulnTimer > 0) return false;
     this.sinceHitTimer = 0;
 
+    const baseDmgMult = attacker.dmgMult || 1.0;
     const parryMult = attacker.powerUpTimer > 0 ? 1.3 : 1.0;
     const maxMult = attacker.maxModeTimer > 0 ? 1.2 : 1.0;
 
@@ -301,7 +303,7 @@ export class Fighter {
       this._holdingBack;
 
     if (canGuard) {
-      const scaledDamage = Math.round(move.damage * parryMult * maxMult);
+      const scaledDamage = Math.round(move.damage * baseDmgMult * parryMult * maxMult);
       const ratio = move.type === 'super' ? 0.25 : move.type === 'special' ? 0.22 : 0.15;
       const chip = Math.max(move.chip || 0, Math.max(8, Math.round(scaledDamage * ratio)));
       const canChipKO = move.type === 'special' || move.type === 'super';
@@ -356,7 +358,7 @@ export class Fighter {
     }
     const juggleMult = isJuggle ? Math.max(0.55, 1 - (this.juggleCount - 1) * 0.12) : 1.0;
 
-    const scaledDamage = Math.round(move.damage * parryMult * maxMult * counterMult * juggleMult);
+    const scaledDamage = Math.round(move.damage * baseDmgMult * parryMult * maxMult * counterMult * juggleMult);
 
     // Direct hit!
     this.hp = Math.max(0, this.hp - scaledDamage);

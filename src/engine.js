@@ -1,5 +1,5 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=31';
+import { Fighter } from './fighter.js?v=34';
 import { FighterAI } from './ai.js';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -96,12 +96,13 @@ export class GameEngine {
     this.spawnFloatingText(640, -140, 'POSIÇÕES RESETADAS', '#38bdf8');
   }
 
-  _createFighter(slot, cfg, startX, facing, isBoss = false) {
+  _createFighter(slot, cfg, startX, facing, isBoss = false, hpMult = 1.0, dmgMult = 1.0) {
     const sp = this.assets.sprites[cfg.id];
     const f = new Fighter(slot, cfg, sp.data, sp.img, startX, facing);
-    if (isBoss) {
-      f.isBoss = true;
-      f.hpMult = 1.35;
+    f.isBoss = Boolean(isBoss);
+    f.hpMult = isBoss ? Math.max(2.0, hpMult) : hpMult;
+    f.dmgMult = isBoss ? Math.max(2.0, dmgMult) : dmgMult;
+    if (f.hpMult !== 1.0 || f.isBoss) {
       f.reset(startX, facing);
     }
     return f;
@@ -120,6 +121,8 @@ export class GameEngine {
     arcadeStage = 0,
     arcadeTotal = 0,
     isBoss = false,
+    enemyHpMult = 1.0,
+    enemyDmgMult = 1.0,
     showHitboxes = false,
     dummyMode = 'stand',
     netRole = null,
@@ -184,8 +187,8 @@ export class GameEngine {
     const useAI = !netRole && (mode === 'cpu' || mode === 'arcade' || (mode === 'team3v3' && teamOpponent === 'cpu'));
     this.ai = useAI ? new FighterAI(difficulty) : (mode === 'training' ? new FighterAI('normal') : null);
 
-    this.p1 = this._createFighter(1, activeP1, 420, 1, false);
-    this.p2 = this._createFighter(2, activeP2, 860, -1, isBoss);
+    this.p1 = this._createFighter(1, activeP1, 420, 1, false, 1.0, 1.0);
+    this.p2 = this._createFighter(2, activeP2, 860, -1, isBoss, enemyHpMult, enemyDmgMult);
 
     this.round = 1;
     this.paused = false;

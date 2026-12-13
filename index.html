@@ -6,7 +6,7 @@
   <title>KOF ARENA — Jogo de Luta Arcade</title>
   <meta name="description" content="Jogo de luta 2D leve estilo King of Fighters com sprites customizados, especiais, super ataques e modos 1P vs CPU e 1P vs 2P." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f131b'/><text x='16' y='23' font-family='sans-serif' font-weight='900' font-size='18' text-anchor='middle' fill='%23f5b922'>KO</text></svg>" />
-  <link rel="stylesheet" href="styles.css?v=29" />
+  <link rel="stylesheet" href="styles.css?v=34" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
@@ -31,10 +31,60 @@
     </header>
 
     <main class="stage-frame">
+      <!-- INITIAL MAIN MENU / MODE SELECT SCREEN -->
+      <section id="menu-screen" class="menu-screen" aria-label="Menu Principal">
+        <div class="menu-hero">
+          <span class="menu-kicker">THE KING OF FIGHTERS · EDIÇÃO ESPECIAL</span>
+          <h2 class="menu-title">KOF ARENA</h2>
+          <p class="menu-subtitle">Escolha seu modo de jogo para entrar na arena</p>
+        </div>
+        <div class="menu-grid">
+          <button class="menu-card featured" data-menu-mode="arcade" type="button">
+            <span class="menu-icon">🏆</span>
+            <span class="menu-card-title">ARCADE / HISTÓRIA</span>
+            <span class="menu-card-desc">Introdução em quadrinhos + Torre de 6 lutas crescentes (+20% por fase) e Chefão +100%</span>
+          </button>
+          <button class="menu-card" data-menu-mode="versus" type="button">
+            <span class="menu-icon">⚔️</span>
+            <span class="menu-card-title">1v1 / 3v3</span>
+            <span class="menu-card-desc">Lutas rápidas 1P vs CPU, 1P vs 2P local ou batalha clássica de times 3v3</span>
+          </button>
+          <button class="menu-card" data-menu-mode="online" type="button">
+            <span class="menu-icon">🌐</span>
+            <span class="menu-card-title">ONLINE</span>
+            <span class="menu-card-desc">Crie uma sala P2P ou entre via código/link para desafiar amigos pela internet</span>
+          </button>
+          <button class="menu-card" data-menu-mode="training" type="button">
+            <span class="menu-icon">🎯</span>
+            <span class="menu-card-title">TREINO</span>
+            <span class="menu-card-desc">Barra infinita, regeneração automática, hitboxes ao vivo e boneco configurável</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- STORY COMIC INTRO SCREEN -->
+      <section id="story-intro-screen" class="story-intro-screen hidden" aria-label="Introdução Modo História">
+        <div class="story-stage" id="story-stage">
+          <img id="story-comic-img" class="story-comic-img" alt="Quadrinho do Modo História" />
+          <div class="story-topbar">
+            <span id="story-page-badge" class="story-page-badge">QUADRINHO 1 / 8</span>
+            <button id="btn-story-menu" class="arcade-btn ghost" type="button">← Menu</button>
+          </div>
+          <div class="story-bottombar">
+            <div class="story-advance-hint">Clique ou aperte qualquer tecla para avançar ▸</div>
+            <div class="story-skip-wrap" id="story-skip-wrap">
+              <span class="story-skip-label" id="story-skip-label">Segure <b>ESPAÇO</b> (3s) para pular tudo</span>
+              <div class="story-skip-track"><div class="story-skip-fill" id="story-skip-fill"></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- CHARACTER SELECT SCREEN -->
-      <section id="select-screen" class="select-screen" aria-label="Seleção de Lutadores">
+      <section id="select-screen" class="select-screen hidden" aria-label="Seleção de Lutadores">
         <div class="select-header">
-          <div class="mode-group" role="group" aria-label="Modo de jogo">
+          <button id="btn-main-menu" class="arcade-btn ghost" type="button">← Menu</button>
+          <div class="mode-group" id="versus-mode-group" role="group" aria-label="Modo de jogo">
             <button class="seg-btn active" data-mode="cpu" type="button">1P VS CPU</button>
             <button class="seg-btn" data-mode="pvp" type="button">1P VS 2P</button>
             <button class="seg-btn" data-mode="team3v3" type="button">TIME 3v3</button>
@@ -82,11 +132,14 @@
           <div id="online-status" class="online-status">Crie uma sala ou digite o código do seu amigo — os dois usam W A S D + J K L U I O Q!</div>
         </div>
 
-        <div class="matchup-preview">
+        <div class="matchup-preview" id="matchup-preview">
           <div class="fighter-preview p1-preview" id="p1-preview"></div>
-          <div class="vs-emblem">VS</div>
+          <div class="vs-emblem" id="vs-emblem">VS</div>
           <div class="fighter-preview p2-preview" id="p2-preview"></div>
         </div>
+
+        <!-- BIG CENTERED HERO SHOWCASE FOR ARCADE / STORY SELECT -->
+        <div id="story-hero-showcase" class="story-hero-showcase hidden"></div>
 
         <div class="roster-bar">
           <div class="pick-hint" id="pick-hint">Escolha P1 (clique esquerdo) e P2 (clique direito ou alterne abaixo)</div>
@@ -99,6 +152,29 @@
 
         <div class="start-row">
           <button id="btn-fight" class="fight-cta" type="button">LUTAR! (ENTER)</button>
+        </div>
+      </section>
+
+      <!-- ARCADE TOWER LADDER SCREEN -->
+      <section id="tower-screen" class="tower-screen hidden" aria-label="Torre Arcade">
+        <div class="tower-layout">
+          <div class="tower-viewport">
+            <div class="tower-track" id="tower-track">
+              <img id="tower-bg-img" class="tower-bg-img" alt="Torre Arcade" />
+              <div id="tower-slots" class="tower-slots"></div>
+              <div id="tower-player-marker" class="tower-player-marker"></div>
+            </div>
+          </div>
+          <div class="tower-info-panel">
+            <div class="tower-badge" id="tower-stage-badge">TORRE ARCADE · FASE 1 / 6</div>
+            <h2 class="tower-heading" id="tower-heading">PRÓXIMO DESAFIANTE</h2>
+            <div class="tower-matchup" id="tower-matchup"></div>
+            <div class="tower-scaling-box" id="tower-scaling-box"></div>
+            <div class="tower-actions">
+              <button id="btn-tower-fight" class="fight-cta" type="button">LUTAR! (ENTER)</button>
+              <button id="btn-tower-back" class="arcade-btn ghost" type="button">← Trocar Lutador</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -142,6 +218,6 @@
     <div id="moves-content" class="moves-grid"></div>
   </dialog>
 
-  <script type="module" src="src/main.js?v=33"></script>
+  <script type="module" src="src/main.js?v=34"></script>
 </body>
 </html>

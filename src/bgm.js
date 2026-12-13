@@ -39,6 +39,33 @@ const TRACKS = {
     ],
   },
 
+  // Story / Comic Intro — Dramatic 16-bit RPG Quest Theme (Dm, 98 BPM)
+  // Customizable on GitHub via assets/music/story.m4a (or .mp3 / .ogg / .wav)
+  story: {
+    bpm: 98,
+    leadWave: 'triangle',
+    bassWave: 'sine',
+    leadVol: 0.068,
+    bassVol: 0.085,
+    drumVol: 0.035,
+    lead: [
+      'D4', null, 'F4', null, 'A4', null, 'G4', 'F4',
+      'E4', null, 'C4', null, 'D4', null, null, null,
+      'D4', null, 'F4', 'A4', 'C5', null, 'A#4', 'A4',
+      'G4', null, 'F4', 'E4', 'D4', null, null, null,
+    ],
+    bass: [
+      'D2', null, null, null, 'D2', null, 'A2', null,
+      'C2', null, null, null, 'C2', null, 'G2', null,
+      'A#1', null, null, null, 'C2', null, null, null,
+      'A1', null, 'A1', null, 'D2', null, null, null,
+    ],
+    drums: [
+      'K', null, null, null, 'H', null, null, null,
+      'K', null, 'H', null, 'S', null, null, null,
+    ],
+  },
+
   // Oficina do Pano de Pia — 16-bit Garage Rock / Street Funk (Em, 134 BPM)
   garage: {
     bpm: 134,

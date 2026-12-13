@@ -1,13 +1,21 @@
-import { ROSTER } from './roster.js?v=33';
-import { STAGES } from './stage.js?v=33';
-import { ArcadeAudio } from './audio.js?v=33';
-import { ChiptuneBGM } from './bgm.js?v=33';
-import { GameEngine } from './engine.js?v=33';
-import { OnlineClient } from './net.js?v=33';
+import { ROSTER } from './roster.js?v=34';
+import { STAGES } from './stage.js?v=34';
+import { ArcadeAudio } from './audio.js?v=34';
+import { ChiptuneBGM } from './bgm.js?v=34';
+import { GameEngine } from './engine.js?v=34';
+import { OnlineClient } from './net.js?v=34';
+
+const STORY_COMICS = [
+  'comic_01', 'comic_02', 'comic_03', 'comic_04',
+  'comic_05', 'comic_06', 'comic_07', 'comic_08',
+];
+// Vertical % positions for STAGE 01 (bottom) -> STAGE 06 (top boss) inside arcade_tower.jpg
+const TOWER_SLOT_TOPS = [78.2, 67.8, 57.5, 47.2, 36.8, 26.2];
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
 const state = {
+  screen: 'menu',      // 'menu' | 'story' | 'select' | 'tower' | 'arena'
   mode: 'cpu',         // 'cpu' | 'pvp' | 'team3v3' | 'arcade' | 'training' | 'online'
   onlineFormat: '1v1', // '1v1' | 'team3v3'
   teamOpponent: 'cpu', // 'cpu' | 'pvp'
@@ -23,6 +31,8 @@ const state = {
   dummyMode: 'stand', // 'stand' | 'block' | 'cpu'
   arcadeLadder: [],
   arcadeStep: 0,
+  storyPage: 0,
+  storyTransitioning: false,
 };
 
 const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null, goreFx: null };
@@ -30,7 +40,30 @@ let engine = null;
 let net = null;
 
 // DOM refs
+const menuScreen = document.getElementById('menu-screen');
+const storyIntroScreen = document.getElementById('story-intro-screen');
+const storyStage = document.getElementById('story-stage');
+const storyComicImg = document.getElementById('story-comic-img');
+const storyPageBadge = document.getElementById('story-page-badge');
+const btnStoryMenu = document.getElementById('btn-story-menu');
+const storySkipFill = document.getElementById('story-skip-fill');
+const storySkipLabel = document.getElementById('story-skip-label');
 const selectScreen = document.getElementById('select-screen');
+const btnMainMenu = document.getElementById('btn-main-menu');
+const versusModeGroup = document.getElementById('versus-mode-group');
+const matchupPreview = document.getElementById('matchup-preview');
+const storyHeroShowcase = document.getElementById('story-hero-showcase');
+const towerScreen = document.getElementById('tower-screen');
+const towerTrack = document.getElementById('tower-track');
+const towerBgImg = document.getElementById('tower-bg-img');
+const towerSlots = document.getElementById('tower-slots');
+const towerPlayerMarker = document.getElementById('tower-player-marker');
+const towerStageBadge = document.getElementById('tower-stage-badge');
+const towerHeading = document.getElementById('tower-heading');
+const towerMatchup = document.getElementById('tower-matchup');
+const towerScalingBox = document.getElementById('tower-scaling-box');
+const btnTowerFight = document.getElementById('btn-tower-fight');
+const btnTowerBack = document.getElementById('btn-tower-back');
 const arenaScreen = document.getElementById('arena-screen');
 const rosterGrid = document.getElementById('roster-grid');
 const p1Preview = document.getElementById('p1-preview');
@@ -73,6 +106,12 @@ const btnHitboxes = document.getElementById('btn-hitboxes');
 const btnDummy = document.getElementById('btn-dummy');
 const btnResetPos = document.getElementById('btn-reset-pos');
 const canvas = document.getElementById('game-canvas');
+
+function getStoryAssetSrc(key) {
+  return (window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__.story && window.__EMBEDDED_ASSETS__.story[key])
+    ? window.__EMBEDDED_ASSETS__.story[key]
+    : `assets/story/${key}.jpg?v=34`;
+}
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -321,24 +360,238 @@ function updateOnlinePanelUI() {
   btnFight.disabled = isOnline && (!connected || isGuest);
 }
 
+function showScreen(name) {
+  state.screen = name;
+  menuScreen.classList.toggle('hidden', name !== 'menu');
+  storyIntroScreen.classList.toggle('hidden', name !== 'story');
+  selectScreen.classList.toggle('hidden', name !== 'select');
+  towerScreen.classList.toggle('hidden', name !== 'tower');
+  arenaScreen.classList.toggle('hidden', name !== 'arena');
+  btnBack.classList.toggle('hidden', name !== 'arena');
+}
+
+// --- STORY COMIC INTRO (fade transitions + hold SPACE 3s to skip) ---
+let storySkipHolding = false;
+let storySkipStartTs = 0;
+let storySkipRaf = null;
+let storySpaceJustSkipped = false;
+
+function resetStorySkipBar() {
+  storySkipHolding = false;
+  if (storySkipRaf) {
+    cancelAnimationFrame(storySkipRaf);
+    storySkipRaf = null;
+  }
+  if (storySkipFill) storySkipFill.style.width = '0%';
+  if (storySkipLabel) storySkipLabel.innerHTML = 'Segure <b>ESPAÇO</b> (3s) para pular tudo';
+}
+
+function tickStorySkip() {
+  if (!storySkipHolding || state.screen !== 'story') {
+    resetStorySkipBar();
+    return;
+  }
+  const elapsed = (performance.now() - storySkipStartTs) / 1000;
+  const pct = Math.min(100, (elapsed / 3.0) * 100);
+  if (storySkipFill) storySkipFill.style.width = `${pct}%`;
+  const rem = Math.max(0, 3.0 - elapsed);
+  if (storySkipLabel) storySkipLabel.innerHTML = `Pulando em <b>${rem.toFixed(1)}s</b>...`;
+  if (elapsed >= 3.0) {
+    storySpaceJustSkipped = true;
+    resetStorySkipBar();
+    finishStoryIntro();
+    return;
+  }
+  storySkipRaf = requestAnimationFrame(tickStorySkip);
+}
+
+function renderStoryPage(pageIdx, animateFade = true) {
+  const key = STORY_COMICS[pageIdx];
+  const src = getStoryAssetSrc(key);
+  if (storyPageBadge) storyPageBadge.textContent = `QUADRINHO ${pageIdx + 1} / ${STORY_COMICS.length}`;
+
+  if (!animateFade) {
+    storyComicImg.classList.remove('visible');
+    storyComicImg.src = src;
+    requestAnimationFrame(() => requestAnimationFrame(() => storyComicImg.classList.add('visible')));
+    return;
+  }
+
+  state.storyTransitioning = true;
+  storyComicImg.classList.remove('visible');
+  setTimeout(() => {
+    if (state.screen !== 'story') {
+      state.storyTransitioning = false;
+      return;
+    }
+    const onLoad = () => {
+      requestAnimationFrame(() => storyComicImg.classList.add('visible'));
+      state.storyTransitioning = false;
+    };
+    storyComicImg.onload = onLoad;
+    storyComicImg.src = src;
+    if (storyComicImg.complete) onLoad();
+  }, 360);
+}
+
+function startStoryIntro() {
+  audio.init();
+  audio.menuSelect();
+  state.mode = 'arcade';
+  state.storyPage = 0;
+  state.storyTransitioning = false;
+  resetStorySkipBar();
+  showScreen('story');
+  renderStoryPage(0, false);
+  bgm.setDucked(false);
+  bgm.play('story');
+}
+
+function advanceStoryPage() {
+  if (state.screen !== 'story' || state.storyTransitioning) return;
+  audio.init();
+  audio.menuMove();
+  if (state.storyPage + 1 < STORY_COMICS.length) {
+    state.storyPage += 1;
+    renderStoryPage(state.storyPage, true);
+  } else {
+    finishStoryIntro();
+  }
+}
+
+function finishStoryIntro() {
+  resetStorySkipBar();
+  state.mode = 'arcade';
+  document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'arcade'));
+  showScreen('select');
+  updateSelectUI();
+  bgm.setDucked(false);
+  bgm.play('select');
+}
+
+function renderStoryHeroShowcase(char) {
+  storyHeroShowcase.innerHTML = `
+    <div class="story-hero-portrait-wrap" style="border-color:${char.accent}; box-shadow: 0 0 34px ${char.accent}66">
+      <img src="${getPortraitSrc(char.id)}" alt="${char.name}" />
+    </div>
+    <div class="story-hero-name">${char.name}</div>
+    <div class="story-hero-sub">${char.subtitle}</div>
+    <div class="story-hero-stats">
+      <span>❤️ HP: ${char.maxHp}</span>
+      <span>⚡ SUPER: ${char.moves.super.name}</span>
+    </div>
+  `;
+}
+
+// --- ARCADE TOWER LADDER ANIMATION ---
+function getArcadeEnemyScaling(stepIdx, total) {
+  const isBoss = stepIdx === total - 1;
+  if (isBoss) return { hpMult: 2.0, dmgMult: 2.0, boostPct: 100, isBoss: true };
+  const boostPct = stepIdx * 20;
+  const mult = 1 + stepIdx * 0.2;
+  return { hpMult: mult, dmgMult: mult, boostPct, isBoss: false };
+}
+
+function showArcadeTower() {
+  const total = state.arcadeLadder.length;
+  const step = state.arcadeStep;
+  const oppIdx = state.arcadeLadder[step];
+  const p1 = ROSTER[state.p1Index];
+  const opp = ROSTER[oppIdx];
+  const sc = getArcadeEnemyScaling(step, total);
+
+  showScreen('tower');
+  towerBgImg.src = getStoryAssetSrc('arcade_tower');
+
+  // Render all 6 randomized opponents inside the stone niches (STAGE 01 bottom -> STAGE 06 top)
+  towerSlots.innerHTML = '';
+  state.arcadeLadder.forEach((fighterIdx, idx) => {
+    const f = ROSTER[fighterIdx];
+    const slotSc = getArcadeEnemyScaling(idx, total);
+    const slot = document.createElement('div');
+    slot.className = 'tower-slot';
+    if (idx < step) slot.classList.add('defeated');
+    if (idx === step) slot.classList.add('current');
+    if (slotSc.isBoss) slot.classList.add('boss');
+    slot.style.top = `${TOWER_SLOT_TOPS[idx]}%`;
+    slot.innerHTML = `
+      <img src="${getPortraitSrc(f.id)}" alt="${f.name}" />
+      ${slotSc.boostPct > 0 ? `<span class="tower-slot-boost">${slotSc.isBoss ? 'BOSS' : `+${slotSc.boostPct}%`}</span>` : ''}
+    `;
+    towerSlots.appendChild(slot);
+  });
+
+  // Animate player marker climbing from previous floor (or bottom) to current floor
+  const prevTop = step === 0 ? 90.5 : (TOWER_SLOT_TOPS[step - 1] + 4.3);
+  const targetTop = TOWER_SLOT_TOPS[step] + 4.3;
+  towerPlayerMarker.innerHTML = `<img src="${getPortraitSrc(p1.id)}" alt="${p1.name}" /><span class="tower-player-arrow">▶</span>`;
+  towerPlayerMarker.style.transition = 'none';
+  towerPlayerMarker.style.top = `${prevTop}%`;
+
+  // Smooth vertical camera pan along the 592px tower inside the 500px viewport
+  const startPanY = step === 0 ? -92 : Math.max(-92, Math.min(0, -(TOWER_SLOT_TOPS[step - 1] - 42) * 2.2));
+  const targetPanY = Math.max(-92, Math.min(0, -(TOWER_SLOT_TOPS[step] - 42) * 2.2));
+  towerTrack.style.transition = 'none';
+  towerTrack.style.transform = `translateY(${startPanY}px)`;
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      towerPlayerMarker.style.transition = 'top 1.15s cubic-bezier(0.22, 1, 0.36, 1)';
+      towerPlayerMarker.style.top = `${targetTop}%`;
+      towerTrack.style.transition = 'transform 1.15s cubic-bezier(0.22, 1, 0.36, 1)';
+      towerTrack.style.transform = `translateY(${targetPanY}px)`;
+    });
+  });
+
+  // Right-side matchup card
+  towerStageBadge.textContent = sc.isBoss
+    ? `★ TORRE ARCADE · CHEFÃO FINAL (${step + 1} / ${total}) ★`
+    : `TORRE ARCADE · FASE ${step + 1} / ${total}`;
+  towerHeading.textContent = sc.isBoss ? `CHEFÃO FINAL: ${opp.name}` : `PRÓXIMO DESAFIANTE: ${opp.name}`;
+  towerMatchup.innerHTML = `
+    <div class="tower-fighter-card">
+      <img src="${getPortraitSrc(p1.id)}" alt="${p1.name}" />
+      <span class="tower-fighter-name">${p1.name}</span>
+    </div>
+    <div class="tower-vs">VS</div>
+    <div class="tower-fighter-card ${sc.isBoss ? 'boss' : 'enemy'}">
+      <img src="${getPortraitSrc(opp.id)}" alt="${opp.name}" />
+      <span class="tower-fighter-name">${sc.isBoss ? '👑 ' : ''}${opp.name}</span>
+    </div>
+  `;
+  towerScalingBox.className = `tower-scaling-box ${sc.isBoss ? 'boss' : ''}`;
+  const scaledHp = Math.round(opp.maxHp * sc.hpMult);
+  towerScalingBox.innerHTML = sc.isBoss
+    ? `<b>👑 PODER DO CHEFÃO FINAL:</b> +100% Vida (${scaledHp} HP) e +100% Dano (2x mais forte que o normal)!`
+    : (sc.boostPct === 0
+      ? `<b>⚡ NÍVEL DO RIVAL:</b> Poder Normal (${scaledHp} HP · Dano 100%). Cada próximo rival fica +20% mais forte!`
+      : `<b>🔥 ESCALA DA TORRE:</b> +${sc.boostPct}% mais forte que o normal (${scaledHp} HP · Dano +${sc.boostPct}%)!`);
+
+  bgm.setDucked(false);
+  bgm.play('select');
+}
+
 function updateSelectUI() {
   const isOnline = state.mode === 'online';
   const is3v3 = state.mode === 'team3v3' || (isOnline && state.onlineFormat === 'team3v3');
   const isArcade = state.mode === 'arcade';
   const isTraining = state.mode === 'training';
 
+  matchupPreview.classList.toggle('hidden', isArcade);
+  storyHeroShowcase.classList.toggle('hidden', !isArcade);
+
   if (is3v3) {
     renderTeamPreview(p1Preview, state.p1Team, 1);
     renderTeamPreview(p2Preview, state.p2Team, 2);
   } else if (isArcade) {
-    renderPreview(p1Preview, ROSTER[state.p1Index], 1);
-    renderArcadeTowerPreview(p2Preview);
+    renderStoryHeroShowcase(ROSTER[state.p1Index]);
   } else {
     renderPreview(p1Preview, ROSTER[state.p1Index], 1);
     renderPreview(p2Preview, ROSTER[state.p2Index], 2);
   }
   renderRoster();
 
+  versusModeGroup.classList.toggle('hidden', isArcade || isOnline || isTraining);
   teamOppGroup.classList.toggle('hidden', state.mode !== 'team3v3');
   const showDiff = state.mode === 'cpu' || (state.mode === 'team3v3' && state.teamOpponent === 'cpu');
   diffGroup.classList.toggle('hidden', !showDiff);
@@ -356,7 +609,7 @@ function updateSelectUI() {
   } else if (is3v3) {
     pickHint.textContent = 'TIME 3v3: Clique para montar seu trio (clique num escolhido para colocá-lo como #1). Botão direito monta o Time 2.';
   } else if (isArcade) {
-    pickHint.textContent = 'MODO ARCADE: Escolha seu lutador e enfrente toda a torre até o Chefão Final!';
+    pickHint.textContent = 'MODO HISTÓRIA / ARCADE: Clique no seu lutador e suba a Torre até o Chefão Final!';
   } else if (isTraining) {
     pickHint.textContent = 'MODO TREINO: Power infinito, vida regenerando e Hitboxes/Hurtboxes opcionais na tela!';
   } else {
@@ -377,7 +630,7 @@ function updateSelectUI() {
       : 'CONECTE NUMA SALA PARA LUTAR';
   } else {
     btnFight.disabled = false;
-    btnFight.textContent = isArcade ? 'INICIAR TORRE ARCADE! (ENTER)' : (isTraining ? 'ENTRAR NO TREINO! (ENTER)' : (is3v3 ? 'INICIAR TIME 3v3! (ENTER)' : 'LUTAR! (ENTER)'));
+    btnFight.textContent = isArcade ? 'SUBIR A TORRE ARCADE! (ENTER)' : (isTraining ? 'ENTRAR NO TREINO! (ENTER)' : (is3v3 ? 'INICIAR TIME 3v3! (ENTER)' : 'LUTAR! (ENTER)'));
   }
   updateOnlinePanelUI();
 }
@@ -391,6 +644,7 @@ function buildMovesDialog() {
         <li><b>Agarrão (Frente + K / Frente + 2 de perto):</b> Quebra a defesa do oponente e arremessa com possibilidade de Wall Bounce.</li>
         <li><b>Guard Crush (Barra abaixo da vida):</b> Defender golpes seguidos enche a barra; ao estourar, o defensor fica atordoado por 1.1s!</li>
         <li><b>Guard Cancel (Q, U ou I / 7, 4 ou 5 defendendo — 1 Barra):</b> Onda de choque que empurra o rival para longe e alivia pressão.</li>
+        <li><b>SUPER CLASH:</b> Quando dois SUPERs se chocam, aperte o botão de SUPER sem parar na barra em chamas — quem perder toma SUPER +50% de dano!</li>
         <li><b>Air Juggle / Wall Bounce / Counter Hit / Clash:</b> Continue combos no ar após Uppercuts, quique o rival na parede, puna startups com <b>COUNTER! (+25%)</b> e choque ataques simultâneos com <b>CLASH!</b></li>
       </ul>
     </div>
@@ -414,9 +668,11 @@ function launchCurrentArcadeMatch() {
   const oppIdx = state.arcadeLadder[state.arcadeStep];
   const total = state.arcadeLadder.length;
   const stageNum = state.arcadeStep + 1;
-  const isBoss = stageNum === total;
+  const sc = getArcadeEnemyScaling(state.arcadeStep, total);
   const diff = stageNum <= 2 ? 'easy' : (stageNum <= 4 ? 'normal' : 'snk');
 
+  ensureEngine();
+  showScreen('arena');
   matchOverBar.classList.add('hidden');
   btnNextArcade.classList.add('hidden');
   trainingBar.classList.add('hidden');
@@ -430,7 +686,9 @@ function launchCurrentArcadeMatch() {
     brutalEnabled: state.brutalEnabled,
     arcadeStage: stageNum,
     arcadeTotal: total,
-    isBoss,
+    isBoss: sc.isBoss,
+    enemyHpMult: sc.hpMult,
+    enemyDmgMult: sc.dmgMult,
   });
   bgm.setDucked(false);
   bgm.play(engine.stage.id);
@@ -458,9 +716,7 @@ function ensureEngine() {
 function startOnlineMatch(cfg, role) {
   audio.init();
   audio.menuSelect();
-  selectScreen.classList.add('hidden');
-  arenaScreen.classList.remove('hidden');
-  btnBack.classList.remove('hidden');
+  showScreen('arena');
   matchOverBar.classList.add('hidden');
   btnNextArcade.classList.add('hidden');
   trainingBar.classList.add('hidden');
@@ -569,28 +825,25 @@ function startFight() {
 
   audio.init();
   audio.menuSelect();
-  selectScreen.classList.add('hidden');
-  arenaScreen.classList.remove('hidden');
-  btnBack.classList.remove('hidden');
-  matchOverBar.classList.add('hidden');
-  btnNextArcade.classList.add('hidden');
-  btnRematch.classList.remove('hidden');
-
-  ensureEngine();
 
   if (state.mode === 'arcade') {
     const others = ROSTER.map((_, i) => i).filter((i) => i !== state.p1Index);
-    // Shuffle opponents so every Arcade run feels fresh!
+    // Shuffle opponents randomly for each Arcade run!
     for (let i = others.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [others[i], others[j]] = [others[j], others[i]];
     }
     state.arcadeLadder = others;
     state.arcadeStep = 0;
-    launchCurrentArcadeMatch();
+    showArcadeTower();
     return;
   }
 
+  showScreen('arena');
+  matchOverBar.classList.add('hidden');
+  btnNextArcade.classList.add('hidden');
+  btnRematch.classList.remove('hidden');
+  ensureEngine();
   trainingBar.classList.toggle('hidden', state.mode !== 'training');
 
   engine.startMatch({
@@ -616,9 +869,7 @@ function returnToSelect(notifyPeer = true) {
     net.send({ type: 'backToSelect' });
   }
   if (engine) engine.stop();
-  arenaScreen.classList.add('hidden');
-  selectScreen.classList.remove('hidden');
-  btnBack.classList.add('hidden');
+  showScreen('select');
   matchOverBar.classList.add('hidden');
   btnNextArcade.classList.add('hidden');
   trainingBar.classList.add('hidden');
@@ -627,14 +878,85 @@ function returnToSelect(notifyPeer = true) {
   updateSelectUI();
 }
 
+function returnToMenu() {
+  resetStorySkipBar();
+  if (net && net.role) net.disconnect();
+  if (engine) engine.stop();
+  showScreen('menu');
+  matchOverBar.classList.add('hidden');
+  btnNextArcade.classList.add('hidden');
+  trainingBar.classList.add('hidden');
+  bgm.setDucked(false);
+  bgm.play('select');
+}
+
 function bindUI() {
   const unlockSelectBgm = () => {
     audio.init();
-    if (!selectScreen.classList.contains('hidden')) {
+    if (state.screen === 'menu' || state.screen === 'select' || state.screen === 'tower') {
       bgm.play('select');
+    } else if (state.screen === 'story') {
+      bgm.play('story');
     }
   };
   document.addEventListener('pointerdown', unlockSelectBgm, { once: true });
+
+  // Initial Main Menu 4 mode cards
+  document.querySelectorAll('[data-menu-mode]').forEach((card) => {
+    card.addEventListener('click', () => {
+      audio.init();
+      audio.menuSelect();
+      const target = card.dataset.menuMode;
+      if (target === 'arcade') {
+        startStoryIntro();
+        return;
+      }
+      state.mode = target === 'versus' ? 'cpu' : target;
+      document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === state.mode));
+      showScreen('select');
+      updateSelectUI();
+      bgm.setDucked(false);
+      bgm.play('select');
+    });
+  });
+
+  if (btnMainMenu) {
+    btnMainMenu.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      returnToMenu();
+    });
+  }
+
+  if (btnStoryMenu) {
+    btnStoryMenu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.init(); audio.menuMove();
+      returnToMenu();
+    });
+  }
+
+  // Story comic click to advance
+  if (storyStage) {
+    storyStage.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      advanceStoryPage();
+    });
+  }
+
+  // Tower action buttons
+  if (btnTowerFight) {
+    btnTowerFight.addEventListener('click', () => {
+      audio.init(); audio.menuSelect();
+      launchCurrentArcadeMatch();
+    });
+  }
+  if (btnTowerBack) {
+    btnTowerBack.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      showScreen('select');
+      updateSelectUI();
+    });
+  }
 
   document.querySelectorAll('[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -726,8 +1048,9 @@ function bindUI() {
   btnNextArcade.addEventListener('click', () => {
     audio.init(); audio.menuSelect();
     if (state.arcadeStep + 1 < state.arcadeLadder.length) {
+      if (engine) engine.stop();
       state.arcadeStep += 1;
-      launchCurrentArcadeMatch();
+      showArcadeTower();
     }
   });
   btnRematch.addEventListener('click', () => {
@@ -830,11 +1153,51 @@ function bindUI() {
   btnCloseMoves.addEventListener('click', () => movesDialog.close());
 
   window.addEventListener('keydown', (e) => {
-    if (!selectScreen.classList.contains('hidden') && !movesDialog.open && document.activeElement !== inputRoomCode) {
+    if (movesDialog.open) return;
+
+    // Story Comic Intro: hold Space 3s to skip all, or press any other key to advance!
+    if (state.screen === 'story') {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!storySkipHolding && !e.repeat) {
+          storySpaceJustSkipped = false;
+          storySkipHolding = true;
+          storySkipStartTs = performance.now();
+          storySkipRaf = requestAnimationFrame(tickStorySkip);
+        }
+        return;
+      }
+      if (!e.repeat && !['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight'].includes(e.code)) {
+        e.preventDefault();
+        advanceStoryPage();
+      }
+      return;
+    }
+
+    if (state.screen === 'tower' && e.code === 'Enter') {
+      e.preventDefault();
+      audio.init(); audio.menuSelect();
+      launchCurrentArcadeMatch();
+      return;
+    }
+
+    if (state.screen === 'select' && document.activeElement !== inputRoomCode) {
       if (e.code === 'Enter') {
         e.preventDefault();
         startFight();
       }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (state.screen === 'story' && e.code === 'Space') {
+      const heldSec = storySkipHolding ? (performance.now() - storySkipStartTs) / 1000 : 0;
+      resetStorySkipBar();
+      // Quick tap of Space (< 0.30s) still advances to the next comic panel!
+      if (!storySpaceJustSkipped && heldSec > 0 && heldSec < 0.30) {
+        advanceStoryPage();
+      }
+      storySpaceJustSkipped = false;
     }
   });
 }
@@ -852,8 +1215,11 @@ async function boot() {
       state.mode = 'online';
       document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'online'));
       inputRoomCode.value = roomParam.toUpperCase();
+      showScreen('select');
       updateSelectUI();
       setTimeout(() => net.joinRoom(roomParam), 350);
+    } else {
+      showScreen('menu');
     }
   } catch (err) {
     console.error('Erro ao carregar sprites:', err);
