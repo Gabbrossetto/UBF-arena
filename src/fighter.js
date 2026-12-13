@@ -247,8 +247,8 @@ export class Fighter {
     opponent.hp = Math.max(0, opponent.hp - dmg);
     opponent.sinceHitTimer = 0;
     opponent.flashTimer = 0.16;
-    opponent.vx = this.facing * 330;
-    opponent.vy = -340;
+    opponent.vx = this.facing * 620;
+    opponent.vy = -440;
     opponent.canWallBounce = true;
     opponent.wallBounced = false;
     opponent.guardCrushStun = false;
@@ -258,7 +258,7 @@ export class Fighter {
     opponent.addPower(12);
 
     engine.hitStop = 0.09;
-    engine.shake = Math.max(engine.shake, 10);
+    engine.shake = Math.max(engine.shake, 11);
     engine.audio.throwImpact();
     engine.spawnSparks(opponent.x, opponent.y - 96, '#facc15', 20, false);
     engine.spawnHitSplashes(opponent.x, opponent.y - 110, this.facing, dmg);
@@ -266,13 +266,13 @@ export class Fighter {
 
     if (opponent.hp <= 0) {
       opponent.state = 'ko';
-      opponent.vy = -360;
-      opponent.vx = this.facing * 290;
+      opponent.vy = -450;
+      opponent.vx = this.facing * 560;
       opponent.setAnim('ko', true);
       engine.onKO(this, opponent, false);
     } else {
       opponent.state = 'hit';
-      opponent.stateTimer = 0.48;
+      opponent.stateTimer = 0.62;
       opponent.setAnim('hit', true);
     }
     return true;

@@ -1967,8 +1967,8 @@ class Fighter {
     opponent.hp = Math.max(0, opponent.hp - dmg);
     opponent.sinceHitTimer = 0;
     opponent.flashTimer = 0.16;
-    opponent.vx = this.facing * 330;
-    opponent.vy = -340;
+    opponent.vx = this.facing * 620;
+    opponent.vy = -440;
     opponent.canWallBounce = true;
     opponent.wallBounced = false;
     opponent.guardCrushStun = false;
@@ -1978,7 +1978,7 @@ class Fighter {
     opponent.addPower(12);
 
     engine.hitStop = 0.09;
-    engine.shake = Math.max(engine.shake, 10);
+    engine.shake = Math.max(engine.shake, 11);
     engine.audio.throwImpact();
     engine.spawnSparks(opponent.x, opponent.y - 96, '#facc15', 20, false);
     engine.spawnHitSplashes(opponent.x, opponent.y - 110, this.facing, dmg);
@@ -1986,13 +1986,13 @@ class Fighter {
 
     if (opponent.hp <= 0) {
       opponent.state = 'ko';
-      opponent.vy = -360;
-      opponent.vx = this.facing * 290;
+      opponent.vy = -450;
+      opponent.vx = this.facing * 560;
       opponent.setAnim('ko', true);
       engine.onKO(this, opponent, false);
     } else {
       opponent.state = 'hit';
-      opponent.stateTimer = 0.48;
+      opponent.stateTimer = 0.62;
       opponent.setAnim('hit', true);
     }
     return true;
@@ -4268,9 +4268,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=26`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=26`),
-        loadImage(`assets/portraits/${char.id}.png?v=26`),
+        fetch(`assets/sprites/${char.id}.json?v=27`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=27`),
+        loadImage(`assets/portraits/${char.id}.png?v=27`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -4278,7 +4278,7 @@ async function loadAllAssets() {
   });
 
   const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=26`;
+    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=27`;
     assets.stages[st.id] = await loadImage(src);
   });
 
@@ -4288,8 +4288,8 @@ async function loadAllAssets() {
       assets.hitFx = { data: embedded.hitFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/hit_fx.json?v=26').then((r) => r.json()),
-        loadImage('assets/fx/hit_fx.png?v=26'),
+        fetch('assets/fx/hit_fx.json?v=27').then((r) => r.json()),
+        loadImage('assets/fx/hit_fx.png?v=27'),
       ]);
       assets.hitFx = { data, img };
     }
@@ -4301,8 +4301,8 @@ async function loadAllAssets() {
       assets.goreFx = { data: embedded.goreFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/gore_fx.json?v=26').then((r) => r.json()),
-        loadImage('assets/fx/gore_fx.png?v=26'),
+        fetch('assets/fx/gore_fx.json?v=27').then((r) => r.json()),
+        loadImage('assets/fx/gore_fx.png?v=27'),
       ]);
       assets.goreFx = { data, img };
     }
