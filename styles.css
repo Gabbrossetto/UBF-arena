@@ -691,7 +691,7 @@ body {
   text-transform: uppercase;
 }
 .menu-title {
-  font-size: clamp(38px, 6vw, 56px);
+  font-size: clamp(26px, 4.2vw, 42px);
   font-style: italic;
   font-weight: 900;
   letter-spacing: 0.04em;

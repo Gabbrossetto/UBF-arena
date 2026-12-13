@@ -28,7 +28,7 @@ export const ROSTER = [
   },
   {
     id: 'kazan',
-    name: 'KAZAN',
+    name: 'KAZAN-SAMA',
     subtitle: 'Tanque da Bola Giratória',
     accent: '#f59e0b',
     accentDark: '#92400e',
@@ -39,7 +39,7 @@ export const ROSTER = [
     jumpForce: 640,
     archetype: 'heavy',
     moves: {
-      light:    { name: 'Direto do Kazan',  damage: 54,  chip: 0,  startup: 0.07, active: 0.12, recovery: 0.14, range: 112, height: 78, knockback: 165, hitstun: 0.24, powerGain: 11, type: 'mid', dashX: 120, fxColor: '#fde68a', swingArc: true },
+      light:    { name: 'Direto do Kazan-sama',  damage: 54,  chip: 0,  startup: 0.07, active: 0.12, recovery: 0.14, range: 112, height: 78, knockback: 165, hitstun: 0.24, powerGain: 11, type: 'mid', dashX: 120, fxColor: '#fde68a', swingArc: true },
       heavy:    { name: 'Gancho Brutal',    damage: 98,  chip: 8,  startup: 0.12, active: 0.16, recovery: 0.22, range: 126, height: 110, knockback: 260, launchY: -220, hitstun: 0.36, powerGain: 18, type: 'mid', dashX: 170, fxColor: '#fbbf24', swingArc: true },
       kick:     { name: 'Pisão Esmagador',  damage: 84,  chip: 6,  startup: 0.11, active: 0.16, recovery: 0.21, range: 138, height: 85, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'low', fxColor: '#f59e0b', groundWave: true },
       jump_kick:{ name: 'Mergulho Pesado',  damage: 78,  chip: 0,  startup: 0.08, active: 0.24, recovery: 0.14, range: 112, height: 85, knockback: 195, hitstun: 0.30, powerGain: 14, type: 'high', fxColor: '#fbbf24' },
@@ -50,7 +50,7 @@ export const ROSTER = [
   },
   {
     id: 'ratmaster',
-    name: 'DANILO FIM-DO-RATO',
+    name: 'O DOMADOR DE RATOS',
     subtitle: 'Invocador do Rato Espiritual',
     accent: '#22d3ee',
     accentDark: '#0e7490',
@@ -72,7 +72,7 @@ export const ROSTER = [
   },
   {
     id: 'longneck',
-    name: 'SECÃO',
+    name: 'REFLUXO-MAN',
     subtitle: 'Mestre do Pescoço Elástico',
     accent: '#38bdf8',
     accentDark: '#0369a1',
@@ -94,7 +94,7 @@ export const ROSTER = [
   },
   {
     id: 'jobson',
-    name: 'JOBSON',
+    name: 'O TRICOLOR-JUDAICO',
     subtitle: 'Craque do Basquete Tricolor',
     accent: '#0ea5e9',
     accentDark: '#0369a1',
@@ -138,7 +138,7 @@ export const ROSTER = [
   },
   {
     id: 'kadu',
-    name: 'KADU',
+    name: 'CARL BIGHOUSE',
     subtitle: 'Fúria do Estresse',
     accent: '#ef4444',
     accentDark: '#7f1d1d',
