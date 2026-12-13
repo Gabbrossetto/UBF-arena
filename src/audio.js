@@ -167,4 +167,36 @@ export class ArcadeAudio {
     const notes = [523, 659, 784, 1046];
     notes.forEach((n, i) => this._tone(n, n, 0.14, 'square', 0.11, i * 0.11));
   }
+  maxMode() {
+    this._noise(0.18, 0.16, 1200);
+    this._tone(240, 880, 0.24, 'sawtooth', 0.16, 0);
+    this._tone(480, 1240, 0.22, 'square', 0.12, 0.06);
+  }
+  guardCrush() {
+    this._noise(0.28, 0.24, 1800);
+    this._tone(620, 110, 0.28, 'sawtooth', 0.18, 0);
+    this._tone(980, 260, 0.16, 'square', 0.12, 0.04);
+  }
+  guardCancel() {
+    this._noise(0.14, 0.18, 1600);
+    this._tone(360, 1080, 0.18, 'triangle', 0.16, 0);
+    this._tone(720, 420, 0.16, 'square', 0.11, 0.05);
+  }
+  clash() {
+    this._noise(0.10, 0.20, 2800);
+    this._tone(1480, 920, 0.14, 'square', 0.15, 0);
+    this._tone(2120, 1340, 0.11, 'triangle', 0.13, 0.02);
+  }
+  throwImpact() {
+    this._noise(0.16, 0.20, 650);
+    this._tone(180, 48, 0.22, 'sawtooth', 0.18, 0);
+  }
+  wallBounce() {
+    this._noise(0.18, 0.22, 520);
+    this._tone(140, 42, 0.24, 'triangle', 0.20, 0);
+  }
+  counterHit() {
+    this._tone(880, 1320, 0.09, 'square', 0.14, 0);
+    this._tone(220, 75, 0.18, 'sawtooth', 0.18, 0.02);
+  }
 }

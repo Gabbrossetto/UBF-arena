@@ -1,5 +1,5 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=21';
+import { Fighter } from './fighter.js?v=22';
 import { FighterAI } from './ai.js';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -19,6 +19,11 @@ export class GameEngine {
     this.shake = 0;
     this.hitStop = 0;
     this.superFlash = null; // { timer, name, color, fighter }
+    this.counterFlash = 0;
+    this.dramaticKoTimer = 0;
+    this.dramaticZoom = 1;
+    this.dramaticFocusX = 480;
+    this.dramaticFocusY = 360;
 
     this.time = 0;
     this.paused = false;
@@ -92,6 +97,9 @@ export class GameEngine {
     this.floatingTexts = [];
     this.groundWaves = [];
     this.groundRemains = [];
+    this.counterFlash = 0;
+    this.dramaticKoTimer = 0;
+    this.dramaticZoom = 1;
     this.roundTime = 99;
     this.phase = 'intro'; // intro, fight, ko, round_end, match_end
     this.phaseTimer = 1.9;
@@ -357,10 +365,18 @@ export class GameEngine {
   onKO(winner, loser, isSuperKO = false) {
     if (this.phase !== 'fight') return;
     this.phase = 'ko';
-    this.phaseTimer = isSuperKO && this.brutalEnabled ? 2.8 : 2.4;
+    const isFinalMatchKO = winner.wins + 1 >= 2;
+    this.phaseTimer = isSuperKO && this.brutalEnabled ? 2.9 : (isFinalMatchKO ? 2.8 : 2.4);
 
     const perfect = winner.hp === winner.config.maxHp;
     winner.wins += 1;
+
+    // Dramatic Slow-Motion + Camera Zoom on match-deciding final K.O.!
+    if (isFinalMatchKO) {
+      this.dramaticKoTimer = 0.68;
+      this.dramaticFocusX = Math.max(180, Math.min(this.width - 180, (winner.x + loser.x) / 2 - this.camX));
+      this.dramaticFocusY = Math.max(180, Math.min(this.height - 120, this.stage.floorY + Math.min(winner.y, loser.y) - 92));
+    }
 
     if (isSuperKO && this.brutalEnabled) {
       loser.exploded = true;
@@ -404,6 +420,7 @@ export class GameEngine {
       special1: k.has('KeyU') || k.has('KeyR'),
       special2: k.has('KeyI') || k.has('KeyT'),
       super:    k.has('KeyO') || k.has('KeyY') || k.has('Space'),
+      maxMode:  k.has('KeyQ'),
     };
   }
 
@@ -420,6 +437,7 @@ export class GameEngine {
       special1: k.has('Numpad4') || k.has('Digit4'),
       special2: k.has('Numpad5') || k.has('Digit5'),
       super:    k.has('Numpad6') || k.has('Digit6') || k.has('Enter'),
+      maxMode:  k.has('Numpad7') || k.has('Digit7'),
     };
   }
 
@@ -438,6 +456,7 @@ export class GameEngine {
   _update(dt) {
     this.time += dt;
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 42);
+    if (this.counterFlash > 0) this.counterFlash = Math.max(0, this.counterFlash - dt);
 
     if (this.superFlash) {
       this.superFlash.timer -= dt;
@@ -448,6 +467,17 @@ export class GameEngine {
       this.hitStop -= dt;
       this._updateParticles(dt * 0.35);
       return;
+    }
+
+    // Dramatic Final K.O. Slow-Motion + Camera Zoom!
+    let simDt = dt;
+    if (this.dramaticKoTimer > 0) {
+      this.dramaticKoTimer = Math.max(0, this.dramaticKoTimer - dt);
+      this.dramaticZoom += (1.28 - this.dramaticZoom) * Math.min(1, dt * 11);
+      simDt = dt * 0.24;
+    } else if (this.dramaticZoom > 1.001) {
+      this.dramaticZoom += (1 - this.dramaticZoom) * Math.min(1, dt * 5);
+      if (this.dramaticZoom < 1.002) this.dramaticZoom = 1;
     }
 
     // Round phases
@@ -462,7 +492,7 @@ export class GameEngine {
         this.banner = null;
       }
     } else if (this.phase === 'fight') {
-      this.roundTime = Math.max(0, this.roundTime - dt);
+      this.roundTime = Math.max(0, this.roundTime - simDt);
       if (this.roundTime <= 0) {
         this.phase = 'ko';
         this.phaseTimer = 2.4;
@@ -503,10 +533,10 @@ export class GameEngine {
     }
 
     const in1 = canAct ? this._readP1Input() : {};
-    const in2 = canAct ? (this.ai ? this.ai.getInput(dt, this.p2, this.p1) : this._readP2Input()) : {};
+    const in2 = canAct ? (this.ai ? this.ai.getInput(simDt, this.p2, this.p1) : this._readP2Input()) : {};
 
-    this.p1.update(dt, in1, this.p2, this, canAct);
-    this.p2.update(dt, in2, this.p1, this, canAct);
+    this.p1.update(simDt, in1, this.p2, this, canAct);
+    this.p2.update(simDt, in2, this.p1, this, canAct);
 
     // Body pushbox separation so fighters don't overlap awkwardly
     if (this.p1.state !== 'ko' && this.p2.state !== 'ko') {
@@ -520,24 +550,47 @@ export class GameEngine {
       }
     }
 
-    // Melee hit checks
+    // Melee Clash & Hit checks
     if (this.phase === 'fight') {
-      this._checkHit(this.p1, this.p2);
-      this._checkHit(this.p2, this.p1);
+      if (!this._checkMeleeClash(this.p1, this.p2)) {
+        this._checkHit(this.p1, this.p2);
+        this._checkHit(this.p2, this.p1);
+      }
     }
 
-    // Projectiles
-    this._updateProjectiles(dt);
-    this._updateParticles(dt);
+    // Projectiles (includes Projectile Clash)
+    this._updateProjectiles(simDt);
+    this._updateParticles(simDt);
 
     // Smooth camera tracking
     const midX = (this.p1.x + this.p2.x) / 2;
     const targetCam = Math.max(0, Math.min(this.stageWidth - this.width, midX - this.width / 2));
-    this.camX += (targetCam - this.camX) * Math.min(1, dt * 8);
+    this.camX += (targetCam - this.camX) * Math.min(1, simDt * 8);
   }
 
   _rectsOverlap(a, b) {
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  _checkMeleeClash(f1, f2) {
+    const hb1 = f1.activeHitbox;
+    const hb2 = f2.activeHitbox;
+    if (!hb1 || !hb2) return false;
+    if (!this._rectsOverlap(hb1, hb2)) return false;
+
+    f1.moveHasHit = true;
+    f2.moveHasHit = true;
+    f1.vx = -f1.facing * 260;
+    f2.vx = -f2.facing * 260;
+    const cx = (Math.max(hb1.x, hb2.x) + Math.min(hb1.x + hb1.w, hb2.x + hb2.w)) / 2;
+    const cy = (Math.max(hb1.y, hb2.y) + Math.min(hb1.y + hb1.h, hb2.y + hb2.h)) / 2;
+    this.hitStop = 0.11;
+    this.shake = Math.max(this.shake, 11);
+    this.audio.clash();
+    this.spawnSparks(cx, cy, '#fde047', 26, false);
+    this.spawnSparks(cx, cy, '#ffffff', 16, true);
+    this.spawnFloatingText(cx, cy - 40, '★ CLASH! ★', '#fde047');
+    return true;
   }
 
   _checkHit(attacker, defender) {
@@ -565,6 +618,44 @@ export class GameEngine {
   }
 
   _updateProjectiles(dt) {
+    // Projectile vs Projectile Clash!
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const a = this.projectiles[i];
+      if (!a) continue;
+      const aBox = { x: a.x - a.spec.w / 2, y: a.y - a.spec.h / 2, w: a.spec.w, h: a.spec.h };
+      let destroyedA = false;
+      for (let j = i - 1; j >= 0; j--) {
+        const b = this.projectiles[j];
+        if (!b || a.owner === b.owner) continue;
+        const bBox = { x: b.x - b.spec.w / 2, y: b.y - b.spec.h / 2, w: b.spec.w, h: b.spec.h };
+        if (this._rectsOverlap(aBox, bBox)) {
+          const cx = (a.x + b.x) / 2;
+          const cy = (a.y + b.y) / 2;
+          this.audio.clash();
+          this.shake = Math.max(this.shake, 8);
+          this.spawnSparks(cx, cy, '#fde047', 22, false);
+          this.spawnSparks(cx, cy, '#ffffff', 12, true);
+          this.spawnFloatingText(cx, cy - 42, '★ CLASH! ★', '#fde047');
+          const aSuper = Boolean(a.spec.piercing || a.spec.isSuper);
+          const bSuper = Boolean(b.spec.piercing || b.spec.isSuper);
+          if (aSuper === bSuper) {
+            this.projectiles.splice(i, 1);
+            this.projectiles.splice(j, 1);
+            destroyedA = true;
+            break;
+          } else if (aSuper && !bSuper) {
+            this.projectiles.splice(j, 1);
+            i -= 1;
+          } else {
+            this.projectiles.splice(i, 1);
+            destroyedA = true;
+            break;
+          }
+        }
+      }
+      if (destroyedA) continue;
+    }
+
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       if (p.spec.boomerang) {
@@ -682,6 +773,11 @@ export class GameEngine {
     ctx.clearRect(0, 0, this.width, this.height);
 
     ctx.save();
+    if (this.dramaticZoom > 1.001) {
+      ctx.translate(this.dramaticFocusX, this.dramaticFocusY);
+      ctx.scale(this.dramaticZoom, this.dramaticZoom);
+      ctx.translate(-this.dramaticFocusX, -this.dramaticFocusY);
+    }
     if (this.shake > 0) {
       ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
     }
@@ -849,7 +945,28 @@ export class GameEngine {
     }
 
     ctx.restore(); // end world space
-    ctx.restore(); // end shake
+    ctx.restore(); // end shake & zoom
+
+    // Counter Hit crimson edge flash
+    if (this.counterFlash > 0) {
+      ctx.save();
+      const a = Math.min(0.45, this.counterFlash * 2.1);
+      ctx.strokeStyle = `rgba(239, 68, 68, ${a})`;
+      ctx.lineWidth = 22;
+      ctx.strokeRect(0, 0, this.width, this.height);
+      ctx.restore();
+    }
+
+    // Dramatic Final K.O. cinematic vignette
+    if (this.dramaticKoTimer > 0) {
+      ctx.save();
+      const grad = ctx.createRadialGradient(this.width / 2, this.height / 2, this.height * 0.28, this.width / 2, this.height / 2, this.width * 0.65);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.52)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.restore();
+    }
 
     // 3. KOF Arcade HUD
     this._drawHUD(ctx);
@@ -938,17 +1055,17 @@ export class GameEngine {
     ctx.fillText(String(Math.ceil(this.roundTime)).padStart(2, '0'), tx, 49);
     ctx.restore();
 
-    // Names & Win Orbs
+    // Names & Win Orbs (positioned below Guard Crush bar)
     ctx.font = 'bold 13px monospace';
     ctx.fillStyle = '#f8fafc';
     ctx.textAlign = 'left';
-    ctx.fillText(this.p1.config.name, p1X, topY + barH + 16);
-    this._drawWinOrbs(ctx, p1X + barW - 34, topY + barH + 11, this.p1.wins);
+    ctx.fillText(this.p1.config.name, p1X, topY + barH + 22);
+    this._drawWinOrbs(ctx, p1X + barW - 34, topY + barH + 17, this.p1.wins);
 
     ctx.fillStyle = '#f8fafc';
     ctx.textAlign = 'right';
-    ctx.fillText(this.p2.config.name, p2X + barW, topY + barH + 16);
-    this._drawWinOrbs(ctx, p2X + 12, topY + barH + 11, this.p2.wins);
+    ctx.fillText(this.p2.config.name, p2X + barW, topY + barH + 22);
+    this._drawWinOrbs(ctx, p2X + 12, topY + barH + 17, this.p2.wins);
 
     // KOF Power Gauges at bottom
     this._drawPowerBar(ctx, 28, this.height - 34, 240, 14, this.p1, false);
@@ -1023,6 +1140,25 @@ export class GameEngine {
     ctx.strokeStyle = '#e2e8f0';
     ctx.lineWidth = 2;
     ctx.strokeRect(x, y, w, h);
+
+    // Guard Crush thin gauge right below the HP bar
+    const gPct = Math.max(0, Math.min(1, (fighter.guardMeter || 0) / (fighter.maxGuard || 100)));
+    const gy = y + h + 3;
+    const gh = 5;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillRect(x, gy, w, gh);
+    if (gPct > 0.01) {
+      ctx.fillStyle = gPct >= 0.75 ? '#f43f5e' : gPct >= 0.45 ? '#f97316' : '#38bdf8';
+      const gw = (w - 2) * gPct;
+      if (!flip) {
+        ctx.fillRect(x + w - 1 - gw, gy + 1, gw, gh - 2);
+      } else {
+        ctx.fillRect(x + 1, gy + 1, gw, gh - 2);
+      }
+    }
+    ctx.strokeStyle = gPct >= 0.75 ? '#f43f5e' : '#334155';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, gy, w, gh);
     ctx.restore();
   }
 
@@ -1042,33 +1178,43 @@ export class GameEngine {
     const stocks = Math.floor(fighter.power / 100);
     const rem = (fighter.power % 100) / 100;
     const fillPct = stocks >= 3 ? 1 : rem;
+    const inMax = fighter.maxModeTimer > 0;
 
     ctx.save();
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
     ctx.fillRect(x, y, w, h);
 
     const grad = ctx.createLinearGradient(x, y, x + w, y);
-    grad.addColorStop(0, '#0284c7');
-    grad.addColorStop(1, stocks >= 1 ? '#38bdf8' : '#0369a1');
-    ctx.fillStyle = grad;
-    if (!flip) {
-      ctx.fillRect(x + 2, y + 2, (w - 4) * fillPct, h - 4);
+    if (inMax) {
+      grad.addColorStop(0, '#dc2626');
+      grad.addColorStop(1, '#f97316');
     } else {
-      const fw = (w - 4) * fillPct;
+      grad.addColorStop(0, '#0284c7');
+      grad.addColorStop(1, stocks >= 1 ? '#38bdf8' : '#0369a1');
+    }
+    ctx.fillStyle = grad;
+    const barRatio = inMax ? Math.max(0, fighter.maxModeTimer / 8.0) : fillPct;
+    if (!flip) {
+      ctx.fillRect(x + 2, y + 2, (w - 4) * barRatio, h - 4);
+    } else {
+      const fw = (w - 4) * barRatio;
       ctx.fillRect(x + w - 2 - fw, y + 2, fw, h - 4);
     }
 
-    ctx.strokeStyle = stocks >= 1 ? '#38bdf8' : '#475569';
+    ctx.strokeStyle = inMax ? '#fb923c' : (stocks >= 1 ? '#38bdf8' : '#475569');
     ctx.lineWidth = 2;
     ctx.strokeRect(x, y, w, h);
 
     ctx.font = 'bold 12px monospace';
-    ctx.fillStyle = fighter.powerUpTimer > 0 ? '#fde047' : (stocks >= 1 ? '#fde047' : '#94a3b8');
+    ctx.fillStyle = inMax ? '#fb923c' : (fighter.powerUpTimer > 0 ? '#fde047' : (stocks >= 1 ? '#fde047' : '#94a3b8'));
     ctx.textAlign = flip ? 'right' : 'left';
-    const baseLabel = stocks >= 1 ? `POWER MAX x${stocks} [SUPER PRONTO!]` : `POWER ${Math.floor(fighter.power)}%`;
-    const label = fighter.powerUpTimer > 0
-      ? `★ POWER UP +30% (${Math.ceil(fighter.powerUpTimer)}s) ★`
-      : baseLabel;
+    const baseLabel = stocks >= 1 ? `POWER MAX x${stocks} [SUPER / MAX!]` : `POWER ${Math.floor(fighter.power)}%`;
+    let label = baseLabel;
+    if (inMax) {
+      label = `🔥 MAX MODE +20% (${Math.ceil(fighter.maxModeTimer)}s) [x${stocks}]`;
+    } else if (fighter.powerUpTimer > 0) {
+      label = `★ POWER UP +30% (${Math.ceil(fighter.powerUpTimer)}s) ★`;
+    }
     ctx.fillText(label, flip ? x + w : x, y - 6);
     ctx.restore();
   }

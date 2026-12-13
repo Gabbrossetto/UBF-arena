@@ -43,6 +43,13 @@ export class Fighter {
     this.dashTimer = 0;
     this.parryGraceTimer = 0;
     this.powerUpTimer = 0;
+    this.maxModeTimer = 0;
+    this.guardMeter = 0;
+    this.maxGuard = 100;
+    this.guardCrushStun = false;
+    this.juggleCount = 0;
+    this.wallBounced = false;
+    this.canWallBounce = false;
     this.exploded = false;
     this.afterimages = [];
 
@@ -144,24 +151,144 @@ export class Fighter {
     engine.spawnFloatingText(this.x, this.y - 158, '★ PARRY! POWER UP! ★', '#fde047');
   }
 
+  activateMaxMode(engine) {
+    if (this.power < 100 || this.maxModeTimer > 0) return false;
+    this.power -= 100;
+    this.maxModeTimer = 8.0;
+    this.invulnTimer = Math.max(this.invulnTimer, 0.16);
+    this.flashTimer = 0.18;
+    engine.hitStop = 0.08;
+    engine.shake = Math.max(engine.shake, 8);
+    engine.audio.maxMode();
+    engine.spawnSparks(this.x, this.y - 84, '#f97316', 24, false);
+    engine.spawnSparks(this.x, this.y - 84, '#ef4444', 14, true);
+    engine.groundWaves.push({
+      x: this.x,
+      y: engine.stage.floorY + 2,
+      r: 18,
+      maxR: 155,
+      color: '#ef4444',
+      life: 0.36,
+      maxLife: 0.36,
+    });
+    engine.spawnFloatingText(this.x, this.y - 166, '★ MAX MODE! +20% DMG ★', '#fb923c');
+    return true;
+  }
+
+  triggerGuardCancel(opponent, engine) {
+    if (this.power < 100) return false;
+    this.power -= 100;
+    this.state = 'idle';
+    this.stateTimer = 0;
+    this.invulnTimer = 0.28;
+    this.flashTimer = 0.18;
+    this.guardMeter = Math.max(0, this.guardMeter - 35);
+    this.setAnim('heavy', true);
+    engine.hitStop = 0.10;
+    engine.shake = Math.max(engine.shake, 10);
+    engine.audio.guardCancel();
+    engine.spawnSparks(this.x + this.facing * 26, this.y - 88, '#38bdf8', 24, false);
+    engine.spawnSparks(this.x + this.facing * 26, this.y - 88, '#fde047', 14, true);
+    engine.groundWaves.push({
+      x: this.x,
+      y: engine.stage.floorY + 2,
+      r: 20,
+      maxR: 195,
+      color: '#38bdf8',
+      life: 0.34,
+      maxLife: 0.34,
+    });
+    engine.spawnFloatingText(this.x, this.y - 160, '★ GUARD CANCEL! ★', '#38bdf8');
+    if (opponent && opponent.state !== 'ko' && Math.abs(opponent.x - this.x) < 235) {
+      opponent.hp = Math.max(1, opponent.hp - 35);
+      opponent.vx = this.facing * 520;
+      opponent.vy = -240;
+      opponent.state = 'hit';
+      opponent.stateTimer = 0.40;
+      opponent.flashTimer = 0.14;
+      opponent.setAnim('hit', true);
+      engine.spawnSparks(opponent.x, opponent.y - 90, '#38bdf8', 16, false);
+    }
+    return true;
+  }
+
+  tryThrow(opponent, engine) {
+    if (!opponent || !this.grounded || !opponent.grounded) return false;
+    if (opponent.state === 'ko' || opponent.invulnTimer > 0) return false;
+    if (Math.abs(opponent.x - this.x) > 95) return false;
+
+    const dmgMult = (this.powerUpTimer > 0 ? 1.3 : 1.0) * (this.maxModeTimer > 0 ? 1.2 : 1.0);
+    const dmg = Math.round(95 * dmgMult);
+
+    this.state = 'attack';
+    this.currentMove = {
+      name: 'Agarrão',
+      damage: dmg,
+      startup: 0.04,
+      active: 0.06,
+      recovery: 0.24,
+      range: 0,
+      height: 0,
+      type: 'throw',
+    };
+    this.currentMoveKey = 'heavy';
+    this.stateTimer = 0;
+    this.moveHasHit = true;
+    this.vx = 0;
+    this.setAnim('heavy', true);
+
+    opponent.hp = Math.max(0, opponent.hp - dmg);
+    opponent.flashTimer = 0.16;
+    opponent.vx = this.facing * 330;
+    opponent.vy = -340;
+    opponent.canWallBounce = true;
+    opponent.wallBounced = false;
+    opponent.guardCrushStun = false;
+    this.comboCount += 1;
+    this.comboTimer = 1.15;
+    this.addPower(14);
+    opponent.addPower(12);
+
+    engine.hitStop = 0.09;
+    engine.shake = Math.max(engine.shake, 10);
+    engine.audio.throwImpact();
+    engine.spawnSparks(opponent.x, opponent.y - 96, '#facc15', 20, false);
+    engine.spawnHitSplashes(opponent.x, opponent.y - 110, this.facing, dmg);
+    engine.spawnFloatingText(opponent.x, opponent.y - 155, 'AGARRÃO!', '#facc15');
+
+    if (opponent.hp <= 0) {
+      opponent.state = 'ko';
+      opponent.vy = -360;
+      opponent.vx = this.facing * 290;
+      opponent.setAnim('ko', true);
+      engine.onKO(this, opponent, false);
+    } else {
+      opponent.state = 'hit';
+      opponent.stateTimer = 0.48;
+      opponent.setAnim('hit', true);
+    }
+    return true;
+  }
+
   takeHit(move, attacker, engine) {
     if (this.state === 'ko' || this.invulnTimer > 0) return false;
 
-    const dmgMult = attacker.powerUpTimer > 0 ? 1.3 : 1.0;
-    const scaledDamage = Math.round(move.damage * dmgMult);
+    const parryMult = attacker.powerUpTimer > 0 ? 1.3 : 1.0;
+    const maxMult = attacker.maxModeTimer > 0 ? 1.2 : 1.0;
 
-    // Check guard: holding back while grounded and not attacking/hit
-    const canGuard = this.grounded &&
+    // Check guard: holding back while grounded and not attacking/hit/guard-crushed
+    const canGuard = this.grounded && !this.guardCrushStun &&
       (this.state === 'idle' || this.state === 'walk' || this.state === 'retreat' || this.state === 'crouch' || this.state === 'block') &&
       this._holdingBack;
 
     if (canGuard) {
+      const scaledDamage = Math.round(move.damage * parryMult * maxMult);
       const ratio = move.type === 'super' ? 0.25 : move.type === 'special' ? 0.22 : 0.15;
       const chip = Math.max(move.chip || 0, Math.max(8, Math.round(scaledDamage * ratio)));
       const canChipKO = move.type === 'special' || move.type === 'super';
       this.hp = canChipKO ? Math.max(0, this.hp - chip) : Math.max(1, this.hp - chip);
       this.state = 'block';
-      this.stateTimer = 0.18;
+      this.stateTimer = 0.20;
       this.vx = -this.facing * (move.knockback * 0.55);
       this.setAnim('crouch');
       this.addPower(6);
@@ -170,40 +297,91 @@ export class Fighter {
       engine.spawnSparks(this.x + this.facing * 26, this.y - 95, '#93c5fd', 10, true);
       engine.spawnFloatingText(this.x, this.y - 145, `DEFESA -${chip}`, '#93c5fd');
       engine.hitStop = 0.04;
+
+      // Guard Crush meter buildup
+      const gDmg = move.type === 'super' ? 38 : move.type === 'special' ? 28 : move.damage >= 75 ? 22 : 14;
+      this.guardMeter = Math.min(this.maxGuard, this.guardMeter + gDmg);
+
       if (this.hp <= 0) {
         this.state = 'ko';
         this.vy = -300;
         this.vx = attacker.facing * 220;
         this.setAnim('ko', true);
         engine.onKO(attacker, this, move.type === 'super');
+      } else if (this.guardMeter >= this.maxGuard) {
+        this.guardMeter = 0;
+        this.state = 'hit';
+        this.stateTimer = 1.1;
+        this.guardCrushStun = true;
+        this.flashTimer = 0.22;
+        this.setAnim('hit', true);
+        engine.audio.guardCrush();
+        engine.hitStop = 0.12;
+        engine.shake = Math.max(engine.shake, 11);
+        engine.spawnSparks(this.x, this.y - 95, '#38bdf8', 26, false);
+        engine.spawnSparks(this.x, this.y - 95, '#ffffff', 14, true);
+        engine.spawnFloatingText(this.x, this.y - 168, '★ GUARD CRUSH! ★', '#f43f5e');
       }
       return true;
     }
 
+    // Counter Hit detection (hitting opponent during startup / early active of their attack)
+    const isCounter = this.state === 'attack' && this.currentMove &&
+      this.stateTimer < this.currentMove.startup + (this.currentMove.active || 0.1) * 0.55;
+    const counterMult = isCounter ? 1.25 : 1.0;
+
+    // Air Combo / Juggle scaling & pop-up
+    const isJuggle = !this.grounded;
+    if (isJuggle) {
+      this.juggleCount += 1;
+    }
+    const juggleMult = isJuggle ? Math.max(0.55, 1 - (this.juggleCount - 1) * 0.12) : 1.0;
+
+    const scaledDamage = Math.round(move.damage * parryMult * maxMult * counterMult * juggleMult);
+
     // Direct hit!
     this.hp = Math.max(0, this.hp - scaledDamage);
+    this.guardCrushStun = false;
     this.flashTimer = 0.14;
     this.vx = attacker.facing * move.knockback;
     if (move.launchY) {
       this.vy = move.launchY;
+    } else if (isJuggle) {
+      this.vy = -310;
     } else if (!this.grounded) {
       this.vy = -260;
     }
 
+    // Enable Wall Bounce on heavy, special, or super hits
+    if (move.damage >= 80 || move.type === 'special' || move.type === 'super') {
+      this.canWallBounce = true;
+    }
+
     attacker.comboCount += 1;
-    attacker.comboTimer = 1.15;
+    attacker.comboTimer = 1.25;
     attacker.addPower(move.powerGain || 12);
     this.addPower(Math.round(scaledDamage * 0.14));
 
-    const isHeavy = scaledDamage >= 80 || move.type === 'special' || move.type === 'super';
-    if (isHeavy) {
+    const isHeavy = scaledDamage >= 80 || move.type === 'special' || move.type === 'super' || isCounter;
+    if (isCounter) {
+      engine.audio.counterHit();
+      engine.shake = Math.max(engine.shake, move.type === 'super' ? 18 : 12);
+      engine.hitStop = Math.max(engine.hitStop, (move.type === 'super' ? 0.15 : 0.11));
+      engine.counterFlash = 0.20;
+      engine.spawnSparks(this.x - attacker.facing * 18, this.y - 98, '#ef4444', 22, false);
+      engine.spawnFloatingText(this.x, this.y - 166, 'COUNTER! +25%', '#ef4444');
+    } else if (isHeavy) {
       engine.audio.hitHeavy();
-      engine.shake = move.type === 'super' ? 16 : 9;
-      engine.hitStop = move.type === 'super' ? 0.12 : 0.075;
+      engine.shake = Math.max(engine.shake, move.type === 'super' ? 16 : 9);
+      engine.hitStop = Math.max(engine.hitStop, move.type === 'super' ? 0.12 : 0.075);
     } else {
       engine.audio.hitLight();
-      engine.shake = 4;
-      engine.hitStop = 0.045;
+      engine.shake = Math.max(engine.shake, 4);
+      engine.hitStop = Math.max(engine.hitStop, 0.045);
+    }
+
+    if (isJuggle && attacker.comboCount >= 2 && !isCounter) {
+      engine.spawnFloatingText(this.x, this.y - 156, `JUGGLE x${this.juggleCount}!`, '#38bdf8');
     }
 
     const sparkColor = move.fxColor || (isHeavy ? '#fbbf24' : '#ffffff');
@@ -218,8 +396,12 @@ export class Fighter {
       engine.onKO(attacker, this, move.type === 'super');
     } else {
       this.state = 'hit';
-      this.stateTimer = move.hitstun || 0.25;
+      this.stateTimer = (move.hitstun || 0.25) + (isCounter ? 0.10 : 0) + (isJuggle ? 0.14 : 0);
       this.setAnim('hit', true);
+      // Cap air juggle at 3 hits so infinite air loops can't lock the defender forever
+      if (this.juggleCount >= 3) {
+        this.invulnTimer = 0.48;
+      }
     }
     return true;
   }
@@ -236,7 +418,11 @@ export class Fighter {
     if (this.flashTimer > 0) this.flashTimer -= dt;
     if (this.parryGraceTimer > 0) this.parryGraceTimer -= dt;
     if (this.powerUpTimer > 0) this.powerUpTimer = Math.max(0, this.powerUpTimer - dt);
-    const spdMult = this.powerUpTimer > 0 ? 1.18 : 1.0;
+    if (this.maxModeTimer > 0) this.maxModeTimer = Math.max(0, this.maxModeTimer - dt);
+    if (this.state !== 'block' && this.guardMeter > 0) {
+      this.guardMeter = Math.max(0, this.guardMeter - 12 * dt);
+    }
+    const spdMult = (this.powerUpTimer > 0 ? 1.18 : 1.0) * (this.maxModeTimer > 0 ? 1.08 : 1.0);
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) this.comboCount = 0;
@@ -253,10 +439,12 @@ export class Fighter {
 
     // Track newly pressed buttons
     const pressed = {};
-    for (const k of ['light', 'heavy', 'kick', 'special1', 'special2', 'super', 'up']) {
+    for (const k of ['light', 'heavy', 'kick', 'special1', 'special2', 'super', 'maxMode', 'up']) {
       pressed[k] = Boolean(input[k] && !this._prevButtons[k]);
       this._prevButtons[k] = Boolean(input[k]);
     }
+    // Also allow Light + Heavy pressed together to trigger MAX Mode (classic KOF BC!)
+    const maxModeTrig = pressed.maxMode || (input.light && input.heavy && (pressed.light || pressed.heavy));
 
     // Holding back detection (relative to opponent)
     const movingBack = (this.facing === 1 && input.left) || (this.facing === -1 && input.right);
@@ -292,10 +480,23 @@ export class Fighter {
       this.vx *= Math.pow(0.05, dt);
     } else if (this.state === 'hit' || this.state === 'block') {
       this.stateTimer -= dt;
-      this.vx *= Math.pow(0.02, dt);
-      if (this.stateTimer <= 0 && this.grounded) {
-        this.state = 'idle';
-        this.setAnim('idle');
+      // Guard Cancel (CD Blowback) while blocking!
+      if (canAct && this.state === 'block' && this.power >= 100 && (maxModeTrig || pressed.special1 || pressed.special2)) {
+        this.triggerGuardCancel(opponent, engine);
+      } else {
+        // Keep horizontal momentum in mid-air so Wall Bounce can trigger cleanly!
+        if (this.grounded) {
+          this.vx *= Math.pow(0.02, dt);
+        } else {
+          this.vx *= Math.pow(0.45, dt);
+        }
+        if (this.stateTimer <= 0 && this.grounded) {
+          this.state = 'idle';
+          this.guardCrushStun = false;
+          this.wallBounced = false;
+          this.canWallBounce = false;
+          this.setAnim('idle');
+        }
       }
     } else if (this.state === 'attack') {
       this.stateTimer += dt;
@@ -311,9 +512,9 @@ export class Fighter {
         }
       }
 
-      // Spawn afterimages during specials/supers/rolls
-      if ((m.type === 'super' || m.dashX || m.sustainDashX) && Math.random() < 0.48) {
-        this._pushAfterimage(m.fxColor || this.config.accent);
+      // Spawn afterimages during specials/supers/rolls/MAX Mode
+      if ((m.type === 'super' || m.dashX || m.sustainDashX || this.maxModeTimer > 0) && Math.random() < 0.48) {
+        this._pushAfterimage(this.maxModeTimer > 0 ? '#f97316' : (m.fxColor || this.config.accent));
       }
 
       // Spawn projectile at startup end
@@ -327,11 +528,16 @@ export class Fighter {
         this.vx *= Math.pow(0.03, dt);
       }
 
-      // Cancel light into special/super on hit (KOF cancel!)
-      if (canAct && this.moveHasHit && m.type === 'mid' && this.grounded) {
-        if (pressed.super && this.power >= 100) this.startAttack('super', engine);
-        else if (pressed.special1) this.startAttack('special1', engine);
-        else if (pressed.special2) this.startAttack('special2', engine);
+      // KOF Cancel! Normals -> Special/Super, and in MAX Mode: Special -> Super (SUPER CANCEL!)
+      if (canAct && this.moveHasHit && this.grounded) {
+        if (m.type === 'special' && this.maxModeTimer > 0 && pressed.super && this.power >= 100) {
+          engine.spawnFloatingText(this.x, this.y - 165, '★ SUPER CANCEL! ★', '#facc15');
+          this.startAttack('super', engine);
+        } else if (m.type === 'mid') {
+          if (pressed.super && this.power >= 100) this.startAttack('super', engine);
+          else if (pressed.special1) this.startAttack('special1', engine);
+          else if (pressed.special2) this.startAttack('special2', engine);
+        }
       }
 
       if (this.stateTimer >= total && (this.grounded || this.currentMoveKey === 'jump_kick')) {
@@ -342,12 +548,15 @@ export class Fighter {
       }
     } else if (this.state === 'dash') {
       this.dashTimer -= dt;
-      if (Math.random() < 0.5) this._pushAfterimage('#ffffff');
+      if (Math.random() < 0.5) this._pushAfterimage(this.maxModeTimer > 0 ? '#f97316' : '#ffffff');
       if (canAct) {
-        if (pressed.super && this.power >= 100) this.startAttack('super', engine);
+        if (maxModeTrig && this.power >= 100 && this.maxModeTimer <= 0) this.activateMaxMode(engine);
+        else if (pressed.super && this.power >= 100) this.startAttack('super', engine);
         else if (pressed.special1) this.startAttack('special1', engine);
         else if (pressed.special2) this.startAttack('special2', engine);
-        else if (pressed.heavy) this.startAttack('heavy', engine);
+        else if (pressed.heavy) {
+          if (!movingFwd || !this.tryThrow(opponent, engine)) this.startAttack('heavy', engine);
+        }
         else if (pressed.kick) this.startAttack('kick', engine);
         else if (pressed.light) this.startAttack('light', engine);
       }
@@ -370,15 +579,19 @@ export class Fighter {
           this.startAttack('jump_kick', engine);
         }
       } else {
-        // Attack inputs take priority
-        if (pressed.super && this.power >= 100) {
+        // Attack & mechanic inputs take priority
+        if (maxModeTrig && this.power >= 100 && this.maxModeTimer <= 0) {
+          this.activateMaxMode(engine);
+        } else if (pressed.super && this.power >= 100) {
           this.startAttack('super', engine);
         } else if (pressed.special2) {
           this.startAttack('special2', engine);
         } else if (pressed.special1) {
           this.startAttack('special1', engine);
         } else if (pressed.heavy) {
-          this.startAttack('heavy', engine);
+          if (!movingFwd || !this.tryThrow(opponent, engine)) {
+            this.startAttack('heavy', engine);
+          }
         } else if (pressed.kick) {
           this.startAttack('kick', engine);
         } else if (pressed.light) {
@@ -425,6 +638,11 @@ export class Fighter {
       if (this.y >= 0) {
         this.y = 0;
         this.vy = 0;
+        this.juggleCount = 0;
+        if (this.state !== 'hit') {
+          this.wallBounced = false;
+          this.canWallBounce = false;
+        }
         if (this.state === 'attack' && this.currentMove && this.currentMove.slamOnLand && !this.moveHasSlammed) {
           this.moveHasSlammed = true;
           engine.spawnGroundSlam(this.x + this.facing * 16, this.currentMove.type === 'super');
@@ -439,8 +657,28 @@ export class Fighter {
       }
     }
 
-    // Arena walls
-    this.x = Math.max(70, Math.min(engine.stageWidth - 70, this.x));
+    // Arena walls + Wall Bounce!
+    const leftWall = 70;
+    const rightWall = engine.stageWidth - 70;
+    if (this.x <= leftWall || this.x >= rightWall) {
+      const hitLeft = this.x <= leftWall;
+      this.x = hitLeft ? leftWall : rightWall;
+      if (this.state === 'hit' && this.canWallBounce && !this.wallBounced && Math.abs(this.vx) >= 195) {
+        this.wallBounced = true;
+        this.canWallBounce = false;
+        const bounceDir = hitLeft ? 1 : -1;
+        this.vx = bounceDir * 235;
+        this.vy = -440;
+        this.stateTimer = Math.max(this.stateTimer, 0.65);
+        this.juggleCount = Math.min(this.juggleCount, 1);
+        engine.audio.wallBounce();
+        engine.shake = Math.max(engine.shake, 11);
+        engine.hitStop = Math.max(engine.hitStop, 0.06);
+        engine.spawnSparks(this.x, this.y - 90, '#f97316', 18, false);
+        engine.spawnDust(this.x, this.y - 40, bounceDir);
+        engine.spawnFloatingText(this.x + bounceDir * 35, this.y - 155, 'WALL BOUNCE!', '#fb923c');
+      }
+    }
   }
 
   _pushAfterimage(color) {
@@ -480,6 +718,21 @@ export class Fighter {
     ctx.ellipse(this.x, floorY + 4, 42 * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    // MAX Mode fiery crimson-orange aura!
+    if (this.maxModeTimer > 0 && this.state !== 'ko') {
+      const pulse = 1 + Math.sin(performance.now() * 0.024) * 0.12;
+      ctx.save();
+      const grad = ctx.createRadialGradient(this.x, floorY + this.y - 82, 10, this.x, floorY + this.y - 82, 92 * pulse);
+      grad.addColorStop(0, 'rgba(251, 146, 60, 0.50)');
+      grad.addColorStop(0.55, 'rgba(239, 68, 68, 0.28)');
+      grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(this.x, floorY + this.y - 82, 92 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Power-Up glowing golden aura!
     if (this.powerUpTimer > 0 && this.state !== 'ko') {

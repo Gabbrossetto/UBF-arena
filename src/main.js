@@ -1,8 +1,8 @@
-import { ROSTER } from './roster.js?v=21';
-import { STAGES } from './stage.js?v=21';
-import { ArcadeAudio } from './audio.js?v=21';
-import { ChiptuneBGM } from './bgm.js?v=21';
-import { GameEngine } from './engine.js?v=21';
+import { ROSTER } from './roster.js?v=22';
+import { STAGES } from './stage.js?v=22';
+import { ArcadeAudio } from './audio.js?v=22';
+import { ChiptuneBGM } from './bgm.js?v=22';
+import { GameEngine } from './engine.js?v=22';
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
@@ -65,9 +65,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=21`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=21`),
-        loadImage(`assets/portraits/${char.id}.png?v=21`),
+        fetch(`assets/sprites/${char.id}.json?v=22`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=22`),
+        loadImage(`assets/portraits/${char.id}.png?v=22`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -75,7 +75,7 @@ async function loadAllAssets() {
   });
 
   const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=21`;
+    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=22`;
     assets.stages[st.id] = await loadImage(src);
   });
 
@@ -85,8 +85,8 @@ async function loadAllAssets() {
       assets.hitFx = { data: embedded.hitFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/hit_fx.json?v=21').then((r) => r.json()),
-        loadImage('assets/fx/hit_fx.png?v=21'),
+        fetch('assets/fx/hit_fx.json?v=22').then((r) => r.json()),
+        loadImage('assets/fx/hit_fx.png?v=22'),
       ]);
       assets.hitFx = { data, img };
     }
@@ -98,8 +98,8 @@ async function loadAllAssets() {
       assets.goreFx = { data: embedded.goreFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/gore_fx.json?v=21').then((r) => r.json()),
-        loadImage('assets/fx/gore_fx.png?v=21'),
+        fetch('assets/fx/gore_fx.json?v=22').then((r) => r.json()),
+        loadImage('assets/fx/gore_fx.png?v=22'),
       ]);
       assets.goreFx = { data, img };
     }
@@ -190,7 +190,19 @@ function updateSelectUI() {
 }
 
 function buildMovesDialog() {
-  movesContent.innerHTML = ROSTER.map((c) => `
+  const mechanicsCard = `
+    <div class="move-card" style="grid-column: 1 / -1; border-color: #f97316;">
+      <h3 style="color:#fb923c">🔥 SISTEMAS DE COMBATE KOF</h3>
+      <ul>
+        <li><b>MAX Mode (Q ou J+K / 7 ou 1+2 — 1 Barra):</b> 8s de aura flamejante, +20% de dano e permite <b>Super Cancel</b> (cancelar Especial direto em SUPER!).</li>
+        <li><b>Agarrão (Frente + K / Frente + 2 de perto):</b> Quebra a defesa do oponente e arremessa com possibilidade de Wall Bounce.</li>
+        <li><b>Guard Crush (Barra abaixo da vida):</b> Defender golpes seguidos enche a barra; ao estourar, o defensor fica atordoado por 1.1s!</li>
+        <li><b>Guard Cancel (Q, U ou I / 7, 4 ou 5 defendendo — 1 Barra):</b> Onda de choque que empurra o rival para longe e alivia pressão.</li>
+        <li><b>Air Juggle / Wall Bounce / Counter Hit / Clash:</b> Continue combos no ar após Uppercuts, quique o rival na parede, puna startups com <b>COUNTER! (+25%)</b> e choque ataques simultâneos com <b>CLASH!</b></li>
+      </ul>
+    </div>
+  `;
+  movesContent.innerHTML = mechanicsCard + ROSTER.map((c) => `
     <div class="move-card">
       <h3 style="color:${c.accent}">${c.name} — ${c.subtitle}</h3>
       <ul>

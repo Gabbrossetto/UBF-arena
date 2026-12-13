@@ -6,7 +6,7 @@
   <title>KOF ARENA — Jogo de Luta Arcade</title>
   <meta name="description" content="Jogo de luta 2D leve estilo King of Fighters com sprites customizados, especiais, super ataques e modos 1P vs CPU e 1P vs 2P." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f131b'/><text x='16' y='23' font-family='sans-serif' font-weight='900' font-size='18' text-anchor='middle' fill='%23f5b922'>KO</text></svg>" />
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
 </head>
 <body>
   <div class="cabinet-shell">
@@ -82,13 +82,13 @@
     <footer class="controls-strip">
       <div class="ctrl-col">
         <span class="tag p1">P1</span>
-        <span><b>W A S D</b> Mover / Pular / Agachar (2x A/D = Dash · <b>Dash no Esp.1 = PARRY + POWER UP!</b> · Trás = Defesa)</span>
-        <span><b>J</b> Soco Leve · <b>K</b> Forte · <b>L</b> Chute · <b>U</b> Especial 1 · <b>I</b> Especial 2 · <b>O / Espaço</b> SUPER</span>
+        <span><b>W A S D</b> Mover (2x = Dash · <b>Dash no Esp.1 = PARRY!</b> · Trás = Defesa · <b>Frente+K</b> Agarrão)</span>
+        <span><b>J</b> Leve · <b>K</b> Forte · <b>L</b> Chute · <b>U/I</b> Esp. · <b>O/Espaço</b> SUPER · <b>Q / J+K</b> MAX Mode &amp; Guard Cancel</span>
       </div>
       <div class="ctrl-col">
         <span class="tag p2">P2</span>
-        <span><b>Setas</b> Mover / Pular / Agachar</span>
-        <span><b>1</b> Leve · <b>2</b> Forte · <b>3</b> Chute · <b>4</b> Esp. 1 · <b>5</b> Esp. 2 · <b>6 / Enter</b> SUPER</span>
+        <span><b>Setas</b> Mover / Defesa (<b>Frente+2</b> Agarrão)</span>
+        <span><b>1</b> Leve · <b>2</b> Forte · <b>3</b> Chute · <b>4/5</b> Esp. · <b>6/Enter</b> SUPER · <b>7 / 1+2</b> MAX Mode &amp; Guard Cancel</span>
       </div>
     </footer>
   </div>
@@ -96,12 +96,12 @@
   <!-- MOVE LIST DIALOG -->
   <dialog id="moves-dialog" class="moves-dialog">
     <div class="dialog-head">
-      <h2>Lista de Golpes</h2>
+      <h2>Lista de Golpes &amp; Mecânicas</h2>
       <button id="btn-close-moves" class="arcade-btn ghost" type="button">Fechar</button>
     </div>
     <div id="moves-content" class="moves-grid"></div>
   </dialog>
 
-  <script type="module" src="src/main.js?v=21"></script>
+  <script type="module" src="src/main.js?v=22"></script>
 </body>
 </html>
