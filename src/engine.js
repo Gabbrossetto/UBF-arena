@@ -62,6 +62,7 @@ export class GameEngine {
     this.arcadeStage = 0;
     this.arcadeTotal = 0;
     this.isBossMatch = false;
+    this.superClash = null;
   }
 
   _bindKeyboard() {
@@ -91,6 +92,7 @@ export class GameEngine {
     this.projectiles = [];
     this.particles = [];
     this.groundRemains = [];
+    this.superClash = null;
     this.spawnFloatingText(640, -140, 'POSIÇÕES RESETADAS', '#38bdf8');
   }
 
@@ -232,6 +234,7 @@ export class GameEngine {
     this.floatingTexts = [];
     this.groundWaves = [];
     this.groundRemains = [];
+    this.superClash = null;
     this.counterFlash = 0;
     this.dramaticKoTimer = 0;
     this.dramaticZoom = 1;
@@ -695,6 +698,12 @@ export class GameEngine {
       return;
     }
 
+    // Active SUPER CLASH button-mashing minigame!
+    if (this.superClash) {
+      this._updateSuperClash(dt);
+      return;
+    }
+
     // Dramatic Final K.O. Slow-Motion + Camera Zoom!
     let simDt = dt;
     if (this.dramaticKoTimer > 0) {
@@ -902,6 +911,15 @@ export class GameEngine {
         fk: p.frameKey || null,
         sp: { anim: p.spec.anim, scale: p.spec.scale, color: p.spec.color, shape: p.spec.shape, spin: p.spec.spin, w: p.spec.w, h: p.spec.h },
       })),
+      sc: this.superClash ? {
+        b: Math.round(this.superClash.balance * 1000) / 1000,
+        t: Math.round(this.superClash.timer * 100) / 100,
+        e: Math.round(this.superClash.elapsed * 100) / 100,
+        x: Math.round(this.superClash.cx),
+        y: Math.round(this.superClash.cy),
+        p1: Math.round(this.superClash.p1Pulse * 10) / 10,
+        p2: Math.round(this.superClash.p2Pulse * 10) / 10,
+      } : null,
       ev: events,
     };
   }
@@ -920,6 +938,16 @@ export class GameEngine {
     this.camX = snap.cx;
     this.shake = snap.sh;
     this.counterFlash = snap.cf;
+    this.superClash = snap.sc ? {
+      balance: snap.sc.b,
+      timer: snap.sc.t,
+      maxTimer: 3.8,
+      elapsed: snap.sc.e,
+      cx: snap.sc.x,
+      cy: snap.sc.y,
+      p1Pulse: snap.sc.p1,
+      p2Pulse: snap.sc.p2,
+    } : null;
     if (snap.dk > 0 && this.dramaticKoTimer <= 0) {
       this.dramaticKoTimer = snap.dk;
       this.dramaticFocusX = snap.fx;
@@ -986,18 +1014,190 @@ export class GameEngine {
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   }
 
+  _startSuperClash(cx, cy) {
+    if (this.superClash || this.phase !== 'fight') return;
+    this.superFlash = null;
+    this.hitStop = 0;
+    this.shake = 20;
+    this.audio.clash();
+    this.audio.superFlash();
+    this.spawnSparks(cx, cy, '#fde047', 34, false);
+    this.spawnSparks(cx, cy, '#f97316', 24, true);
+    this.spawnSparks(cx, cy, '#ffffff', 16, true);
+    this.spawnFloatingText(cx, cy - 55, '⚡ SUPER CLASH! ⚡', '#fde047');
+
+    this.p1.vx = 0;
+    this.p2.vx = 0;
+
+    this.superClash = {
+      balance: 0.5,
+      timer: 3.8,
+      maxTimer: 3.8,
+      elapsed: 0,
+      cx,
+      cy,
+      p1Taps: 0,
+      p2Taps: 0,
+      prevP1Super: true,
+      prevP2Super: true,
+      cpuTapAcc: 0,
+      sparkAcc: 0,
+      p1Pulse: 0,
+      p2Pulse: 0,
+    };
+  }
+
+  _updateSuperClash(dt) {
+    const sc = this.superClash;
+    if (!sc) return;
+
+    sc.elapsed += dt;
+    sc.timer -= dt;
+    sc.p1Pulse = Math.max(0, sc.p1Pulse - dt * 5.5);
+    sc.p2Pulse = Math.max(0, sc.p2Pulse - dt * 5.5);
+    this.shake = Math.max(this.shake, 4.5);
+
+    // Continuous fiery sparks at clash point
+    sc.sparkAcc += dt;
+    if (sc.sparkAcc >= 0.065) {
+      sc.sparkAcc = 0;
+      const frontX = this.p1.x + (this.p2.x - this.p1.x) * sc.balance;
+      this.spawnSparks(frontX, sc.cy, Math.random() < 0.5 ? '#f97316' : '#fde047', 7, false);
+    }
+
+    // Read both players' SUPER button presses (rising edge only so holding doesn't auto-mash)
+    const in1 = this._readP1Input();
+    let in2 = {};
+    const isCPU = Boolean(this.ai && this.netRole !== 'host' && (this.mode !== 'training' || this.dummyMode === 'cpu'));
+    if (this.netRole === 'host') {
+      in2 = this.remoteInput || {};
+    } else if (!isCPU) {
+      in2 = this._readP2Input();
+    }
+
+    const tapPower = 0.056;
+
+    if (in1.super && !sc.prevP1Super) {
+      sc.balance = Math.min(1, sc.balance + tapPower);
+      sc.p1Taps += 1;
+      sc.p1Pulse = 1.0;
+      this.shake = Math.max(this.shake, 9);
+      this.audio.hitLight();
+      this.spawnSparks(sc.cx, sc.cy, this.p1.config.accent || '#38bdf8', 10, false);
+    }
+
+    if (!isCPU && in2.super && !sc.prevP2Super) {
+      sc.balance = Math.max(0, sc.balance - tapPower);
+      sc.p2Taps += 1;
+      sc.p2Pulse = 1.0;
+      this.shake = Math.max(this.shake, 9);
+      this.audio.hitLight();
+      this.spawnSparks(sc.cx, sc.cy, this.p2.config.accent || '#ef4444', 10, false);
+    }
+
+    if (isCPU) {
+      // Dynamic CPU mashing speed scaled by difficulty (exciting & beatable!)
+      const baseRate = this.difficulty === 'hard' ? 7.6 : (this.difficulty === 'easy' ? 4.6 : 6.2);
+      const bossBonus = this.isBossMatch ? 0.7 : 0;
+      sc.cpuTapAcc += dt * (baseRate + bossBonus) * (0.8 + Math.random() * 0.4);
+      while (sc.cpuTapAcc >= 1) {
+        sc.cpuTapAcc -= 1;
+        sc.balance = Math.max(0, sc.balance - tapPower);
+        sc.p2Taps += 1;
+        sc.p2Pulse = 1.0;
+        this.shake = Math.max(this.shake, 8);
+        this.audio.hitLight();
+        this.spawnSparks(sc.cx, sc.cy, this.p2.config.accent || '#ef4444', 8, false);
+      }
+    }
+
+    sc.prevP1Super = Boolean(in1.super);
+    sc.prevP2Super = Boolean(in2.super);
+
+    this._updateParticles(dt);
+
+    // Check victory conditions
+    let winner = null;
+    if (sc.balance >= 1) {
+      winner = this.p1;
+    } else if (sc.balance <= 0) {
+      winner = this.p2;
+    } else if (sc.timer <= 0) {
+      if (Math.abs(sc.balance - 0.5) < 0.002) {
+        // Sudden death on exact tie!
+        sc.timer = 0.5;
+      } else {
+        winner = sc.balance > 0.5 ? this.p1 : this.p2;
+      }
+    }
+
+    if (winner) {
+      const loser = winner === this.p1 ? this.p2 : this.p1;
+      this._resolveSuperClash(winner, loser);
+    }
+
+    // Online Host broadcast during clash
+    if (this.netRole === 'host' && this.netSend) {
+      this._netTick += 1;
+      this.netSend(this.getNetSnapshot());
+    }
+  }
+
+  _resolveSuperClash(winner, loser) {
+    this.superClash = null;
+
+    // Clear colliding Super projectiles so winner isn't hit by loser's leftover blast
+    this.projectiles = this.projectiles.filter((p) => !(p.spec.isSuper || p.spec.piercing));
+
+    winner.moveHasHit = true;
+    winner.invulnTimer = Math.max(winner.invulnTimer, 0.48);
+
+    // Ensure loser takes the full Super + 50% damage cleanly (cannot block or invuln-skip)
+    loser.invulnTimer = 0;
+    loser._holdingBack = false;
+    loser.state = 'idle';
+
+    const baseSuper = winner.config.moves.super;
+    const boostedDamage = Math.round((baseSuper.damage || 250) * 1.5);
+    const clashSuperMove = {
+      ...baseSuper,
+      damage: boostedDamage,
+      knockback: Math.max(460, Math.round((baseSuper.knockback || 380) * 1.25)),
+      launchY: Math.min(-430, baseSuper.launchY || -380),
+      hitstun: 0.72,
+      powerGain: 0,
+      type: 'super',
+    };
+
+    loser.takeHit(clashSuperMove, winner, this);
+
+    this.shake = 26;
+    this.hitStop = 0.16;
+    this.audio.superFlash();
+    this.spawnSparks(loser.x, loser.y - 84, '#f97316', 38, false);
+    this.spawnSparks(loser.x, loser.y - 84, '#fde047', 24, true);
+    this.spawnFloatingText(winner.x, winner.y - 178, '★ SUPER CLASH! +50% DANO! ★', '#fde047');
+  }
+
   _checkMeleeClash(f1, f2) {
     const hb1 = f1.activeHitbox;
     const hb2 = f2.activeHitbox;
     if (!hb1 || !hb2) return false;
     if (!this._rectsOverlap(hb1, hb2)) return false;
 
+    const cx = (Math.max(hb1.x, hb2.x) + Math.min(hb1.x + hb1.w, hb2.x + hb2.w)) / 2;
+    const cy = (Math.max(hb1.y, hb2.y) + Math.min(hb1.y + hb1.h, hb2.y + hb2.h)) / 2;
+
+    // Two SUPER melee moves colliding -> trigger SUPER CLASH minigame!
+    if (f1.currentMove && f1.currentMove.type === 'super' && f2.currentMove && f2.currentMove.type === 'super') {
+      this._startSuperClash(cx, cy);
+      return true;
+    }
+
     f1.moveHasHit = true;
     f2.moveHasHit = true;
     f1.vx = -f1.facing * 260;
     f2.vx = -f2.facing * 260;
-    const cx = (Math.max(hb1.x, hb2.x) + Math.min(hb1.x + hb1.w, hb2.x + hb2.w)) / 2;
-    const cy = (Math.max(hb1.y, hb2.y) + Math.min(hb1.y + hb1.h, hb2.y + hb2.h)) / 2;
     this.hitStop = 0.11;
     this.shake = Math.max(this.shake, 11);
     this.audio.clash();
@@ -1045,13 +1245,20 @@ export class GameEngine {
         if (this._rectsOverlap(aBox, bBox)) {
           const cx = (a.x + b.x) / 2;
           const cy = (a.y + b.y) / 2;
+          const aSuper = Boolean(a.spec.piercing || a.spec.isSuper);
+          const bSuper = Boolean(b.spec.piercing || b.spec.isSuper);
+
+          // Two SUPER projectiles colliding -> trigger SUPER CLASH minigame!
+          if (aSuper && bSuper && this.phase === 'fight') {
+            this._startSuperClash(cx, cy);
+            return;
+          }
+
           this.audio.clash();
           this.shake = Math.max(this.shake, 8);
           this.spawnSparks(cx, cy, '#fde047', 22, false);
           this.spawnSparks(cx, cy, '#ffffff', 12, true);
           this.spawnFloatingText(cx, cy - 42, '★ CLASH! ★', '#fde047');
-          const aSuper = Boolean(a.spec.piercing || a.spec.isSuper);
-          const bSuper = Boolean(b.spec.piercing || b.spec.isSuper);
           if (aSuper === bSuper) {
             this.projectiles.splice(i, 1);
             this.projectiles.splice(j, 1);
@@ -1121,6 +1328,17 @@ export class GameEngine {
         w: p.spec.w,
         h: p.spec.h,
       };
+      const isSuperProj = Boolean(p.spec.piercing || p.spec.isSuper);
+
+      // SUPER projectile colliding with opponent's active melee SUPER -> trigger SUPER CLASH!
+      if (!p.hitDone && isSuperProj && this.phase === 'fight'
+          && target.state === 'attack' && target.currentMove && target.currentMove.type === 'super') {
+        const tHit = target.activeHitbox || target.hurtbox;
+        if (this._rectsOverlap(pBox, tHit) || this._rectsOverlap(pBox, target.hurtbox)) {
+          this._startSuperClash(p.x, p.y);
+          return;
+        }
+      }
 
       if (!p.hitDone && this.phase === 'fight' && this._rectsOverlap(pBox, target.hurtbox)) {
         // Dash Parry against opponent's Special 1 projectile (non-super)!
@@ -1129,7 +1347,6 @@ export class GameEngine {
           this.projectiles.splice(i, 1);
           continue;
         }
-        const isSuperProj = Boolean(p.spec.piercing || p.spec.isSuper);
         const hitMove = {
           damage: p.spec.damage,
           chip: p.spec.chip || 18,
@@ -1455,6 +1672,11 @@ export class GameEngine {
       ctx.restore();
     }
 
+    // 5.5. SUPER CLASH Minigame Overlay (detailed select portraits + flaming tug-of-war bar!)
+    if (this.superClash) {
+      this._drawSuperClash(ctx);
+    }
+
     // 6. Pause Overlay
     if (this.paused) {
       ctx.fillStyle = 'rgba(6, 10, 20, 0.72)';
@@ -1467,6 +1689,308 @@ export class GameEngine {
       ctx.font = '16px monospace';
       ctx.fillText('Pressione ESC para continuar', this.width / 2, 290);
     }
+  }
+
+  _drawSuperClash(ctx) {
+    const sc = this.superClash;
+    if (!sc) return;
+    const t = this.time;
+    const slide = 1 - Math.pow(1 - Math.min(1, sc.elapsed / 0.22), 3);
+
+    ctx.save();
+
+    // 1. Dramatic dark radial spotlight over arena
+    const bgGrad = ctx.createRadialGradient(
+      this.width / 2, this.height * 0.48, 70,
+      this.width / 2, this.height * 0.48, this.width * 0.65
+    );
+    bgGrad.addColorStop(0, 'rgba(20, 8, 4, 0.22)');
+    bgGrad.addColorStop(1, 'rgba(4, 6, 14, 0.78)');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    // 2. Blazing central energy clash sphere in screen space
+    const orbX = Math.max(210, Math.min(this.width - 210, sc.cx - this.camX));
+    const orbY = Math.max(150, Math.min(this.height - 150, this.stage.floorY + sc.cy));
+    const orbR = 38 + Math.sin(t * 28) * 7 + (sc.p1Pulse + sc.p2Pulse) * 9;
+
+    const orbGrad = ctx.createRadialGradient(orbX, orbY, 4, orbX, orbY, orbR * 2.1);
+    orbGrad.addColorStop(0, '#ffffff');
+    orbGrad.addColorStop(0.28, '#fef08a');
+    orbGrad.addColorStop(0.58, 'rgba(249, 115, 22, 0.85)');
+    orbGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = orbGrad;
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, orbR * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crackling lightning rays from orb
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2 + t * 5.2;
+      const len = orbR * (1.2 + 0.55 * Math.sin(t * 21 + i * 2.1));
+      ctx.beginPath();
+      ctx.moveTo(orbX, orbY);
+      const midX = orbX + Math.cos(ang + 0.14) * (len * 0.55);
+      const midY = orbY + Math.sin(ang + 0.14) * (len * 0.55);
+      ctx.lineTo(midX, midY);
+      ctx.lineTo(orbX + Math.cos(ang) * len, orbY + Math.sin(ang) * len);
+      ctx.stroke();
+    }
+
+    // 3. Detailed Character Select Portraits (left = P1, right = P2)
+    const drawClashPortrait = (fighter, isLeft, pulse, isLosing) => {
+      const img = this.assets.portraits[fighter.config.id];
+      const pw = 196;
+      const ph = 228;
+      const margin = 22;
+      const targetX = isLeft ? margin : this.width - margin - pw;
+      const offX = isLeft ? -(pw + 40) * (1 - slide) : (pw + 40) * (1 - slide);
+      const loseShakeX = isLosing ? Math.sin(t * 58 + (isLeft ? 0 : 2)) * 4.5 : 0;
+      const loseShakeY = isLosing ? Math.cos(t * 64 + (isLeft ? 1 : 3)) * 3.5 : 0;
+      const px = targetX + offX + loseShakeX;
+      const py = 112 + loseShakeY - pulse * 7;
+      const slant = isLeft ? 14 : -14;
+      const accent = fighter.config.accent || (isLeft ? '#38bdf8' : '#ef4444');
+
+      ctx.save();
+      // Angled anime cut-in frame path
+      ctx.beginPath();
+      ctx.moveTo(px + Math.max(0, slant), py);
+      ctx.lineTo(px + pw + Math.min(0, slant), py);
+      ctx.lineTo(px + pw - Math.max(0, slant), py + ph);
+      ctx.lineTo(px - Math.min(0, slant), py + ph);
+      ctx.closePath();
+
+      ctx.save();
+      ctx.clip();
+
+      // Speedline backdrop behind portrait
+      const bg = ctx.createLinearGradient(px, py, px, py + ph);
+      bg.addColorStop(0, '#0f172a');
+      bg.addColorStop(0.55, fighter.config.accentDark || '#1e293b');
+      bg.addColorStop(1, '#090d16');
+      ctx.fillStyle = bg;
+      ctx.fillRect(px - 20, py, pw + 40, ph);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 10; i++) {
+        const sy = py + ((i * 26 + t * 180) % ph);
+        ctx.beginPath();
+        ctx.moveTo(px - 20, sy);
+        ctx.lineTo(px + pw + 20, sy + (isLeft ? -12 : 12));
+        ctx.stroke();
+      }
+
+      // Draw detailed character select portrait with crisp cover-fit crop
+      if (img && img.width && img.height) {
+        ctx.imageSmoothingEnabled = false;
+        const imgAspect = img.width / img.height;
+        const boxAspect = pw / ph;
+        let sx = 0;
+        let sy = 0;
+        let sw = img.width;
+        let sh = img.height;
+        if (imgAspect > boxAspect) {
+          sw = img.height * boxAspect;
+          sx = (img.width - sw) / 2;
+        } else {
+          sh = img.width / boxAspect;
+          sy = Math.max(0, (img.height - sh) * 0.12);
+        }
+        ctx.save();
+        if (!isLeft) {
+          ctx.translate(px + pw, py);
+          ctx.scale(-1, 1);
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, pw, ph);
+        } else {
+          ctx.drawImage(img, sx, sy, sw, sh, px, py, pw, ph);
+        }
+        ctx.restore();
+      }
+
+      // Tap pulse / losing heat overlay
+      if (pulse > 0.05) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${pulse * 0.32})`;
+        ctx.fillRect(px - 20, py, pw + 40, ph);
+      } else if (isLosing) {
+        ctx.fillStyle = `rgba(239, 68, 68, ${0.14 + 0.08 * Math.sin(t * 24)})`;
+        ctx.fillRect(px - 20, py, pw + 40, ph);
+      }
+
+      // Bottom nameplate inside frame
+      ctx.fillStyle = 'rgba(6, 10, 20, 0.86)';
+      ctx.fillRect(px - 20, py + ph - 34, pw + 40, 34);
+      ctx.fillStyle = accent;
+      ctx.fillRect(px - 20, py + ph - 34, pw + 40, 3);
+      ctx.font = 'italic 900 14px "Arial Black", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(fighter.config.name, px + pw / 2, py + ph - 12);
+
+      ctx.restore(); // end clip
+
+      // Glowing frame border
+      ctx.shadowColor = isLosing ? '#ef4444' : (pulse > 0.1 ? '#fef08a' : accent);
+      ctx.shadowBlur = 16 + pulse * 14;
+      ctx.strokeStyle = pulse > 0.1 ? '#fef08a' : accent;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    drawClashPortrait(this.p1, true, sc.p1Pulse, sc.balance < 0.46);
+    drawClashPortrait(this.p2, false, sc.p2Pulse, sc.balance > 0.54);
+
+    // 4. Title + Countdown Banner
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = 'italic 900 38px "Arial Black", Impact, sans-serif';
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#090d16';
+    ctx.shadowColor = '#f97316';
+    ctx.shadowBlur = 22;
+    ctx.strokeText('⚡ SUPER CLASH! ⚡', this.width / 2, 136);
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('⚡ SUPER CLASH! ⚡', this.width / 2, 136);
+
+    ctx.shadowBlur = 0;
+    ctx.font = 'bold 14px monospace';
+    ctx.lineWidth = 4;
+    const secStr = `${Math.max(0, sc.timer).toFixed(1)}s`;
+    ctx.strokeText(`TEMPO: ${secStr}  •  PERDEDOR TOMA SUPER +50% DANO!`, this.width / 2, 162);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillText(`TEMPO: ${secStr}  •  PERDEDOR TOMA SUPER +50% DANO!`, this.width / 2, 162);
+    ctx.restore();
+
+    // 5. Flaming Tug-of-War Bar at the Bottom of the Screen
+    const barW = 680;
+    const barH = 34;
+    const barX = (this.width - barW) / 2;
+    const barY = this.height - 96;
+    const frontX = barX + barW * sc.balance;
+
+    ctx.save();
+
+    // Outer fiery glow behind bar
+    ctx.shadowColor = '#f97316';
+    ctx.shadowBlur = 26;
+    ctx.fillStyle = 'rgba(10, 6, 12, 0.92)';
+    ctx.fillRect(barX - 4, barY - 4, barW + 8, barH + 8);
+    ctx.shadowBlur = 0;
+
+    // Animated rising flames along the top of the bar (strongest where the fire pushes!)
+    const flameCount = 34;
+    for (let i = 0; i < flameCount; i++) {
+      const frac = i / (flameCount - 1);
+      const fx = barX + frac * barW;
+      const distToFront = Math.abs(fx - frontX);
+      const nearFrontBoost = Math.max(0, 1 - distToFront / 130);
+      const fh = 12 + Math.sin(t * 22 + i * 1.7) * 7 + Math.cos(t * 31 + i * 2.9) * 5 + nearFrontBoost * 28;
+      const fw = 15 + nearFrontBoost * 9;
+
+      // Outer red-orange flame tongue
+      const flGrad = ctx.createLinearGradient(fx, barY + 4, fx, barY - fh);
+      flGrad.addColorStop(0, 'rgba(220, 38, 38, 0.95)');
+      flGrad.addColorStop(0.55, 'rgba(249, 115, 22, 0.85)');
+      flGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = flGrad;
+      ctx.beginPath();
+      ctx.moveTo(fx - fw / 2, barY + 2);
+      ctx.quadraticCurveTo(fx + Math.sin(t * 19 + i) * 5, barY - fh * 0.65, fx, barY - fh);
+      ctx.quadraticCurveTo(fx - Math.sin(t * 17 + i) * 5, barY - fh * 0.65, fx + fw / 2, barY + 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Left bar fill (P1's blazing orange-gold fire pushing right toward P2!)
+    const p1FillW = Math.max(0, frontX - barX);
+    if (p1FillW > 0) {
+      const g1 = ctx.createLinearGradient(barX, barY, frontX, barY);
+      g1.addColorStop(0, '#991b1b');
+      g1.addColorStop(0.55, '#ea580c');
+      g1.addColorStop(0.88, '#facc15');
+      g1.addColorStop(1, '#ffffff');
+      ctx.fillStyle = g1;
+      ctx.fillRect(barX, barY, p1FillW, barH);
+    }
+
+    // Right bar fill (P2's blazing crimson-amber fire pushing left toward P1!)
+    const p2FillW = Math.max(0, barX + barW - frontX);
+    if (p2FillW > 0) {
+      const g2 = ctx.createLinearGradient(barX + barW, barY, frontX, barY);
+      g2.addColorStop(0, '#7f1d1d');
+      g2.addColorStop(0.55, '#dc2626');
+      g2.addColorStop(0.88, '#fb923c');
+      g2.addColorStop(1, '#ffffff');
+      ctx.fillStyle = g2;
+      ctx.fillRect(frontX, barY, p2FillW, barH);
+    }
+
+    // Animated flame streaks inside the bar
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(barX, barY, barW, barH);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    for (let i = 0; i < 10; i++) {
+      const sx = barX + ((i * 78 + t * 240) % (barW + 80)) - 40;
+      ctx.fillRect(sx, barY + 3, 28, 5);
+      ctx.fillRect(barX + barW - (sx - barX), barY + barH - 8, 22, 4);
+    }
+    ctx.restore();
+
+    // Bar metallic-fire border & center tick
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(barX, barY, barW, barH);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(this.width / 2, barY - 4);
+    ctx.lineTo(this.width / 2, barY + barH + 4);
+    ctx.stroke();
+
+    // Molten fireball core right at the moving clash front
+    const coreR = 24 + Math.sin(t * 34) * 4;
+    const coreGrad = ctx.createRadialGradient(frontX, barY + barH / 2, 2, frontX, barY + barH / 2, coreR);
+    coreGrad.addColorStop(0, '#ffffff');
+    coreGrad.addColorStop(0.4, '#fef08a');
+    coreGrad.addColorStop(0.75, 'rgba(249, 115, 22, 0.85)');
+    coreGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(frontX, barY + barH / 2, coreR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Button mash prompts below the bar
+    const p1Blink = sc.p1Pulse > 0.1 || Math.floor(t * 10) % 2 === 0;
+    const p2Blink = sc.p2Pulse > 0.1 || Math.floor(t * 10) % 2 === 1;
+    const isCPU = Boolean(this.ai && !this.netRole && (this.mode !== 'training' || this.dummyMode === 'cpu'));
+    const p1Prompt = this.netRole === 'guest' ? '1P (HOST) LUTANDO!' : 'APERTE [O] SEM PARAR!';
+    const p2Prompt = this.netRole === 'guest'
+      ? 'APERTE [O] SEM PARAR!'
+      : (this.netRole === 'host' ? '2P (ONLINE) LUTANDO!' : (isCPU ? 'CPU RESISTINDO!' : 'APERTE [6] SEM PARAR!'));
+
+    ctx.font = 'italic 900 18px "Arial Black", sans-serif';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#090d16';
+
+    ctx.textAlign = 'left';
+    ctx.strokeText(p1Prompt, barX, barY + barH + 28);
+    ctx.fillStyle = p1Blink ? '#fde047' : '#fb923c';
+    ctx.fillText(p1Prompt, barX, barY + barH + 28);
+
+    ctx.textAlign = 'right';
+    ctx.strokeText(p2Prompt, barX + barW, barY + barH + 28);
+    ctx.fillStyle = p2Blink ? '#fde047' : '#f87171';
+    ctx.fillText(p2Prompt, barX + barW, barY + barH + 28);
+
+    ctx.restore();
+    ctx.restore();
   }
 
   _drawHUD(ctx) {
