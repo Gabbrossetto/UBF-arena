@@ -1,8 +1,8 @@
-import { ROSTER } from './roster.js?v=27';
-import { STAGES } from './stage.js?v=27';
-import { ArcadeAudio } from './audio.js?v=27';
-import { ChiptuneBGM } from './bgm.js?v=27';
-import { GameEngine } from './engine.js?v=27';
+import { ROSTER } from './roster.js?v=28';
+import { STAGES } from './stage.js?v=28';
+import { ArcadeAudio } from './audio.js?v=28';
+import { ChiptuneBGM } from './bgm.js?v=28';
+import { GameEngine } from './engine.js?v=28';
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
@@ -44,6 +44,9 @@ const btnBack = document.getElementById('btn-back');
 const btnBrutal = document.getElementById('btn-brutal');
 const btnBgm = document.getElementById('btn-bgm');
 const btnMute = document.getElementById('btn-mute');
+const volSlider = document.getElementById('vol-slider');
+const volPct = document.getElementById('vol-pct');
+const volIcon = document.getElementById('vol-icon');
 const btnMoves = document.getElementById('btn-moves');
 const movesDialog = document.getElementById('moves-dialog');
 const btnCloseMoves = document.getElementById('btn-close-moves');
@@ -80,9 +83,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=27`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=27`),
-        loadImage(`assets/portraits/${char.id}.png?v=27`),
+        fetch(`assets/sprites/${char.id}.json?v=28`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=28`),
+        loadImage(`assets/portraits/${char.id}.png?v=28`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -90,7 +93,7 @@ async function loadAllAssets() {
   });
 
   const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=27`;
+    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=28`;
     assets.stages[st.id] = await loadImage(src);
   });
 
@@ -100,8 +103,8 @@ async function loadAllAssets() {
       assets.hitFx = { data: embedded.hitFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/hit_fx.json?v=27').then((r) => r.json()),
-        loadImage('assets/fx/hit_fx.png?v=27'),
+        fetch('assets/fx/hit_fx.json?v=28').then((r) => r.json()),
+        loadImage('assets/fx/hit_fx.png?v=28'),
       ]);
       assets.hitFx = { data, img };
     }
@@ -113,8 +116,8 @@ async function loadAllAssets() {
       assets.goreFx = { data: embedded.goreFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/gore_fx.json?v=27').then((r) => r.json()),
-        loadImage('assets/fx/gore_fx.png?v=27'),
+        fetch('assets/fx/gore_fx.json?v=28').then((r) => r.json()),
+        loadImage('assets/fx/gore_fx.png?v=28'),
       ]);
       assets.goreFx = { data, img };
     }
@@ -519,11 +522,42 @@ function bindUI() {
     btnBgm.textContent = on ? 'Música: ON' : 'Música: OFF';
   });
 
+  const applyVolumeUI = (pctVal) => {
+    const pct = Math.max(0, Math.min(100, Math.round(pctVal)));
+    audio.setVolume(pct / 100);
+    bgm.syncVolume();
+    if (volSlider) volSlider.value = String(pct);
+    if (volPct) volPct.textContent = `${pct}%`;
+    if (volIcon) volIcon.textContent = (audio.muted || pct === 0) ? '🔇' : (pct < 45 ? '🔉' : '🔊');
+  };
+
+  try {
+    const savedVol = localStorage.getItem('kof_volume');
+    applyVolumeUI(savedVol !== null ? Number(savedVol) : 80);
+  } catch (_) {
+    applyVolumeUI(80);
+  }
+
+  if (volSlider) {
+    volSlider.addEventListener('input', () => {
+      audio.init();
+      const val = Number(volSlider.value);
+      if (val > 0 && audio.muted) {
+        audio.toggleMute();
+        bgm.syncMute();
+        btnMute.textContent = 'Som: ON';
+      }
+      applyVolumeUI(val);
+      try { localStorage.setItem('kof_volume', String(val)); } catch (_) {}
+    });
+  }
+
   btnMute.addEventListener('click', () => {
     audio.init();
     const muted = audio.toggleMute();
     bgm.syncMute();
     btnMute.textContent = muted ? 'Som: OFF' : 'Som: ON';
+    if (volIcon) volIcon.textContent = (muted || audio.volume === 0) ? '🔇' : (audio.volume < 0.45 ? '🔉' : '🔊');
   });
 
   btnMoves.addEventListener('click', () => {

@@ -580,6 +580,37 @@ body {
   background: rgba(56, 189, 248, 0.14);
 }
 
+/* MASTER VOLUME CONTROL */
+.volume-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #141923;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+  user-select: none;
+}
+.volume-control .vol-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+.volume-control input[type="range"] {
+  width: 72px;
+  height: 4px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+.volume-control .vol-pct {
+  min-width: 32px;
+  text-align: right;
+  font-family: monospace;
+  font-weight: 700;
+  color: var(--gold);
+}
+
 </style>
 </head>
 <body>
@@ -594,6 +625,11 @@ body {
         <button id="btn-brutal" class="arcade-btn ghost" type="button" title="Explosão visceral ao finalizar com SUPER">Brutal: ON</button>
         <button id="btn-bgm" class="arcade-btn ghost" type="button">Música: ON</button>
         <button id="btn-mute" class="arcade-btn ghost" type="button">Som: ON</button>
+        <label class="volume-control" title="Volume geral">
+          <span class="vol-icon" id="vol-icon">🔊</span>
+          <input id="vol-slider" type="range" min="0" max="100" value="80" aria-label="Volume" />
+          <span class="vol-pct" id="vol-pct">80%</span>
+        </label>
         <button id="btn-back" class="arcade-btn danger hidden" type="button">Seleção</button>
       </div>
     </header>
@@ -698,26 +734,47 @@ window.__EMBEDDED_ASSETS__ = {"sprites": {"stinky": {"json": {"id": "stinky", "a
 class ArcadeAudio {
   constructor() {
     this.ctx = null;
+    this.masterGain = null;
     this.muted = false;
+    this.volume = 0.8;
   }
 
   init() {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : this.volume;
+        this.masterGain.connect(this.ctx.destination);
+      }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
   }
 
+  get output() {
+    return this.masterGain || (this.ctx ? this.ctx.destination : null);
+  }
+
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, Number(v)));
+    if (this.masterGain) {
+      this.masterGain.gain.value = this.muted ? 0 : this.volume;
+    }
+  }
+
   toggleMute() {
     this.muted = !this.muted;
+    if (this.masterGain) {
+      this.masterGain.gain.value = this.muted ? 0 : this.volume;
+    }
     return this.muted;
   }
 
   _tone(freq, endFreq, dur, type = 'square', vol = 0.14, delay = 0) {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.ctx || this.volume <= 0) return;
     const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -729,13 +786,13 @@ class ArcadeAudio {
     gain.gain.setValueAtTime(vol, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.output);
     osc.start(now);
     osc.stop(now + dur);
   }
 
   _noise(dur, vol = 0.16, filterFreq = 1200, delay = 0) {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.ctx || this.volume <= 0) return;
     const now = this.ctx.currentTime + delay;
     const bufSize = Math.floor(this.ctx.sampleRate * dur);
     const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
@@ -755,7 +812,7 @@ class ArcadeAudio {
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.output);
     src.start(now);
     src.stop(now + dur);
   }
@@ -841,7 +898,7 @@ class ArcadeAudio {
 
     if (url) {
       const el = new Audio(url);
-      el.volume = 0.85;
+      el.volume = Math.min(1, 0.85 * this.volume);
       let finished = false;
       const done = () => {
         if (finished) return;
@@ -1203,7 +1260,14 @@ class ChiptuneBGM {
   }
 
   _targetVol() {
-    return this.ducked ? 0.16 : 0.48;
+    const master = this.audio ? this.audio.volume : 1;
+    return (this.ducked ? 0.16 : 0.48) * master;
+  }
+
+  syncVolume() {
+    if (this._audioEl && !this._pausedForSfx && !this._fadeTimer) {
+      this._audioEl.volume = this._targetVol();
+    }
   }
 
   fadeOutAndPause(durationMs = 450) {
@@ -1412,7 +1476,7 @@ class ChiptuneBGM {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.audio.output);
     osc.start(now);
     osc.stop(now + dur + 0.01);
   }
@@ -1430,7 +1494,7 @@ class ChiptuneBGM {
       gain.gain.setValueAtTime(vol * (type === 'T' ? 1.35 : 1.1), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + (type === 'T' ? 0.18 : 0.11));
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.audio.output);
       osc.start(now);
       osc.stop(now + 0.19);
     } else if (type === 'S' || type === 'H') {
@@ -1453,7 +1517,7 @@ class ChiptuneBGM {
 
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.audio.output);
       src.start(now);
       src.stop(now + dur);
     }
@@ -4232,6 +4296,9 @@ const btnBack = document.getElementById('btn-back');
 const btnBrutal = document.getElementById('btn-brutal');
 const btnBgm = document.getElementById('btn-bgm');
 const btnMute = document.getElementById('btn-mute');
+const volSlider = document.getElementById('vol-slider');
+const volPct = document.getElementById('vol-pct');
+const volIcon = document.getElementById('vol-icon');
 const btnMoves = document.getElementById('btn-moves');
 const movesDialog = document.getElementById('moves-dialog');
 const btnCloseMoves = document.getElementById('btn-close-moves');
@@ -4268,9 +4335,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=27`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=27`),
-        loadImage(`assets/portraits/${char.id}.png?v=27`),
+        fetch(`assets/sprites/${char.id}.json?v=28`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=28`),
+        loadImage(`assets/portraits/${char.id}.png?v=28`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -4278,7 +4345,7 @@ async function loadAllAssets() {
   });
 
   const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=27`;
+    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=28`;
     assets.stages[st.id] = await loadImage(src);
   });
 
@@ -4288,8 +4355,8 @@ async function loadAllAssets() {
       assets.hitFx = { data: embedded.hitFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/hit_fx.json?v=27').then((r) => r.json()),
-        loadImage('assets/fx/hit_fx.png?v=27'),
+        fetch('assets/fx/hit_fx.json?v=28').then((r) => r.json()),
+        loadImage('assets/fx/hit_fx.png?v=28'),
       ]);
       assets.hitFx = { data, img };
     }
@@ -4301,8 +4368,8 @@ async function loadAllAssets() {
       assets.goreFx = { data: embedded.goreFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/gore_fx.json?v=27').then((r) => r.json()),
-        loadImage('assets/fx/gore_fx.png?v=27'),
+        fetch('assets/fx/gore_fx.json?v=28').then((r) => r.json()),
+        loadImage('assets/fx/gore_fx.png?v=28'),
       ]);
       assets.goreFx = { data, img };
     }
@@ -4707,11 +4774,42 @@ function bindUI() {
     btnBgm.textContent = on ? 'Música: ON' : 'Música: OFF';
   });
 
+  const applyVolumeUI = (pctVal) => {
+    const pct = Math.max(0, Math.min(100, Math.round(pctVal)));
+    audio.setVolume(pct / 100);
+    bgm.syncVolume();
+    if (volSlider) volSlider.value = String(pct);
+    if (volPct) volPct.textContent = `${pct}%`;
+    if (volIcon) volIcon.textContent = (audio.muted || pct === 0) ? '🔇' : (pct < 45 ? '🔉' : '🔊');
+  };
+
+  try {
+    const savedVol = localStorage.getItem('kof_volume');
+    applyVolumeUI(savedVol !== null ? Number(savedVol) : 80);
+  } catch (_) {
+    applyVolumeUI(80);
+  }
+
+  if (volSlider) {
+    volSlider.addEventListener('input', () => {
+      audio.init();
+      const val = Number(volSlider.value);
+      if (val > 0 && audio.muted) {
+        audio.toggleMute();
+        bgm.syncMute();
+        btnMute.textContent = 'Som: ON';
+      }
+      applyVolumeUI(val);
+      try { localStorage.setItem('kof_volume', String(val)); } catch (_) {}
+    });
+  }
+
   btnMute.addEventListener('click', () => {
     audio.init();
     const muted = audio.toggleMute();
     bgm.syncMute();
     btnMute.textContent = muted ? 'Som: OFF' : 'Som: ON';
+    if (volIcon) volIcon.textContent = (muted || audio.volume === 0) ? '🔇' : (audio.volume < 0.45 ? '🔉' : '🔊');
   });
 
   btnMoves.addEventListener('click', () => {

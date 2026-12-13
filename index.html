@@ -6,7 +6,7 @@
   <title>KOF ARENA — Jogo de Luta Arcade</title>
   <meta name="description" content="Jogo de luta 2D leve estilo King of Fighters com sprites customizados, especiais, super ataques e modos 1P vs CPU e 1P vs 2P." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f131b'/><text x='16' y='23' font-family='sans-serif' font-weight='900' font-size='18' text-anchor='middle' fill='%23f5b922'>KO</text></svg>" />
-  <link rel="stylesheet" href="styles.css?v=27" />
+  <link rel="stylesheet" href="styles.css?v=28" />
 </head>
 <body>
   <div class="cabinet-shell">
@@ -20,6 +20,11 @@
         <button id="btn-brutal" class="arcade-btn ghost" type="button" title="Explosão visceral ao finalizar com SUPER">Brutal: ON</button>
         <button id="btn-bgm" class="arcade-btn ghost" type="button">Música: ON</button>
         <button id="btn-mute" class="arcade-btn ghost" type="button">Som: ON</button>
+        <label class="volume-control" title="Volume geral">
+          <span class="vol-icon" id="vol-icon">🔊</span>
+          <input id="vol-slider" type="range" min="0" max="100" value="80" aria-label="Volume" />
+          <span class="vol-pct" id="vol-pct">80%</span>
+        </label>
         <button id="btn-back" class="arcade-btn danger hidden" type="button">Seleção</button>
       </div>
     </header>
@@ -116,6 +121,6 @@
     <div id="moves-content" class="moves-grid"></div>
   </dialog>
 
-  <script type="module" src="src/main.js?v=27"></script>
+  <script type="module" src="src/main.js?v=28"></script>
 </body>
 </html>

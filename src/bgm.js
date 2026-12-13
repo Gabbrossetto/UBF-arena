@@ -303,7 +303,14 @@ export class ChiptuneBGM {
   }
 
   _targetVol() {
-    return this.ducked ? 0.16 : 0.48;
+    const master = this.audio ? this.audio.volume : 1;
+    return (this.ducked ? 0.16 : 0.48) * master;
+  }
+
+  syncVolume() {
+    if (this._audioEl && !this._pausedForSfx && !this._fadeTimer) {
+      this._audioEl.volume = this._targetVol();
+    }
   }
 
   fadeOutAndPause(durationMs = 450) {
@@ -512,7 +519,7 @@ export class ChiptuneBGM {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.audio.output);
     osc.start(now);
     osc.stop(now + dur + 0.01);
   }
@@ -530,7 +537,7 @@ export class ChiptuneBGM {
       gain.gain.setValueAtTime(vol * (type === 'T' ? 1.35 : 1.1), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + (type === 'T' ? 0.18 : 0.11));
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.audio.output);
       osc.start(now);
       osc.stop(now + 0.19);
     } else if (type === 'S' || type === 'H') {
@@ -553,7 +560,7 @@ export class ChiptuneBGM {
 
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.audio.output);
       src.start(now);
       src.stop(now + dur);
     }

@@ -570,3 +570,34 @@ body {
   color: #38bdf8;
   background: rgba(56, 189, 248, 0.14);
 }
+
+/* MASTER VOLUME CONTROL */
+.volume-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #141923;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+  user-select: none;
+}
+.volume-control .vol-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+.volume-control input[type="range"] {
+  width: 72px;
+  height: 4px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+.volume-control .vol-pct {
+  min-width: 32px;
+  text-align: right;
+  font-family: monospace;
+  font-weight: 700;
+  color: var(--gold);
+}

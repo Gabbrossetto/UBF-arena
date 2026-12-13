@@ -2,26 +2,47 @@
 export class ArcadeAudio {
   constructor() {
     this.ctx = null;
+    this.masterGain = null;
     this.muted = false;
+    this.volume = 0.8;
   }
 
   init() {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : this.volume;
+        this.masterGain.connect(this.ctx.destination);
+      }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
   }
 
+  get output() {
+    return this.masterGain || (this.ctx ? this.ctx.destination : null);
+  }
+
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, Number(v)));
+    if (this.masterGain) {
+      this.masterGain.gain.value = this.muted ? 0 : this.volume;
+    }
+  }
+
   toggleMute() {
     this.muted = !this.muted;
+    if (this.masterGain) {
+      this.masterGain.gain.value = this.muted ? 0 : this.volume;
+    }
     return this.muted;
   }
 
   _tone(freq, endFreq, dur, type = 'square', vol = 0.14, delay = 0) {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.ctx || this.volume <= 0) return;
     const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -33,13 +54,13 @@ export class ArcadeAudio {
     gain.gain.setValueAtTime(vol, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.output);
     osc.start(now);
     osc.stop(now + dur);
   }
 
   _noise(dur, vol = 0.16, filterFreq = 1200, delay = 0) {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.ctx || this.volume <= 0) return;
     const now = this.ctx.currentTime + delay;
     const bufSize = Math.floor(this.ctx.sampleRate * dur);
     const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
@@ -59,7 +80,7 @@ export class ArcadeAudio {
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.output);
     src.start(now);
     src.stop(now + dur);
   }
@@ -145,7 +166,7 @@ export class ArcadeAudio {
 
     if (url) {
       const el = new Audio(url);
-      el.volume = 0.85;
+      el.volume = Math.min(1, 0.85 * this.volume);
       let finished = false;
       const done = () => {
         if (finished) return;
