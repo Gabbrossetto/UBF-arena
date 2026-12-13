@@ -383,7 +383,7 @@ function resetStorySkipBar() {
     storySkipRaf = null;
   }
   if (storySkipFill) storySkipFill.style.width = '0%';
-  if (storySkipLabel) storySkipLabel.innerHTML = 'Segure <b>ESPAÇO</b> (3s) para pular tudo';
+  if (storySkipLabel) storySkipLabel.innerHTML = 'Segure <b>ESPAÇO</b> (1s) para pular tudo';
 }
 
 function tickStorySkip() {
@@ -392,11 +392,11 @@ function tickStorySkip() {
     return;
   }
   const elapsed = (performance.now() - storySkipStartTs) / 1000;
-  const pct = Math.min(100, (elapsed / 3.0) * 100);
+  const pct = Math.min(100, (elapsed / 1.0) * 100);
   if (storySkipFill) storySkipFill.style.width = `${pct}%`;
-  const rem = Math.max(0, 3.0 - elapsed);
+  const rem = Math.max(0, 1.0 - elapsed);
   if (storySkipLabel) storySkipLabel.innerHTML = `Pulando em <b>${rem.toFixed(1)}s</b>...`;
-  if (elapsed >= 3.0) {
+  if (elapsed >= 1.0) {
     storySpaceJustSkipped = true;
     resetStorySkipBar();
     finishStoryIntro();
@@ -705,10 +705,13 @@ function ensureEngine() {
   if (!engine) {
     engine = new GameEngine(canvas, audio, assets, (winner, meta = {}) => {
       matchOverBar.classList.remove('hidden');
-      const canAdvanceArcade = meta.mode === 'arcade' && meta.p1Won && !meta.isBossMatch && (state.arcadeStep + 1 < state.arcadeLadder.length);
+      const isArcade = meta.mode === 'arcade';
+      const canAdvanceArcade = isArcade && meta.p1Won && !meta.isBossMatch && (state.arcadeStep + 1 < state.arcadeLadder.length);
       btnNextArcade.classList.toggle('hidden', !canAdvanceArcade);
-      btnRematch.classList.toggle('hidden', Boolean(meta.isGuest));
-      btnRematch.textContent = meta.mode === 'arcade' && !meta.p1Won ? 'Continuar (Revanche)' : 'Revanche';
+      // No Rematch in Arcade/Story mode: advancing hides it, losing/finishing restarts from Stage 1!
+      const hideRematch = Boolean(meta.isGuest) || canAdvanceArcade;
+      btnRematch.classList.toggle('hidden', hideRematch);
+      btnRematch.textContent = isArcade ? 'Recomeçar do Início' : 'Revanche';
     }, bgm);
   }
 }
@@ -1055,8 +1058,8 @@ function bindUI() {
   });
   btnRematch.addEventListener('click', () => {
     if (state.mode === 'arcade') {
-      audio.init(); audio.menuSelect();
-      launchCurrentArcadeMatch();
+      if (engine) engine.stop();
+      startFight();
     } else {
       startFight();
     }
