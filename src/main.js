@@ -1,9 +1,9 @@
-import { ROSTER } from './roster.js?v=32';
-import { STAGES } from './stage.js?v=32';
-import { ArcadeAudio } from './audio.js?v=32';
-import { ChiptuneBGM } from './bgm.js?v=32';
-import { GameEngine } from './engine.js?v=32';
-import { OnlineClient } from './net.js?v=32';
+import { ROSTER } from './roster.js?v=33';
+import { STAGES } from './stage.js?v=33';
+import { ArcadeAudio } from './audio.js?v=33';
+import { ChiptuneBGM } from './bgm.js?v=33';
+import { GameEngine } from './engine.js?v=33';
+import { OnlineClient } from './net.js?v=33';
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
@@ -96,9 +96,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=29`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=29`),
-        loadImage(`assets/portraits/${char.id}.png?v=29`),
+        fetch(`assets/sprites/${char.id}.json?v=33`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=33`),
+        loadImage(`assets/portraits/${char.id}.png?v=33`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;

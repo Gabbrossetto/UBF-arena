@@ -220,4 +220,13 @@ export class ArcadeAudio {
     this._tone(880, 1320, 0.09, 'square', 0.14, 0);
     this._tone(220, 75, 0.18, 'sawtooth', 0.18, 0.02);
   }
+  superClashFinish() {
+    // Massive cinematic anime/KOF shockwave + sub-bass boom + roaring blast
+    this._noise(0.14, 0.34, 2400);
+    this._tone(190, 28, 0.72, 'sine', 0.36, 0);
+    this._tone(320, 44, 0.55, 'sawtooth', 0.24, 0.02);
+    this._noise(0.58, 0.30, 420);
+    this._tone(1320, 380, 0.32, 'triangle', 0.16, 0.04);
+    this._tone(95, 24, 0.65, 'sawtooth', 0.22, 0.16);
+  }
 }

@@ -148,7 +148,7 @@ export class GameEngine {
       const SYNC_SFX = new Set([
         'hitLight', 'hitHeavy', 'block', 'parry', 'whoosh', 'special', 'superFlash',
         'ko', 'visceralExplosion', 'win', 'roundStart', 'dash', 'jump',
-        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit',
+        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'superClashFinish',
       ]);
       this.audio = new Proxy(this._rawAudio, {
         get: (target, prop) => {
@@ -1150,7 +1150,7 @@ export class GameEngine {
     this.projectiles = this.projectiles.filter((p) => !(p.spec.isSuper || p.spec.piercing));
 
     winner.moveHasHit = true;
-    winner.invulnTimer = Math.max(winner.invulnTimer, 0.48);
+    winner.invulnTimer = Math.max(winner.invulnTimer, 0.55);
 
     // Ensure loser takes the full Super + 50% damage cleanly (cannot block or invuln-skip)
     loser.invulnTimer = 0;
@@ -1159,23 +1159,37 @@ export class GameEngine {
 
     const baseSuper = winner.config.moves.super;
     const boostedDamage = Math.round((baseSuper.damage || 250) * 1.5);
+    const launchDir = loser.x >= winner.x ? 1 : -1;
     const clashSuperMove = {
       ...baseSuper,
       damage: boostedDamage,
-      knockback: Math.max(460, Math.round((baseSuper.knockback || 380) * 1.25)),
-      launchY: Math.min(-430, baseSuper.launchY || -380),
-      hitstun: 0.72,
+      knockback: 920,
+      launchY: -510,
+      hitstun: 1.35,
       powerGain: 0,
       type: 'super',
     };
 
     loser.takeHit(clashSuperMove, winner, this);
 
-    this.shake = 26;
-    this.hitStop = 0.16;
-    this.audio.superFlash();
-    this.spawnSparks(loser.x, loser.y - 84, '#f97316', 38, false);
-    this.spawnSparks(loser.x, loser.y - 84, '#fde047', 24, true);
+    // Send the loser rocketing all the way across the arena with wall-bounce enabled!
+    loser.vx = launchDir * 920;
+    loser.vy = -510;
+    loser.canWallBounce = true;
+    loser.wallBounced = false;
+
+    // Dramatic slow-motion + zoom + massive shockwave + thunderous impact audio!
+    this.dramaticKoTimer = Math.max(this.dramaticKoTimer, 1.15);
+    this.dramaticFocusX = loser.x;
+    this.dramaticFocusY = loser.y - 80;
+    this.counterFlash = 0.28;
+    this.shake = 32;
+    this.hitStop = 0.22;
+    this.audio.superClashFinish();
+    this.spawnGroundSlam(loser.x, true);
+    this.spawnSparks(loser.x, loser.y - 84, '#f97316', 44, false);
+    this.spawnSparks(loser.x, loser.y - 84, '#fde047', 28, true);
+    this.spawnSparks(loser.x, loser.y - 84, '#ffffff', 18, true);
     this.spawnFloatingText(winner.x, winner.y - 178, '★ SUPER CLASH! +50% DANO! ★', '#fde047');
   }
 
