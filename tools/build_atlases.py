@@ -922,7 +922,7 @@ if __name__ == "__main__":
             {"path": _KADU_MOVE, "text_bands": _KADU_MOVE_TB, "y0": 425, "y1": 570, "prefix": "win",    "target_h": 88, "anchor": "center"},
         ],
         extra_crops={
-            "rage_cast":  {"box": (465, 350, 555, 456), "scale": 0.85, "anchor": "left_body"},
+            "rage_cast":  {"box": (465, 350, 563, 456), "scale": 0.85, "anchor": "left_body"},
             "rage_blast": {"box": (558, 348, 690, 456), "scale": 0.90, "anchor": "center"},
         },
         anim_map={
@@ -936,7 +936,7 @@ if __name__ == "__main__":
             "heavy":      {"frames": [(1,0),(1,2),(1,3),(1,5)], "fps": 12, "loop": False},
             "kick":       {"frames": [(1,0),(1,1),(1,2),(1,5)], "fps": 13, "loop": False},
             "jump_kick":  {"frames": ["jump_1",(1,2),(1,3),"jump_3"], "fps": 12, "loop": False},
-            "special1":   {"frames": [(3,0),(3,1),"rage_cast","rage_cast",(3,3)], "fps": 11, "loop": False},
+            "special1":   {"frames": [(3,0),(3,1),"rage_cast","rage_cast","rage_cast",(3,3)], "fps": 12, "loop": False},
             "projectile": {"frames": ["rage_blast"], "fps": 8, "loop": True},
             "special2":   {"frames": [(2,0),(2,1),(2,2),(2,3),(2,4)], "fps": 12, "loop": False},
             "super":      {"frames": [(4,0),(4,1),(4,2),(4,3),(4,3),(4,4)], "fps": 9, "loop": False},
