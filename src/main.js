@@ -1,9 +1,9 @@
-import { ROSTER } from './roster.js?v=30';
-import { STAGES } from './stage.js?v=30';
-import { ArcadeAudio } from './audio.js?v=30';
-import { ChiptuneBGM } from './bgm.js?v=30';
-import { GameEngine } from './engine.js?v=30';
-import { OnlineClient } from './net.js?v=30';
+import { ROSTER } from './roster.js?v=31';
+import { STAGES } from './stage.js?v=31';
+import { ArcadeAudio } from './audio.js?v=31';
+import { ChiptuneBGM } from './bgm.js?v=31';
+import { GameEngine } from './engine.js?v=31';
+import { OnlineClient } from './net.js?v=31';
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);

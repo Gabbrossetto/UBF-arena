@@ -48,6 +48,7 @@ export class Fighter {
     this.invulnTimer = 0;
     this.flashTimer = 0;
     this.dashTimer = 0;
+    this.special1Cooldown = 0;
     this.parryGraceTimer = 0;
     this.powerUpTimer = 0;
     this.maxModeTimer = 0;
@@ -112,6 +113,15 @@ export class Fighter {
     const move = this.config.moves[moveKey];
     if (!move) return false;
     if (move.powerCost && this.power < move.powerCost) return false;
+
+    const isRangedSpecial = moveKey === 'special1' && (Boolean(move.projectile) || move.range >= 250);
+    if (isRangedSpecial) {
+      if (this.special1Cooldown > 0) return false;
+      if (move.projectile && engine.projectiles.some((p) => p.owner === this && !p.spec.isSuper && !p.spec.piercing)) {
+        return false;
+      }
+      this.special1Cooldown = 1.25;
+    }
 
     if (move.powerCost) {
       this.power -= move.powerCost;
@@ -426,6 +436,7 @@ export class Fighter {
     this.sinceHitTimer += dt;
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (this.flashTimer > 0) this.flashTimer -= dt;
+    if (this.special1Cooldown > 0) this.special1Cooldown = Math.max(0, this.special1Cooldown - dt);
     if (this.parryGraceTimer > 0) this.parryGraceTimer -= dt;
     if (this.powerUpTimer > 0) this.powerUpTimer = Math.max(0, this.powerUpTimer - dt);
     if (this.maxModeTimer > 0) this.maxModeTimer = Math.max(0, this.maxModeTimer - dt);

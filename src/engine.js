@@ -1,5 +1,5 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=29';
+import { Fighter } from './fighter.js?v=31';
 import { FighterAI } from './ai.js';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -1129,14 +1129,15 @@ export class GameEngine {
           this.projectiles.splice(i, 1);
           continue;
         }
+        const isSuperProj = Boolean(p.spec.piercing || p.spec.isSuper);
         const hitMove = {
           damage: p.spec.damage,
           chip: p.spec.chip || 18,
           knockback: p.spec.knockback || 240,
           launchY: p.spec.launchY || 0,
-          hitstun: 0.36,
+          hitstun: isSuperProj ? 0.42 : 0.26,
           powerGain: p.spec.isSuper ? 0 : 16,
-          type: (p.spec.piercing || p.spec.isSuper) ? 'super' : 'special',
+          type: isSuperProj ? 'super' : 'special',
           fxColor: p.spec.color,
         };
         if (target.takeHit(hitMove, p.owner, this)) {

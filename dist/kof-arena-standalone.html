@@ -1630,7 +1630,7 @@ const ROSTER = [
       heavy:    { name: 'Direto de Oficina',       damage: 85,  chip: 5,  startup: 0.13, active: 0.14, recovery: 0.22, range: 118, height: 75, knockback: 230, hitstun: 0.32, powerGain: 16, type: 'mid' },
       kick:     { name: 'Chute de Botina',         damage: 70,  chip: 4,  startup: 0.10, active: 0.13, recovery: 0.19, range: 112, height: 85, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid' },
       jump_kick:{ name: 'Voadora Mecânica',        damage: 65,  chip: 0,  startup: 0.07, active: 0.22, recovery: 0.12, range: 96,  height: 75, knockback: 165, hitstun: 0.26, powerGain: 12, type: 'high' },
-      special1: { name: 'Arremesso de Ferramenta', damage: 105, chip: 24, startup: 0.13, active: 0.14, recovery: 0.22, range: 95, height: 80, knockback: 250, hitstun: 0.36, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'tools', randomFrame: true, spin: 14, speed: 560, w: 54, h: 54, scale: 1.85, damage: 105, chip: 24, knockback: 250, color: '#f97316' } },
+      special1: { name: 'Arremesso de Ferramenta', damage: 105, chip: 24, startup: 0.14, active: 0.14, recovery: 0.30, range: 95, height: 80, knockback: 250, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'tools', randomFrame: true, spin: 14, speed: 560, w: 54, h: 54, scale: 1.85, damage: 105, chip: 24, knockback: 250, color: '#f97316' } },
       special2: { name: 'Gancho de Fuligem',       damage: 120, chip: 16, startup: 0.09, active: 0.20, recovery: 0.30, range: 115, height: 155, knockback: 220, launchY: -470, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#f97316', dashX: 140, dashY: -360 },
       super:    { name: 'CHUVA DE FERRAMENTAS',    damage: 245, chip: 38, startup: 0.20, active: 0.32, recovery: 0.30, range: 180, height: 130, knockback: 340, launchY: -320, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#fb923c', projectile: { anim: 'tools', randomFrame: true, spin: 18, volley: 5, speed: 630, w: 54, h: 54, scale: 1.9, damage: 64, chip: 12, knockback: 210, launchY: -220, color: '#fb923c', isSuper: true } },
     }
@@ -1674,7 +1674,7 @@ const ROSTER = [
       heavy:    { name: 'Soco do Rato',     damage: 80,  chip: 5,  startup: 0.12, active: 0.14, recovery: 0.20, range: 122, height: 75, knockback: 220, hitstun: 0.30, powerGain: 15, type: 'mid' },
       kick:     { name: 'Chute Relâmpago',  damage: 66,  chip: 4,  startup: 0.09, active: 0.13, recovery: 0.17, range: 114, height: 85, knockback: 180, hitstun: 0.27, powerGain: 13, type: 'mid' },
       jump_kick:{ name: 'Chute Aéreo',      damage: 62,  chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 98,  height: 75, knockback: 160, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Rato Espiritual',  damage: 95,  chip: 16, startup: 0.14, active: 0.12, recovery: 0.24, range: 80,  height: 70, knockback: 220, hitstun: 0.34, powerGain: 18, type: 'special', fxColor: '#22d3ee', projectile: { anim: 'projectile', speed: 560, w: 95, h: 52, damage: 95, chip: 16, knockback: 230, scale: 1.55, color: '#22d3ee' } },
+      special1: { name: 'Rato Espiritual',  damage: 95,  chip: 16, startup: 0.15, active: 0.12, recovery: 0.30, range: 80,  height: 70, knockback: 220, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#22d3ee', projectile: { anim: 'projectile', speed: 560, w: 95, h: 52, damage: 95, chip: 16, knockback: 230, scale: 1.55, color: '#22d3ee' } },
       special2: { name: 'Gancho Espiritual',damage: 112, chip: 15, startup: 0.08, active: 0.20, recovery: 0.28, range: 112, height: 160, knockback: 205, launchY: -490, hitstun: 0.40, powerGain: 20, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -390 },
       super:    { name: 'FERA RATO GIGANTE',damage: 240, chip: 40, startup: 0.20, active: 0.18, recovery: 0.30, range: 120, height: 120, knockback: 380, launchY: -380, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#67e8f9', projectile: { anim: 'super_proj', speed: 620, w: 220, h: 145, damage: 240, chip: 40, knockback: 400, launchY: -360, scale: 1.45, color: '#22d3ee', piercing: true } },
     }
@@ -1696,7 +1696,7 @@ const ROSTER = [
       heavy:    { name: 'Direto Longo',     damage: 82,  chip: 5,  startup: 0.12, active: 0.14, recovery: 0.20, range: 128, height: 75, knockback: 225, hitstun: 0.31, powerGain: 15, type: 'mid' },
       kick:     { name: 'Vômito Vaginal',   damage: 78,  chip: 6,  startup: 0.10, active: 0.18, recovery: 0.19, range: 136, height: 90, knockback: 210, hitstun: 0.30, powerGain: 15, type: 'low', fxColor: '#bef264' },
       jump_kick:{ name: 'Voadora Seca',     damage: 64,  chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 100, height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Pescoçada Elástica',damage: 118,chip: 18, startup: 0.12, active: 0.26, recovery: 0.24, range: 360, height: 110, knockback: 270, hitstun: 0.38, powerGain: 20, type: 'special', fxColor: '#38bdf8' },
+      special1: { name: 'Pescoçada Elástica',damage: 118,chip: 18, startup: 0.14, active: 0.24, recovery: 0.30, range: 360, height: 110, knockback: 270, hitstun: 0.28, powerGain: 20, type: 'special', fxColor: '#38bdf8' },
       special2: { name: 'Cabeçada Celeste', damage: 118, chip: 16, startup: 0.08, active: 0.24, recovery: 0.26, range: 124, height: 185, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#7dd3fc', dashX: 135, dashY: -400 },
       super:    { name: 'FÚRIA DO PESCOÇO', damage: 260, chip: 42, startup: 0.24, active: 0.44, recovery: 0.26, range: 430, height: 185, knockback: 410, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#fde047' },
     }
@@ -1718,7 +1718,7 @@ const ROSTER = [
       heavy:    { name: 'Direto de Craque',       damage: 84,  chip: 5,  startup: 0.12, active: 0.14, recovery: 0.21, range: 120, height: 75, knockback: 225, hitstun: 0.31, powerGain: 15, type: 'mid' },
       kick:     { name: 'Chute do Imortal',       damage: 68,  chip: 4,  startup: 0.09, active: 0.14, recovery: 0.18, range: 112, height: 85, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid' },
       jump_kick:{ name: 'Voadora Tricolor',       damage: 64,  chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 98,  height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Arremesso de Basquete',  damage: 102, chip: 22, startup: 0.16, active: 0.14, recovery: 0.22, range: 90,  height: 75, knockback: 245, hitstun: 0.36, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'projectile', speed: 580, w: 96, h: 50, scale: 1.75, damage: 102, chip: 22, knockback: 245, color: '#f97316' } },
+      special1: { name: 'Arremesso de Basquete',  damage: 102, chip: 22, startup: 0.16, active: 0.14, recovery: 0.30, range: 90,  height: 75, knockback: 245, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'projectile', speed: 580, w: 96, h: 50, scale: 1.75, damage: 102, chip: 22, knockback: 245, color: '#f97316' } },
       special2: { name: 'Enterrada Ascendente',   damage: 118, chip: 16, startup: 0.08, active: 0.20, recovery: 0.28, range: 114, height: 160, knockback: 215, launchY: -490, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#38bdf8', dashX: 145, dashY: -390 },
       super:    { name: 'ESTRELA DE DAVI GIGANTE',damage: 255, chip: 42, startup: 0.22, active: 0.20, recovery: 0.30, range: 120, height: 130, knockback: 400, launchY: -380, hitstun: 0.58, powerCost: 100, type: 'super', fxColor: '#fde047', projectile: { anim: 'super_proj', speed: 540, w: 160, h: 155, scale: 1.6, damage: 255, chip: 42, knockback: 400, launchY: -380, color: '#fde047', piercing: true, spin: 3.5 } },
     }
@@ -1740,7 +1740,7 @@ const ROSTER = [
       heavy:    { name: 'Soco Forte',         damage: 88,  chip: 6,  startup: 0.12, active: 0.15, recovery: 0.21, range: 124, height: 78, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 110 },
       kick:     { name: 'Chute do Espectro',  damage: 72,  chip: 5,  startup: 0.09, active: 0.14, recovery: 0.18, range: 118, height: 86, knockback: 190, hitstun: 0.28, powerGain: 14, type: 'mid' },
       jump_kick:{ name: 'Voadora Foco Total', damage: 66,  chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 100, height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Cordão Bumerangue',  damage: 72,  chip: 16, startup: 0.14, active: 0.14, recovery: 0.22, range: 90,  height: 75, knockback: 185, hitstun: 0.34, powerGain: 16, type: 'special', fxColor: '#facc15', projectile: { anim: 'projectile', boomerang: true, decel: 1180, spin: 18, speed: 620, w: 72, h: 52, scale: 1.75, damage: 72, chip: 16, knockback: 185, color: '#facc15' } },
+      special1: { name: 'Cordão Bumerangue',  damage: 72,  chip: 16, startup: 0.15, active: 0.14, recovery: 0.30, range: 90,  height: 75, knockback: 185, hitstun: 0.28, powerGain: 16, type: 'special', fxColor: '#facc15', projectile: { anim: 'projectile', boomerang: true, decel: 1180, spin: 18, speed: 620, w: 72, h: 52, scale: 1.75, damage: 72, chip: 16, knockback: 185, color: '#facc15' } },
       special2: { name: 'Uppercut Sensorial', damage: 120, chip: 16, startup: 0.08, active: 0.20, recovery: 0.28, range: 116, height: 165, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -400 },
       super:    { name: 'IMPULSO SENSORIAL',  damage: 260, chip: 42, startup: 0.26, active: 0.46, recovery: 0.28, range: 155, height: 125, knockback: 430, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#facc15', sustainDashX: 760 },
     }
@@ -1762,7 +1762,7 @@ const ROSTER = [
       heavy:    { name: 'Soco Estressado',     damage: 86,  chip: 6,  startup: 0.12, active: 0.15, recovery: 0.21, range: 126, height: 78, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 100 },
       kick:     { name: 'Cruzado Nervoso',     damage: 72,  chip: 5,  startup: 0.09, active: 0.14, recovery: 0.18, range: 120, height: 84, knockback: 195, hitstun: 0.28, powerGain: 14, type: 'mid', fxColor: '#ef4444' },
       jump_kick:{ name: 'Voadora do Surto',    damage: 65,  chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 100, height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Xingo Explosivo',     damage: 102, chip: 22, startup: 0.17, active: 0.18, recovery: 0.18, range: 90,  height: 75, knockback: 255, hitstun: 0.36, powerGain: 18, type: 'special', fxColor: '#ef4444', projectile: { anim: 'projectile', speed: 590, w: 112, h: 72, scale: 1.35, damage: 102, chip: 22, knockback: 255, color: '#ef4444' } },
+      special1: { name: 'Xingo Explosivo',     damage: 102, chip: 22, startup: 0.17, active: 0.18, recovery: 0.30, range: 90,  height: 75, knockback: 255, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#ef4444', projectile: { anim: 'projectile', speed: 590, w: 112, h: 72, scale: 1.35, damage: 102, chip: 22, knockback: 255, color: '#ef4444' } },
       special2: { name: 'Uppercut Preocupado', damage: 118, chip: 16, startup: 0.08, active: 0.22, recovery: 0.27, range: 118, height: 170, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#f87171', dashX: 140, dashY: -400 },
       super:    { name: 'SURTO TOTAL',         damage: 265, chip: 42, startup: 0.18, active: 0.46, recovery: 0.30, range: 230, height: 135, knockback: 440, launchY: -410, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#ef4444', sustainDashX: 400, dashY: -360, groundWave: true, slamOnLand: true },
     }
@@ -1914,6 +1914,7 @@ class Fighter {
     this.invulnTimer = 0;
     this.flashTimer = 0;
     this.dashTimer = 0;
+    this.special1Cooldown = 0;
     this.parryGraceTimer = 0;
     this.powerUpTimer = 0;
     this.maxModeTimer = 0;
@@ -1978,6 +1979,15 @@ class Fighter {
     const move = this.config.moves[moveKey];
     if (!move) return false;
     if (move.powerCost && this.power < move.powerCost) return false;
+
+    const isRangedSpecial = moveKey === 'special1' && (Boolean(move.projectile) || move.range >= 250);
+    if (isRangedSpecial) {
+      if (this.special1Cooldown > 0) return false;
+      if (move.projectile && engine.projectiles.some((p) => p.owner === this && !p.spec.isSuper && !p.spec.piercing)) {
+        return false;
+      }
+      this.special1Cooldown = 1.25;
+    }
 
     if (move.powerCost) {
       this.power -= move.powerCost;
@@ -2292,6 +2302,7 @@ class Fighter {
     this.sinceHitTimer += dt;
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (this.flashTimer > 0) this.flashTimer -= dt;
+    if (this.special1Cooldown > 0) this.special1Cooldown = Math.max(0, this.special1Cooldown - dt);
     if (this.parryGraceTimer > 0) this.parryGraceTimer -= dt;
     if (this.powerUpTimer > 0) this.powerUpTimer = Math.max(0, this.powerUpTimer - dt);
     if (this.maxModeTimer > 0) this.maxModeTimer = Math.max(0, this.maxModeTimer - dt);
@@ -3974,14 +3985,15 @@ class GameEngine {
           this.projectiles.splice(i, 1);
           continue;
         }
+        const isSuperProj = Boolean(p.spec.piercing || p.spec.isSuper);
         const hitMove = {
           damage: p.spec.damage,
           chip: p.spec.chip || 18,
           knockback: p.spec.knockback || 240,
           launchY: p.spec.launchY || 0,
-          hitstun: 0.36,
+          hitstun: isSuperProj ? 0.42 : 0.26,
           powerGain: p.spec.isSuper ? 0 : 16,
-          type: (p.spec.piercing || p.spec.isSuper) ? 'super' : 'special',
+          type: isSuperProj ? 'super' : 'special',
           fxColor: p.spec.color,
         };
         if (target.takeHit(hitMove, p.owner, this)) {
