@@ -293,8 +293,8 @@ body {
 
 .roster-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
 }
 
 .roster-card {
@@ -868,16 +868,16 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 14px 18px;
+  gap: 5px;
+  padding: 10px 16px;
   border-radius: 12px;
   background:
     radial-gradient(circle at 50% 40%, rgba(249, 115, 22, 0.22), rgba(10, 14, 24, 0.95) 68%);
   border: 1.5px solid rgba(250, 204, 21, 0.35);
 }
 .story-hero-portrait-wrap {
-  width: 210px;
-  height: 235px;
+  width: 175px;
+  height: 185px;
   border-radius: 12px;
   overflow: hidden;
   border: 3px solid #facc15;
@@ -897,7 +897,7 @@ body {
   image-rendering: pixelated;
 }
 .story-hero-name {
-  font-size: 26px;
+  font-size: 23px;
   font-style: italic;
   font-weight: 900;
   letter-spacing: 0.04em;
