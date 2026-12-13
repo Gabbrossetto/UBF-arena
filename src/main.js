@@ -570,14 +570,26 @@ function showArcadeTower() {
   towerPlayerMarker.style.transition = 'none';
   towerPlayerMarker.style.top = `${prevTop}%`;
 
-  // Smooth vertical camera pan along the 592px tower inside the 500px viewport
-  const startPanY = step === 0 ? -92 : Math.max(-92, Math.min(0, -(TOWER_SLOT_TOPS[step - 1] - 42) * 2.2));
-  const targetPanY = Math.max(-92, Math.min(0, -(TOWER_SLOT_TOPS[step] - 42) * 2.2));
+  // Smooth vertical camera pan along the tower inside towerViewport (adapts to mobile & desktop heights)
+  const computeTowerPanY = (stepIdx) => {
+    const vp = towerTrack.parentElement;
+    const vpH = (vp && vp.clientHeight) ? vp.clientHeight : 500;
+    const trackW = towerTrack.offsetWidth || 330;
+    const trackH = towerTrack.offsetHeight || Math.round(trackW * (592 / 330));
+    const maxPan = Math.max(0, trackH - vpH);
+    const slotCenterPct = (TOWER_SLOT_TOPS[stepIdx] ?? 50) + 4.3;
+    const slotCenterPx = (slotCenterPct / 100) * trackH;
+    const desiredPan = (vpH * 0.5) - slotCenterPx;
+    return Math.round(Math.max(-maxPan, Math.min(0, desiredPan)));
+  };
+
+  const startPanY = step === 0 ? -Math.max(0, (towerTrack.offsetHeight || 592) - ((towerTrack.parentElement && towerTrack.parentElement.clientHeight) || 500)) : computeTowerPanY(step - 1);
   towerTrack.style.transition = 'none';
   towerTrack.style.transform = `translateY(${startPanY}px)`;
 
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
+      const targetPanY = computeTowerPanY(step);
       towerPlayerMarker.style.transition = 'top 1.15s cubic-bezier(0.22, 1, 0.36, 1)';
       towerPlayerMarker.style.top = `${targetTop}%`;
       towerTrack.style.transition = 'transform 1.15s cubic-bezier(0.22, 1, 0.36, 1)';
