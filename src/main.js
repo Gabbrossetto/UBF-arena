@@ -2,9 +2,9 @@ import { ROSTER } from './roster.js?v=36';
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=36';
 import { ChiptuneBGM } from './bgm.js?v=36';
-import { GameEngine } from './engine.js?v=37';
+import { GameEngine } from './engine.js?v=38';
 import { OnlineClient } from './net.js?v=36';
-import { createTouchController } from './touch.js?v=37';
+import { createTouchController } from './touch.js?v=38';
 
 const STORY_COMICS = [
   'comic_01', 'comic_02', 'comic_03', 'comic_04',
@@ -377,8 +377,10 @@ function updateOnlinePanelUI() {
 
 function isTouchDevice() {
   return window.matchMedia('(pointer: coarse)').matches
+    || window.matchMedia('(any-pointer: coarse)').matches
+    || window.matchMedia('(hover: none) and (max-width: 1024px)').matches
     || 'ontouchstart' in window
-    || navigator.maxTouchPoints > 0;
+    || (navigator.maxTouchPoints || 0) > 0;
 }
 
 function isTouchControlsVisible() {

@@ -1585,6 +1585,16 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
     width: calc(100% - 16px);
   }
 
+  .arena-canvas-wrap {
+    flex: 0 0 auto;
+  }
+
+  .touch-controls {
+    flex: 1 1 auto;
+    align-items: center;
+    padding: 14px max(10px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  }
+
   .controls-strip {
     display: none;
   }
@@ -1649,6 +1659,7 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
   }
 
   body.in-arena .touch-controls {
+    flex: none;
     position: absolute;
     inset: auto 0 0 0;
     background: transparent;
@@ -7092,8 +7103,10 @@ function updateOnlinePanelUI() {
 
 function isTouchDevice() {
   return window.matchMedia('(pointer: coarse)').matches
+    || window.matchMedia('(any-pointer: coarse)').matches
+    || window.matchMedia('(hover: none) and (max-width: 1024px)').matches
     || 'ontouchstart' in window
-    || navigator.maxTouchPoints > 0;
+    || (navigator.maxTouchPoints || 0) > 0;
 }
 
 function isTouchControlsVisible() {
