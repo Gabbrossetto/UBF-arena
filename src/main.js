@@ -1,13 +1,15 @@
-import { ROSTER } from './roster.js?v=28';
-import { STAGES } from './stage.js?v=28';
-import { ArcadeAudio } from './audio.js?v=28';
-import { ChiptuneBGM } from './bgm.js?v=28';
-import { GameEngine } from './engine.js?v=28';
+import { ROSTER } from './roster.js?v=29';
+import { STAGES } from './stage.js?v=29';
+import { ArcadeAudio } from './audio.js?v=29';
+import { ChiptuneBGM } from './bgm.js?v=29';
+import { GameEngine } from './engine.js?v=29';
+import { OnlineClient } from './net.js?v=29';
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
 const state = {
-  mode: 'cpu',         // 'cpu' | 'pvp' | 'team3v3' | 'arcade' | 'training'
+  mode: 'cpu',         // 'cpu' | 'pvp' | 'team3v3' | 'arcade' | 'training' | 'online'
+  onlineFormat: '1v1', // '1v1' | 'team3v3'
   teamOpponent: 'cpu', // 'cpu' | 'pvp'
   difficulty: 'normal',
   stageIndex: 'auto',
@@ -25,6 +27,7 @@ const state = {
 
 const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null, goreFx: null };
 let engine = null;
+let net = null;
 
 // DOM refs
 const selectScreen = document.getElementById('select-screen');
@@ -39,6 +42,16 @@ const targetP2Btn = document.getElementById('target-p2');
 const teamOppGroup = document.getElementById('team-opp-group');
 const diffGroup = document.getElementById('diff-group');
 const stageGroup = document.getElementById('stage-group');
+const onlinePanel = document.getElementById('online-panel');
+const onlineFmtGroup = document.getElementById('online-fmt-group');
+const btnCreateRoom = document.getElementById('btn-create-room');
+const roomCodeBadge = document.getElementById('room-code-badge');
+const btnCopyLink = document.getElementById('btn-copy-link');
+const joinBox = document.getElementById('join-box');
+const inputRoomCode = document.getElementById('input-room-code');
+const btnJoinRoom = document.getElementById('btn-join-room');
+const btnLeaveRoom = document.getElementById('btn-leave-room');
+const onlineStatus = document.getElementById('online-status');
 const btnFight = document.getElementById('btn-fight');
 const btnBack = document.getElementById('btn-back');
 const btnBrutal = document.getElementById('btn-brutal');
@@ -83,9 +96,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=28`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=28`),
-        loadImage(`assets/portraits/${char.id}.png?v=28`),
+        fetch(`assets/sprites/${char.id}.json?v=29`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=29`),
+        loadImage(`assets/portraits/${char.id}.png?v=29`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -93,7 +106,7 @@ async function loadAllAssets() {
   });
 
   const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=28`;
+    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=29`;
     assets.stages[st.id] = await loadImage(src);
   });
 
@@ -103,8 +116,8 @@ async function loadAllAssets() {
       assets.hitFx = { data: embedded.hitFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/hit_fx.json?v=28').then((r) => r.json()),
-        loadImage('assets/fx/hit_fx.png?v=28'),
+        fetch('assets/fx/hit_fx.json?v=29').then((r) => r.json()),
+        loadImage('assets/fx/hit_fx.png?v=29'),
       ]);
       assets.hitFx = { data, img };
     }
@@ -116,8 +129,8 @@ async function loadAllAssets() {
       assets.goreFx = { data: embedded.goreFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/gore_fx.json?v=28').then((r) => r.json()),
-        loadImage('assets/fx/gore_fx.png?v=28'),
+        fetch('assets/fx/gore_fx.json?v=29').then((r) => r.json()),
+        loadImage('assets/fx/gore_fx.png?v=29'),
       ]);
       assets.goreFx = { data, img };
     }
@@ -197,11 +210,33 @@ function addFighterToTeam(teamKey, idx) {
   }
 }
 
+function syncOnlineLobby() {
+  if (!net || !net.connected) return;
+  if (net.role === 'host') {
+    net.send({
+      type: 'lobby',
+      p1Index: state.p1Index,
+      p1Team: state.p1Team,
+      stageIndex: state.stageIndex,
+      onlineFormat: state.onlineFormat,
+      brutalEnabled: state.brutalEnabled,
+    });
+  } else if (net.role === 'guest') {
+    net.send({
+      type: 'guestPick',
+      p2Index: state.p2Index,
+      p2Team: state.p2Team,
+    });
+  }
+}
+
 function renderRoster() {
   rosterGrid.innerHTML = '';
+  const isOnline = state.mode === 'online';
+  const is3v3 = state.mode === 'team3v3' || (isOnline && state.onlineFormat === 'team3v3');
+  const isArcade = state.mode === 'arcade';
+
   ROSTER.forEach((char, idx) => {
-    const is3v3 = state.mode === 'team3v3';
-    const isArcade = state.mode === 'arcade';
     const p1Pos = is3v3 ? state.p1Team.indexOf(idx) : (idx === state.p1Index ? 0 : -1);
     const p2Pos = isArcade ? -1 : (is3v3 ? state.p2Team.indexOf(idx) : (idx === state.p2Index ? 0 : -1));
     const isP1 = p1Pos !== -1;
@@ -215,7 +250,9 @@ function renderRoster() {
     else if (isP2) card.classList.add('selected-p2');
 
     const p1Tag = isP1 ? `<span class="badge-p1">${is3v3 ? `P1 #${p1Pos + 1}` : 'P1'}</span>` : '';
-    const p2Label = is3v3 ? (state.teamOpponent === 'cpu' ? `C #${p2Pos + 1}` : `P2 #${p2Pos + 1}`) : (state.mode === 'cpu' ? 'CPU' : (state.mode === 'training' ? 'BOT' : 'P2'));
+    const p2Label = is3v3
+      ? ((isOnline || state.teamOpponent === 'pvp') ? `P2 #${p2Pos + 1}` : `C #${p2Pos + 1}`)
+      : (state.mode === 'cpu' ? 'CPU' : (state.mode === 'training' ? 'BOT' : 'P2'));
     const p2Tag = isP2 ? `<span class="badge-p2">${p2Label}</span>` : '';
 
     card.innerHTML = `
@@ -230,19 +267,26 @@ function renderRoster() {
     card.addEventListener('click', () => {
       audio.init();
       audio.menuSelect();
-      if (is3v3) {
+      if (isOnline && net && net.role === 'guest') {
+        if (is3v3) addFighterToTeam('p2Team', idx);
+        else state.p2Index = idx;
+      } else if (isOnline && net && net.role === 'host') {
+        if (is3v3) addFighterToTeam('p1Team', idx);
+        else state.p1Index = idx;
+      } else if (is3v3) {
         addFighterToTeam(state.pickTarget === 1 ? 'p1Team' : 'p2Team', idx);
       } else if (isArcade || state.pickTarget === 1) {
         state.p1Index = idx;
       } else {
         state.p2Index = idx;
       }
+      syncOnlineLobby();
       updateSelectUI();
     });
 
     card.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      if (isArcade) return;
+      if (isArcade || isOnline) return;
       audio.init();
       audio.menuSelect();
       if (is3v3) addFighterToTeam('p2Team', idx);
@@ -254,8 +298,32 @@ function renderRoster() {
   });
 }
 
+function updateOnlinePanelUI() {
+  const isOnline = state.mode === 'online';
+  onlinePanel.classList.toggle('hidden', !isOnline);
+  if (!isOnline) return;
+
+  const hasRoom = Boolean(net && net.role);
+  const isHost = Boolean(net && net.role === 'host');
+  const isGuest = Boolean(net && net.role === 'guest');
+  const connected = Boolean(net && net.connected);
+
+  btnCreateRoom.classList.toggle('hidden', hasRoom);
+  joinBox.classList.toggle('hidden', hasRoom);
+  btnLeaveRoom.classList.toggle('hidden', !hasRoom);
+  roomCodeBadge.classList.toggle('hidden', !hasRoom);
+  btnCopyLink.classList.toggle('hidden', !isHost);
+  onlineFmtGroup.classList.toggle('hidden', isGuest);
+
+  if (hasRoom) {
+    roomCodeBadge.textContent = `SALA: ${net.roomCode}`;
+  }
+  btnFight.disabled = isOnline && (!connected || isGuest);
+}
+
 function updateSelectUI() {
-  const is3v3 = state.mode === 'team3v3';
+  const isOnline = state.mode === 'online';
+  const is3v3 = state.mode === 'team3v3' || (isOnline && state.onlineFormat === 'team3v3');
   const isArcade = state.mode === 'arcade';
   const isTraining = state.mode === 'training';
 
@@ -271,13 +339,21 @@ function updateSelectUI() {
   }
   renderRoster();
 
-  teamOppGroup.classList.toggle('hidden', !is3v3);
-  const showDiff = state.mode === 'cpu' || (is3v3 && state.teamOpponent === 'cpu');
+  teamOppGroup.classList.toggle('hidden', state.mode !== 'team3v3');
+  const showDiff = state.mode === 'cpu' || (state.mode === 'team3v3' && state.teamOpponent === 'cpu');
   diffGroup.classList.toggle('hidden', !showDiff);
-  stageGroup.classList.toggle('hidden', isArcade);
-  pickTargetRow.classList.toggle('hidden', isArcade);
+  stageGroup.classList.toggle('hidden', isArcade || (isOnline && net && net.role === 'guest'));
+  pickTargetRow.classList.toggle('hidden', isArcade || isOnline);
 
-  if (is3v3) {
+  if (isOnline) {
+    if (net && net.connected) {
+      pickHint.textContent = net.role === 'host'
+        ? 'ONLINE (HOST — P1): Escolha seu lutador e clique em LUTAR ONLINE! Ambos usam W A S D + J K L U I O Q.'
+        : 'ONLINE (CONVIDADO — P2): Escolha seu lutador e aguarde o Host iniciar a luta! Use W A S D + J K L U I O Q.';
+    } else {
+      pickHint.textContent = 'MODO ONLINE P2P: Crie uma sala e envie o código/link para seu amigo entrar!';
+    }
+  } else if (is3v3) {
     pickHint.textContent = 'TIME 3v3: Clique para montar seu trio (clique num escolhido para colocá-lo como #1). Botão direito monta o Time 2.';
   } else if (isArcade) {
     pickHint.textContent = 'MODO ARCADE: Escolha seu lutador e enfrente toda a torre até o Chefão Final!';
@@ -290,12 +366,20 @@ function updateSelectUI() {
   targetP1Btn.className = `target-pill ${state.pickTarget === 1 ? 'active-p1' : ''}`;
   targetP2Btn.className = `target-pill ${state.pickTarget === 2 ? 'active-p2' : ''}`;
   targetP1Btn.textContent = state.pickTarget === 1 ? (is3v3 ? 'Montando: Time P1' : 'Selecionando: P1') : (is3v3 ? 'Montar Time P1' : 'Escolher P1');
-  const p2Name = isTraining ? 'Boneco' : ((state.mode === 'cpu' || (is3v3 && state.teamOpponent === 'cpu')) ? 'CPU' : 'P2');
+  const p2Name = isTraining ? 'Boneco' : ((state.mode === 'cpu' || (state.mode === 'team3v3' && state.teamOpponent === 'cpu')) ? 'CPU' : 'P2');
   targetP2Btn.textContent = state.pickTarget === 2
     ? (is3v3 ? `Montando: Time ${p2Name}` : `Selecionando: ${p2Name}`)
     : (is3v3 ? `Montar Time ${p2Name}` : `Escolher ${p2Name}`);
 
-  btnFight.textContent = isArcade ? 'INICIAR TORRE ARCADE! (ENTER)' : (isTraining ? 'ENTRAR NO TREINO! (ENTER)' : (is3v3 ? 'INICIAR TIME 3v3! (ENTER)' : 'LUTAR! (ENTER)'));
+  if (isOnline) {
+    btnFight.textContent = (net && net.connected)
+      ? (net.role === 'host' ? '🌐 LUTAR ONLINE! (ENTER)' : 'AGUARDANDO HOST INICIAR...')
+      : 'CONECTE NUMA SALA PARA LUTAR';
+  } else {
+    btnFight.disabled = false;
+    btnFight.textContent = isArcade ? 'INICIAR TORRE ARCADE! (ENTER)' : (isTraining ? 'ENTRAR NO TREINO! (ENTER)' : (is3v3 ? 'INICIAR TIME 3v3! (ENTER)' : 'LUTAR! (ENTER)'));
+  }
+  updateOnlinePanelUI();
 }
 
 function buildMovesDialog() {
@@ -353,7 +437,25 @@ function launchCurrentArcadeMatch() {
   canvas.focus();
 }
 
-function startFight() {
+function setOnlineStatus(msg, cls = '') {
+  if (!onlineStatus) return;
+  onlineStatus.textContent = msg;
+  onlineStatus.className = `online-status ${cls}`;
+}
+
+function ensureEngine() {
+  if (!engine) {
+    engine = new GameEngine(canvas, audio, assets, (winner, meta = {}) => {
+      matchOverBar.classList.remove('hidden');
+      const canAdvanceArcade = meta.mode === 'arcade' && meta.p1Won && !meta.isBossMatch && (state.arcadeStep + 1 < state.arcadeLadder.length);
+      btnNextArcade.classList.toggle('hidden', !canAdvanceArcade);
+      btnRematch.classList.toggle('hidden', Boolean(meta.isGuest));
+      btnRematch.textContent = meta.mode === 'arcade' && !meta.p1Won ? 'Continuar (Revanche)' : 'Revanche';
+    }, bgm);
+  }
+}
+
+function startOnlineMatch(cfg, role) {
   audio.init();
   audio.menuSelect();
   selectScreen.classList.add('hidden');
@@ -361,15 +463,120 @@ function startFight() {
   btnBack.classList.remove('hidden');
   matchOverBar.classList.add('hidden');
   btnNextArcade.classList.add('hidden');
+  trainingBar.classList.add('hidden');
+  btnRematch.classList.remove('hidden');
 
-  if (!engine) {
-    engine = new GameEngine(canvas, audio, assets, (winner, meta = {}) => {
-      matchOverBar.classList.remove('hidden');
-      const canAdvanceArcade = meta.mode === 'arcade' && meta.p1Won && !meta.isBossMatch && (state.arcadeStep + 1 < state.arcadeLadder.length);
-      btnNextArcade.classList.toggle('hidden', !canAdvanceArcade);
-      btnRematch.textContent = meta.mode === 'arcade' && !meta.p1Won ? 'Continuar (Revanche)' : 'Revanche';
-    }, bgm);
+  ensureEngine();
+  const is3v3 = cfg.onlineFormat === 'team3v3';
+  engine.netPingMs = net ? net.pingMs : 0;
+  engine.startMatch({
+    p1Config: ROSTER[cfg.p1Index],
+    p2Config: ROSTER[cfg.p2Index],
+    p1TeamConfigs: is3v3 ? cfg.p1Team.map((i) => ROSTER[i]) : null,
+    p2TeamConfigs: is3v3 ? cfg.p2Team.map((i) => ROSTER[i]) : null,
+    mode: is3v3 ? 'team3v3' : 'pvp',
+    stageIndex: cfg.stageIndex,
+    brutalEnabled: cfg.brutalEnabled,
+    netRole: role,
+    netSend: (payload) => net && net.send(payload),
+  });
+  bgm.setDucked(false);
+  bgm.play(engine.stage.id);
+  canvas.focus();
+}
+
+function initOnlineClient() {
+  net = new OnlineClient({
+    onStatus: (msg, cls) => {
+      setOnlineStatus(msg, cls);
+      updateOnlinePanelUI();
+    },
+    onPing: (ms) => {
+      if (engine) engine.netPingMs = ms;
+      if (net && net.connected && !selectScreen.classList.contains('hidden')) {
+        setOnlineStatus(`● Conectado na sala ${net.roomCode}! (PING ${ms}ms)`, 'ok');
+      }
+    },
+    onPeerConnected: (role) => {
+      audio.init();
+      audio.menuSelect();
+      if (role === 'host') {
+        syncOnlineLobby();
+      } else {
+        syncOnlineLobby();
+      }
+      updateSelectUI();
+    },
+    onPeerDisconnected: () => {
+      if (engine && engine.netRole) {
+        returnToSelect(false);
+      }
+      updateSelectUI();
+    },
+    onMessage: (msg) => {
+      if (msg.type === 'lobby') {
+        state.p1Index = msg.p1Index;
+        if (Array.isArray(msg.p1Team)) state.p1Team = msg.p1Team;
+        state.stageIndex = msg.stageIndex;
+        state.onlineFormat = msg.onlineFormat || '1v1';
+        state.brutalEnabled = Boolean(msg.brutalEnabled);
+        updateSelectUI();
+      } else if (msg.type === 'guestPick') {
+        state.p2Index = msg.p2Index;
+        if (Array.isArray(msg.p2Team)) state.p2Team = msg.p2Team;
+        updateSelectUI();
+      } else if (msg.type === 'start') {
+        state.p1Index = msg.p1Index;
+        state.p2Index = msg.p2Index;
+        if (Array.isArray(msg.p1Team)) state.p1Team = msg.p1Team;
+        if (Array.isArray(msg.p2Team)) state.p2Team = msg.p2Team;
+        state.stageIndex = msg.stageIndex;
+        state.onlineFormat = msg.onlineFormat || '1v1';
+        state.brutalEnabled = Boolean(msg.brutalEnabled);
+        startOnlineMatch(msg, 'guest');
+      } else if (msg.type === 'input') {
+        if (engine && engine.netRole === 'host') {
+          engine.remoteInput = msg.keys || {};
+        }
+      } else if (msg.type === 'state') {
+        if (engine && engine.netRole === 'guest') {
+          engine.applyNetSnapshot(msg);
+        }
+      } else if (msg.type === 'backToSelect') {
+        returnToSelect(false);
+      }
+    },
+  });
+}
+
+function startFight() {
+  if (state.mode === 'online') {
+    if (!net || !net.connected || net.role !== 'host') return;
+    const cfg = {
+      type: 'start',
+      p1Index: state.p1Index,
+      p2Index: state.p2Index,
+      p1Team: state.p1Team,
+      p2Team: state.p2Team,
+      stageIndex: state.stageIndex,
+      onlineFormat: state.onlineFormat,
+      brutalEnabled: state.brutalEnabled,
+    };
+    net.send(cfg);
+    startOnlineMatch(cfg, 'host');
+    return;
   }
+
+  audio.init();
+  audio.menuSelect();
+  selectScreen.classList.add('hidden');
+  arenaScreen.classList.remove('hidden');
+  btnBack.classList.remove('hidden');
+  matchOverBar.classList.add('hidden');
+  btnNextArcade.classList.add('hidden');
+  btnRematch.classList.remove('hidden');
+
+  ensureEngine();
 
   if (state.mode === 'arcade') {
     const others = ROSTER.map((_, i) => i).filter((i) => i !== state.p1Index);
@@ -404,7 +611,10 @@ function startFight() {
   canvas.focus();
 }
 
-function returnToSelect() {
+function returnToSelect(notifyPeer = true) {
+  if (notifyPeer && net && net.connected && engine && engine.netRole) {
+    net.send({ type: 'backToSelect' });
+  }
   if (engine) engine.stop();
   arenaScreen.classList.add('hidden');
   selectScreen.classList.remove('hidden');
@@ -414,6 +624,7 @@ function returnToSelect() {
   trainingBar.classList.add('hidden');
   bgm.setDucked(false);
   bgm.play('select');
+  updateSelectUI();
 }
 
 function bindUI() {
@@ -432,6 +643,54 @@ function bindUI() {
       document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b === btn));
       updateSelectUI();
     });
+  });
+
+  document.querySelectorAll('[data-online-fmt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      state.onlineFormat = btn.dataset.onlineFmt;
+      document.querySelectorAll('[data-online-fmt]').forEach((b) => b.classList.toggle('active', b === btn));
+      syncOnlineLobby();
+      updateSelectUI();
+    });
+  });
+
+  btnCreateRoom.addEventListener('click', () => {
+    audio.init(); audio.menuSelect();
+    net.createRoom();
+    updateSelectUI();
+  });
+
+  btnJoinRoom.addEventListener('click', () => {
+    audio.init(); audio.menuSelect();
+    net.joinRoom(inputRoomCode.value);
+    updateSelectUI();
+  });
+
+  inputRoomCode.addEventListener('keydown', (e) => {
+    if (e.code === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      btnJoinRoom.click();
+    }
+  });
+
+  btnCopyLink.addEventListener('click', () => {
+    if (!net || !net.roomCode) return;
+    const url = `${location.origin}${location.pathname}?room=${net.roomCode}`;
+    navigator.clipboard?.writeText(url).then(() => {
+      btnCopyLink.textContent = 'Link Copiado!';
+      setTimeout(() => { btnCopyLink.textContent = 'Copiar Link'; }, 1800);
+    }).catch(() => {
+      setOnlineStatus(`Envie este link: ${url}`, 'wait');
+    });
+  });
+
+  btnLeaveRoom.addEventListener('click', () => {
+    audio.init(); audio.menuMove();
+    net.disconnect();
+    setOnlineStatus('Desconectado. Crie ou entre em uma sala.', '');
+    updateSelectUI();
   });
 
   document.querySelectorAll('[data-team-opp]').forEach((btn) => {
@@ -456,6 +715,7 @@ function bindUI() {
       audio.init(); audio.menuMove();
       state.stageIndex = btn.dataset.stage === 'auto' ? 'auto' : Number(btn.dataset.stage);
       document.querySelectorAll('[data-stage]').forEach((b) => b.classList.toggle('active', b === btn));
+      syncOnlineLobby();
     });
   });
 
@@ -478,8 +738,8 @@ function bindUI() {
       startFight();
     }
   });
-  btnBack.addEventListener('click', returnToSelect);
-  btnSelectAgain.addEventListener('click', returnToSelect);
+  btnBack.addEventListener('click', () => returnToSelect(true));
+  btnSelectAgain.addEventListener('click', () => returnToSelect(true));
 
   // Training Mode live overlay buttons
   btnHitboxes.addEventListener('click', () => {
@@ -514,6 +774,7 @@ function bindUI() {
     state.brutalEnabled = !state.brutalEnabled;
     if (engine) engine.brutalEnabled = state.brutalEnabled;
     btnBrutal.textContent = state.brutalEnabled ? 'Brutal: ON' : 'Brutal: OFF';
+    syncOnlineLobby();
   });
 
   btnBgm.addEventListener('click', () => {
@@ -566,7 +827,7 @@ function bindUI() {
   btnCloseMoves.addEventListener('click', () => movesDialog.close());
 
   window.addEventListener('keydown', (e) => {
-    if (!selectScreen.classList.contains('hidden') && !movesDialog.open) {
+    if (!selectScreen.classList.contains('hidden') && !movesDialog.open && document.activeElement !== inputRoomCode) {
       if (e.code === 'Enter') {
         e.preventDefault();
         startFight();
@@ -576,11 +837,21 @@ function bindUI() {
 }
 
 async function boot() {
+  initOnlineClient();
   bindUI();
   buildMovesDialog();
   try {
     await loadAllAssets();
     updateSelectUI();
+    // Auto-join room if opened via shared ?room=XXXX link!
+    const roomParam = new URLSearchParams(location.search).get('room');
+    if (roomParam) {
+      state.mode = 'online';
+      document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'online'));
+      inputRoomCode.value = roomParam.toUpperCase();
+      updateSelectUI();
+      setTimeout(() => net.joinRoom(roomParam), 350);
+    }
   } catch (err) {
     console.error('Erro ao carregar sprites:', err);
     p1Preview.innerHTML = `<div style="color:#f87171;padding:12px">Erro ao carregar sprites. Execute via servidor local ou abra a versão standalone.</div>`;

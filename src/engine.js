@@ -1,5 +1,5 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=28';
+import { Fighter } from './fighter.js?v=29';
 import { FighterAI } from './ai.js';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -7,10 +7,21 @@ export class GameEngine {
   constructor(canvas, audio, assets, onMatchEnd, bgm = null) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this._rawAudio = audio;
     this.audio = audio;
     this.bgm = bgm;
     this.assets = assets; // { sprites: { id: { data, img } }, portraits: { id: img }, stages: { id: img } }
     this.onMatchEnd = onMatchEnd;
+
+    this.netRole = null; // 'host' | 'guest' | null
+    this.netSend = null;
+    this.netPingMs = 0;
+    this.remoteInput = {};
+    this._netEvents = [];
+    this._netTick = 0;
+    this._lastGuestInputStr = '';
+    this._guestInputTimer = 0;
+    this._guestMatchEndSent = false;
 
     this.width = 960;
     this.height = 540;
@@ -109,6 +120,8 @@ export class GameEngine {
     isBoss = false,
     showHitboxes = false,
     dummyMode = 'stand',
+    netRole = null,
+    netSend = null,
   }) {
     this.mode = mode;
     this.difficulty = difficulty;
@@ -119,6 +132,37 @@ export class GameEngine {
     this.arcadeStage = arcadeStage;
     this.arcadeTotal = arcadeTotal;
     this.isBossMatch = isBoss;
+
+    this.netRole = netRole;
+    this.netSend = netSend;
+    this.remoteInput = {};
+    this._netEvents = [];
+    this._netTick = 0;
+    this._lastGuestInputStr = '';
+    this._guestInputTimer = 0;
+    this._guestMatchEndSent = false;
+
+    if (netRole === 'host') {
+      const SYNC_SFX = new Set([
+        'hitLight', 'hitHeavy', 'block', 'parry', 'whoosh', 'special', 'superFlash',
+        'ko', 'visceralExplosion', 'win', 'roundStart', 'dash', 'jump',
+        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit',
+      ]);
+      this.audio = new Proxy(this._rawAudio, {
+        get: (target, prop) => {
+          const val = target[prop];
+          if (typeof val === 'function' && SYNC_SFX.has(prop)) {
+            return (...args) => {
+              this._netEvents.push({ k: 'sfx', m: prop });
+              return val.apply(target, args);
+            };
+          }
+          return typeof val === 'function' ? val.bind(target) : val;
+        },
+      });
+    } else {
+      this.audio = this._rawAudio;
+    }
 
     this.p1Team = mode === 'team3v3' && p1TeamConfigs ? p1TeamConfigs : null;
     this.p2Team = mode === 'team3v3' && p2TeamConfigs ? p2TeamConfigs : null;
@@ -135,7 +179,7 @@ export class GameEngine {
       this.stage = STAGES[Number(stageIndex) % STAGES.length] || STAGES[0];
     }
 
-    const useAI = mode === 'cpu' || mode === 'arcade' || (mode === 'team3v3' && teamOpponent === 'cpu');
+    const useAI = !netRole && (mode === 'cpu' || mode === 'arcade' || (mode === 'team3v3' && teamOpponent === 'cpu'));
     this.ai = useAI ? new FighterAI(difficulty) : (mode === 'training' ? new FighterAI('normal') : null);
 
     this.p1 = this._createFighter(1, activeP1, 420, 1, false);
@@ -217,6 +261,9 @@ export class GameEngine {
   }
 
   spawnFloatingText(x, y, text, color = '#93c5fd') {
+    if (this.netRole === 'host') {
+      this._netEvents.push({ k: 'ft', x: Math.round(x), y: Math.round(y), text, color });
+    }
     this.floatingTexts.push({
       x,
       y: this.stage.floorY + y,
@@ -228,6 +275,9 @@ export class GameEngine {
   }
 
   triggerSuperFlash(fighter, moveName) {
+    if (this.netRole === 'host') {
+      this._netEvents.push({ k: 'sf', name: moveName, color: fighter.config.accent });
+    }
     this.superFlash = {
       timer: 0.42,
       name: moveName,
@@ -270,6 +320,9 @@ export class GameEngine {
   }
 
   spawnSparks(x, y, color, count = 12, isBlock = false) {
+    if (this.netRole === 'host') {
+      this._netEvents.push({ k: 'sp', x: Math.round(x), y: Math.round(y), color, count, ring: isBlock ? 1 : 0 });
+    }
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const spd = (isBlock ? 120 : 180) + Math.random() * 280;
@@ -286,6 +339,9 @@ export class GameEngine {
   }
 
   spawnHitSplashes(x, y, dir, damage) {
+    if (this.netRole === 'host') {
+      this._netEvents.push({ k: 'hs', x: Math.round(x), y: Math.round(y), dir, dmg: Math.round(damage) });
+    }
     const fx = this.assets.hitFx;
     if (!fx || !fx.data || !fx.img) return;
 
@@ -342,6 +398,9 @@ export class GameEngine {
   }
 
   spawnGroundSlam(x, isSuper = false) {
+    if (this.netRole === 'host') {
+      this._netEvents.push({ k: 'gs', x: Math.round(x), s: isSuper ? 1 : 0 });
+    }
     this.shake = Math.max(this.shake, isSuper ? 26 : 13);
     if (isSuper) {
       this.audio.ko();
@@ -407,6 +466,9 @@ export class GameEngine {
   }
 
   spawnVisceralExplosion(x, y, dir) {
+    if (this.netRole === 'host') {
+      this._netEvents.push({ k: 've', x: Math.round(x), y: Math.round(y), dir });
+    }
     const gore = this.assets.goreFx;
     if (!gore || !gore.data || !gore.img) return;
 
@@ -521,6 +583,7 @@ export class GameEngine {
       this.spawnVisceralExplosion(loser.x, loser.y - 82, winner.facing);
       this.audio.visceralExplosion();
       if (isFinalMatchKO) {
+        if (this.netRole === 'host') this._netEvents.push({ k: 'superKoSfx' });
         this.audio.playCustomSuperKO(
           () => this.bgm && this.bgm.fadeOutAndPause(450),
           () => this.bgm && this.bgm.resumeWithFadeIn(650)
@@ -608,6 +671,30 @@ export class GameEngine {
       return;
     }
 
+    // Online Guest mode: send local P1 keys to Host, render smoothly between state snapshots!
+    if (this.netRole === 'guest') {
+      const myIn = this._readP1Input();
+      const s = JSON.stringify(myIn);
+      this._guestInputTimer += dt;
+      if (s !== this._lastGuestInputStr || this._guestInputTimer >= 0.05) {
+        this._lastGuestInputStr = s;
+        this._guestInputTimer = 0;
+        if (this.netSend) this.netSend({ type: 'input', keys: myIn });
+      }
+      if (this.dramaticKoTimer > 0) {
+        this.dramaticKoTimer = Math.max(0, this.dramaticKoTimer - dt);
+        this.dramaticZoom += (1.28 - this.dramaticZoom) * Math.min(1, dt * 11);
+      } else if (this.dramaticZoom > 1.001) {
+        this.dramaticZoom += (1 - this.dramaticZoom) * Math.min(1, dt * 5);
+        if (this.dramaticZoom < 1.002) this.dramaticZoom = 1;
+      }
+      const vfxDt = this.dramaticKoTimer > 0 ? dt * 0.24 : dt;
+      this.p1.animTime += vfxDt;
+      this.p2.animTime += vfxDt;
+      this._updateParticles(vfxDt);
+      return;
+    }
+
     // Dramatic Final K.O. Slow-Motion + Camera Zoom!
     let simDt = dt;
     if (this.dramaticKoTimer > 0) {
@@ -691,7 +778,9 @@ export class GameEngine {
     const in1 = canAct ? this._readP1Input() : {};
     let in2 = {};
     if (canAct) {
-      if (this.mode === 'training') {
+      if (this.netRole === 'host') {
+        in2 = this.remoteInput || {};
+      } else if (this.mode === 'training') {
         if (this.dummyMode === 'cpu' && this.ai) {
           in2 = this.ai.getInput(simDt, this.p2, this.p1);
         } else if (this.dummyMode === 'block') {
@@ -734,6 +823,163 @@ export class GameEngine {
     const midX = (this.p1.x + this.p2.x) / 2;
     const targetCam = Math.max(0, Math.min(this.stageWidth - this.width, midX - this.width / 2));
     this.camX += (targetCam - this.camX) * Math.min(1, simDt * 8);
+
+    // Online Host: broadcast authoritative state snapshot to Guest (~30Hz or immediate on events)
+    if (this.netRole === 'host' && this.netSend) {
+      this._netTick += 1;
+      if (this._netEvents.length > 0 || this._netTick % 2 === 0) {
+        this.netSend(this.getNetSnapshot());
+      }
+    }
+  }
+
+  _packFighter(f) {
+    return {
+      id: f.config.id,
+      x: Math.round(f.x * 10) / 10,
+      y: Math.round(f.y * 10) / 10,
+      f: f.facing,
+      hp: Math.round(f.hp),
+      dhp: Math.round(f.displayHp),
+      pw: Math.round(f.power),
+      w: f.wins,
+      st: f.state,
+      an: f.anim,
+      at: Math.round(f.animTime * 100) / 100,
+      fl: f.flashTimer > 0 ? 1 : 0,
+      pu: Math.round(f.powerUpTimer * 10) / 10,
+      mm: Math.round(f.maxModeTimer * 10) / 10,
+      gm: Math.round(f.guardMeter),
+      cc: f.comboCount,
+      ex: f.exploded ? 1 : 0,
+    };
+  }
+
+  _applyFighter(f, d) {
+    f.x = d.x;
+    f.y = d.y;
+    f.facing = d.f;
+    f.hp = d.hp;
+    f.displayHp = d.dhp;
+    f.power = d.pw;
+    f.wins = d.w;
+    f.state = d.st;
+    f.anim = d.an;
+    f.animTime = d.at;
+    f.flashTimer = d.fl ? 0.1 : 0;
+    f.powerUpTimer = d.pu;
+    f.maxModeTimer = d.mm;
+    f.guardMeter = d.gm;
+    f.comboCount = d.cc;
+    f.exploded = Boolean(d.ex);
+  }
+
+  getNetSnapshot() {
+    const events = this._netEvents;
+    this._netEvents = [];
+    return {
+      type: 'state',
+      ph: this.phase,
+      rd: this.round,
+      rt: Math.round(this.roundTime * 10) / 10,
+      cx: Math.round(this.camX),
+      sh: Math.round(this.shake),
+      cf: Math.round(this.counterFlash * 100) / 100,
+      dk: Math.round(this.dramaticKoTimer * 100) / 100,
+      fx: Math.round(this.dramaticFocusX),
+      fy: Math.round(this.dramaticFocusY),
+      bn: this.banner,
+      t1: this.p1TeamIdx,
+      t2: this.p2TeamIdx,
+      p1: this._packFighter(this.p1),
+      p2: this._packFighter(this.p2),
+      pr: this.projectiles.map((p) => ({
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+        f: p.facing,
+        a: Math.round((p.angle || 0) * 100) / 100,
+        o: p.owner.slot,
+        fk: p.frameKey || null,
+        sp: { anim: p.spec.anim, scale: p.spec.scale, color: p.spec.color, shape: p.spec.shape, spin: p.spec.spin, w: p.spec.w, h: p.spec.h },
+      })),
+      ev: events,
+    };
+  }
+
+  applyNetSnapshot(snap) {
+    if (!snap || this.netRole !== 'guest') return;
+    if (snap.rd !== this.round) {
+      this.round = snap.rd;
+      this.groundRemains = [];
+      this.particles = [];
+      this.groundWaves = [];
+      this.floatingTexts = [];
+    }
+    this.phase = snap.ph;
+    this.roundTime = snap.rt;
+    this.camX = snap.cx;
+    this.shake = snap.sh;
+    this.counterFlash = snap.cf;
+    if (snap.dk > 0 && this.dramaticKoTimer <= 0) {
+      this.dramaticKoTimer = snap.dk;
+      this.dramaticFocusX = snap.fx;
+      this.dramaticFocusY = snap.fy;
+    }
+    this.banner = snap.bn;
+    this.p1TeamIdx = snap.t1;
+    this.p2TeamIdx = snap.t2;
+
+    // Swap fighter sprite if Team 3v3 advanced to next teammate
+    if (this.p1Team && snap.p1.id !== this.p1.config.id) {
+      const cfg = this.p1Team.find((c) => c.id === snap.p1.id);
+      if (cfg) this.p1 = this._createFighter(1, cfg, snap.p1.x, snap.p1.f, false);
+    }
+    if (this.p2Team && snap.p2.id !== this.p2.config.id) {
+      const cfg = this.p2Team.find((c) => c.id === snap.p2.id);
+      if (cfg) this.p2 = this._createFighter(2, cfg, snap.p2.x, snap.p2.f, false);
+    }
+
+    this._applyFighter(this.p1, snap.p1);
+    this._applyFighter(this.p2, snap.p2);
+
+    this.projectiles = (snap.pr || []).map((p) => ({
+      x: p.x,
+      y: p.y,
+      facing: p.f,
+      angle: p.a,
+      owner: p.o === 1 ? this.p1 : this.p2,
+      frameKey: p.fk,
+      spec: p.sp,
+    }));
+
+    // Replay synced SFX & VFX events
+    for (const ev of (snap.ev || [])) {
+      if (ev.k === 'sfx' && typeof this._rawAudio[ev.m] === 'function') {
+        this._rawAudio[ev.m]();
+      } else if (ev.k === 'ft') {
+        this.spawnFloatingText(ev.x, ev.y, ev.text, ev.color);
+      } else if (ev.k === 'sf') {
+        this.superFlash = { timer: 0.42, name: ev.name, color: ev.color };
+      } else if (ev.k === 'sp') {
+        this.spawnSparks(ev.x, ev.y, ev.color, ev.count, Boolean(ev.ring));
+      } else if (ev.k === 'hs') {
+        this.spawnHitSplashes(ev.x, ev.y, ev.dir, ev.dmg);
+      } else if (ev.k === 'gs') {
+        this.spawnGroundSlam(ev.x, Boolean(ev.s));
+      } else if (ev.k === 've') {
+        this.spawnVisceralExplosion(ev.x, ev.y, ev.dir);
+      } else if (ev.k === 'superKoSfx') {
+        this._rawAudio.playCustomSuperKO(
+          () => this.bgm && this.bgm.fadeOutAndPause(450),
+          () => this.bgm && this.bgm.resumeWithFadeIn(650)
+        );
+      }
+    }
+
+    if (this.phase === 'match_end' && !this._guestMatchEndSent) {
+      this._guestMatchEndSent = true;
+      if (this.onMatchEnd) this.onMatchEnd(this.p1.wins >= 2 ? this.p1 : this.p2, { mode: this.mode, isGuest: true });
+    }
   }
 
   _rectsOverlap(a, b) {
@@ -1292,6 +1538,17 @@ export class GameEngine {
     // KOF Power Gauges at bottom
     this._drawPowerBar(ctx, 28, this.height - 34, 240, 14, this.p1, false);
     this._drawPowerBar(ctx, this.width - 28 - 240, this.height - 34, 240, 14, this.p2, true);
+
+    // Online Ping badge at bottom-center
+    if (this.netRole) {
+      ctx.save();
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = this.netPingMs > 140 ? '#f97316' : '#4ade80';
+      const roleTag = this.netRole === 'host' ? 'HOST (P1)' : 'GUEST (P2)';
+      ctx.fillText(`● ONLINE ${roleTag} · PING ${this.netPingMs || '--'}ms`, this.width / 2, this.height - 16);
+      ctx.restore();
+    }
 
     // Combo counters
     if (this.p1.comboCount >= 2) {

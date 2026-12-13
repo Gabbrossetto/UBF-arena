@@ -601,3 +601,63 @@ body {
   font-weight: 700;
   color: var(--gold);
 }
+
+/* ONLINE P2P LOBBY PANEL */
+.online-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  background: linear-gradient(90deg, rgba(14, 116, 144, 0.22), rgba(15, 23, 42, 0.92));
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 8px;
+  margin-top: 4px;
+}
+.online-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.room-code-badge {
+  font-family: monospace;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #fde047;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid #facc15;
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+.join-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.room-input {
+  width: 118px;
+  background: #0d1017;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  color: #f8fafc;
+  font-family: monospace;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 5px 8px;
+  text-transform: uppercase;
+}
+.room-input:focus {
+  outline: none;
+  border-color: #38bdf8;
+}
+.online-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: #93c5fd;
+}
+.online-status.ok { color: #4ade80; }
+.online-status.wait { color: #fde047; }
+.online-status.error { color: #f87171; }

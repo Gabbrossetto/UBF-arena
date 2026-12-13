@@ -6,7 +6,8 @@
   <title>KOF ARENA — Jogo de Luta Arcade</title>
   <meta name="description" content="Jogo de luta 2D leve estilo King of Fighters com sprites customizados, especiais, super ataques e modos 1P vs CPU e 1P vs 2P." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f131b'/><text x='16' y='23' font-family='sans-serif' font-weight='900' font-size='18' text-anchor='middle' fill='%23f5b922'>KO</text></svg>" />
-  <link rel="stylesheet" href="styles.css?v=28" />
+  <link rel="stylesheet" href="styles.css?v=29" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
   <div class="cabinet-shell">
@@ -39,6 +40,7 @@
             <button class="seg-btn" data-mode="team3v3" type="button">TIME 3v3</button>
             <button class="seg-btn" data-mode="arcade" type="button">ARCADE</button>
             <button class="seg-btn" data-mode="training" type="button">TREINO</button>
+            <button class="seg-btn" data-mode="online" type="button">🌐 ONLINE</button>
           </div>
           <div class="mode-group hidden" id="team-opp-group" role="group" aria-label="Oponente 3v3">
             <button class="seg-btn active" data-team-opp="cpu" type="button">VS CPU</button>
@@ -59,6 +61,25 @@
             <button class="seg-btn" data-stage="5" type="button">Market</button>
             <button class="seg-btn" data-stage="6" type="button">RBS Tratores</button>
           </div>
+        </div>
+
+        <!-- ONLINE P2P LOBBY PANEL -->
+        <div id="online-panel" class="online-panel hidden">
+          <div class="online-row">
+            <div class="mode-group" id="online-fmt-group" role="group" aria-label="Formato Online">
+              <button class="seg-btn active" data-online-fmt="1v1" type="button">1v1</button>
+              <button class="seg-btn" data-online-fmt="team3v3" type="button">3v3</button>
+            </div>
+            <button id="btn-create-room" class="arcade-btn primary" type="button">Criar Sala</button>
+            <span id="room-code-badge" class="room-code-badge hidden"></span>
+            <button id="btn-copy-link" class="arcade-btn ghost hidden" type="button">Copiar Link</button>
+            <div class="join-box" id="join-box">
+              <input id="input-room-code" class="room-input" type="text" maxlength="8" placeholder="Código (ex: A7K2)" />
+              <button id="btn-join-room" class="arcade-btn ghost" type="button">Entrar</button>
+            </div>
+            <button id="btn-leave-room" class="arcade-btn danger hidden" type="button">Sair</button>
+          </div>
+          <div id="online-status" class="online-status">Crie uma sala ou digite o código do seu amigo — os dois usam W A S D + J K L U I O Q!</div>
         </div>
 
         <div class="matchup-preview">
@@ -121,6 +142,6 @@
     <div id="moves-content" class="moves-grid"></div>
   </dialog>
 
-  <script type="module" src="src/main.js?v=28"></script>
+  <script type="module" src="src/main.js?v=29"></script>
 </body>
 </html>

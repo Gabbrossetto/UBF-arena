@@ -86,7 +86,7 @@ def build():
     with open(os.path.join(ROOT, "styles.css")) as f:
         css = f.read()
 
-    js_order = ["audio.js", "bgm.js", "roster.js", "stage.js", "fighter.js", "ai.js", "engine.js", "main.js"]
+    js_order = ["audio.js", "bgm.js", "roster.js", "stage.js", "fighter.js", "ai.js", "engine.js", "net.js", "main.js"]
     bundled_js_parts = [f"window.__EMBEDDED_ASSETS__ = {json.dumps(embedded)};"]
     for jf in js_order:
         with open(os.path.join(ROOT, "src", jf)) as f:
