@@ -1,19 +1,26 @@
-import { ROSTER } from './roster.js?v=25';
-import { STAGES } from './stage.js?v=25';
-import { ArcadeAudio } from './audio.js?v=25';
-import { ChiptuneBGM } from './bgm.js?v=25';
-import { GameEngine } from './engine.js?v=25';
+import { ROSTER } from './roster.js?v=26';
+import { STAGES } from './stage.js?v=26';
+import { ArcadeAudio } from './audio.js?v=26';
+import { ChiptuneBGM } from './bgm.js?v=26';
+import { GameEngine } from './engine.js?v=26';
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
 const state = {
-  mode: 'cpu',
+  mode: 'cpu',         // 'cpu' | 'pvp' | 'team3v3' | 'arcade' | 'training'
+  teamOpponent: 'cpu', // 'cpu' | 'pvp'
   difficulty: 'normal',
   stageIndex: 'auto',
   p1Index: 0,
   p2Index: 1,
+  p1Team: [0, 1, 2],
+  p2Team: [3, 4, 5],
   pickTarget: 1, // 1 or 2
   brutalEnabled: true,
+  showHitboxes: false,
+  dummyMode: 'stand', // 'stand' | 'block' | 'cpu'
+  arcadeLadder: [],
+  arcadeStep: 0,
 };
 
 const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null, goreFx: null };
@@ -25,9 +32,13 @@ const arenaScreen = document.getElementById('arena-screen');
 const rosterGrid = document.getElementById('roster-grid');
 const p1Preview = document.getElementById('p1-preview');
 const p2Preview = document.getElementById('p2-preview');
+const pickHint = document.getElementById('pick-hint');
+const pickTargetRow = document.getElementById('pick-target-row');
 const targetP1Btn = document.getElementById('target-p1');
 const targetP2Btn = document.getElementById('target-p2');
+const teamOppGroup = document.getElementById('team-opp-group');
 const diffGroup = document.getElementById('diff-group');
+const stageGroup = document.getElementById('stage-group');
 const btnFight = document.getElementById('btn-fight');
 const btnBack = document.getElementById('btn-back');
 const btnBrutal = document.getElementById('btn-brutal');
@@ -38,8 +49,13 @@ const movesDialog = document.getElementById('moves-dialog');
 const btnCloseMoves = document.getElementById('btn-close-moves');
 const movesContent = document.getElementById('moves-content');
 const matchOverBar = document.getElementById('match-over-bar');
+const btnNextArcade = document.getElementById('btn-next-arcade');
 const btnRematch = document.getElementById('btn-rematch');
 const btnSelectAgain = document.getElementById('btn-select-again');
+const trainingBar = document.getElementById('training-bar');
+const btnHitboxes = document.getElementById('btn-hitboxes');
+const btnDummy = document.getElementById('btn-dummy');
+const btnResetPos = document.getElementById('btn-reset-pos');
 const canvas = document.getElementById('game-canvas');
 
 function loadImage(src) {
@@ -52,7 +68,6 @@ function loadImage(src) {
 }
 
 async function loadAllAssets() {
-  // Support both modular file fetch and embedded inline bundle (window.__EMBEDDED_ASSETS__)
   const embedded = window.__EMBEDDED_ASSETS__ || null;
 
   const charPromises = ROSTER.map(async (char) => {
@@ -65,9 +80,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=25`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=25`),
-        loadImage(`assets/portraits/${char.id}.png?v=25`),
+        fetch(`assets/sprites/${char.id}.json?v=26`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=26`),
+        loadImage(`assets/portraits/${char.id}.png?v=26`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -75,7 +90,7 @@ async function loadAllAssets() {
   });
 
   const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=25`;
+    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=26`;
     assets.stages[st.id] = await loadImage(src);
   });
 
@@ -85,8 +100,8 @@ async function loadAllAssets() {
       assets.hitFx = { data: embedded.hitFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/hit_fx.json?v=25').then((r) => r.json()),
-        loadImage('assets/fx/hit_fx.png?v=25'),
+        fetch('assets/fx/hit_fx.json?v=26').then((r) => r.json()),
+        loadImage('assets/fx/hit_fx.png?v=26'),
       ]);
       assets.hitFx = { data, img };
     }
@@ -98,8 +113,8 @@ async function loadAllAssets() {
       assets.goreFx = { data: embedded.goreFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/gore_fx.json?v=25').then((r) => r.json()),
-        loadImage('assets/fx/gore_fx.png?v=25'),
+        fetch('assets/fx/gore_fx.json?v=26').then((r) => r.json()),
+        loadImage('assets/fx/gore_fx.png?v=26'),
       ]);
       assets.goreFx = { data, img };
     }
@@ -114,8 +129,44 @@ function getPortraitSrc(id) {
     : `assets/portraits/${id}.png`;
 }
 
+function renderTeamPreview(el, teamIndices, slot) {
+  const lead = ROSTER[teamIndices[0]];
+  const slotLabel = slot === 1 ? 'TIME PLAYER 1 (3v3)' : (state.teamOpponent === 'cpu' ? 'TIME CPU (3v3)' : 'TIME PLAYER 2 (3v3)');
+  const chips = teamIndices.map((rIdx, pos) => {
+    const c = ROSTER[rIdx];
+    return `<span class="team-chip"><span class="ord">#${pos + 1}</span><img src="${getPortraitSrc(c.id)}" alt="${c.name}" />${c.name.split(' ')[0]}</span>`;
+  }).join('');
+  el.innerHTML = `
+    <img class="preview-portrait" src="${getPortraitSrc(lead.id)}" alt="${lead.name}" />
+    <div class="preview-info">
+      <div class="preview-slot ${slot === 1 ? 'p1' : 'p2'}">${slotLabel}</div>
+      <div class="preview-name" style="color:${lead.accent}">${lead.name}</div>
+      <div class="preview-sub">Ordem de entrada (vencedor recupera +30% HP)</div>
+      <div class="team-strip">${chips}</div>
+    </div>
+  `;
+}
+
+function renderArcadeTowerPreview(el) {
+  const opponents = ROSTER.filter((_, idx) => idx !== state.p1Index);
+  const boss = opponents[opponents.length - 1];
+  el.innerHTML = `
+    <img class="preview-portrait" src="${getPortraitSrc(boss.id)}" alt="${boss.name}" />
+    <div class="preview-info">
+      <div class="preview-slot p2">TORRE ARCADE · ${opponents.length} LUTAS</div>
+      <div class="preview-name" style="color:#e879f9">CHEFÃO FINAL</div>
+      <div class="preview-sub">Dificuldade crescente · Boss com +35% HP &amp; Aura</div>
+      <div class="preview-specials">
+        <div>Enfrente os outros ${opponents.length} lutadores em sequência até zerar o torneio!</div>
+      </div>
+    </div>
+  `;
+}
+
 function renderPreview(el, char, slot) {
-  const slotLabel = slot === 1 ? 'PLAYER 1' : (state.mode === 'cpu' ? 'CPU' : 'PLAYER 2');
+  const slotLabel = slot === 1
+    ? 'PLAYER 1'
+    : (state.mode === 'training' ? 'BONECO DE TREINO' : (state.mode === 'cpu' ? 'CPU' : 'PLAYER 2'));
   el.innerHTML = `
     <img class="preview-portrait" src="${getPortraitSrc(char.id)}" alt="${char.name}" />
     <div class="preview-info">
@@ -130,11 +181,29 @@ function renderPreview(el, char, slot) {
   `;
 }
 
+function addFighterToTeam(teamKey, idx) {
+  const team = state[teamKey];
+  const existing = team.indexOf(idx);
+  if (existing !== -1) {
+    // Move clicked fighter to #1 lead slot so player can reorder easily!
+    team.splice(existing, 1);
+    team.unshift(idx);
+  } else {
+    team.shift();
+    team.push(idx);
+  }
+}
+
 function renderRoster() {
   rosterGrid.innerHTML = '';
   ROSTER.forEach((char, idx) => {
-    const isP1 = idx === state.p1Index;
-    const isP2 = idx === state.p2Index;
+    const is3v3 = state.mode === 'team3v3';
+    const isArcade = state.mode === 'arcade';
+    const p1Pos = is3v3 ? state.p1Team.indexOf(idx) : (idx === state.p1Index ? 0 : -1);
+    const p2Pos = isArcade ? -1 : (is3v3 ? state.p2Team.indexOf(idx) : (idx === state.p2Index ? 0 : -1));
+    const isP1 = p1Pos !== -1;
+    const isP2 = p2Pos !== -1;
+
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'roster-card';
@@ -142,10 +211,14 @@ function renderRoster() {
     else if (isP1) card.classList.add('selected-p1');
     else if (isP2) card.classList.add('selected-p2');
 
+    const p1Tag = isP1 ? `<span class="badge-p1">${is3v3 ? `P1 #${p1Pos + 1}` : 'P1'}</span>` : '';
+    const p2Label = is3v3 ? (state.teamOpponent === 'cpu' ? `C #${p2Pos + 1}` : `P2 #${p2Pos + 1}`) : (state.mode === 'cpu' ? 'CPU' : (state.mode === 'training' ? 'BOT' : 'P2'));
+    const p2Tag = isP2 ? `<span class="badge-p2">${p2Label}</span>` : '';
+
     card.innerHTML = `
       <div class="card-badges">
-        <span>${isP1 ? '<span class="badge-p1">P1</span>' : ''}</span>
-        <span>${isP2 ? `<span class="badge-p2">${state.mode === 'cpu' ? 'CPU' : 'P2'}</span>` : ''}</span>
+        <span>${p1Tag}</span>
+        <span>${p2Tag}</span>
       </div>
       <img src="${getPortraitSrc(char.id)}" alt="${char.name}" />
       <span class="card-name">${char.name}</span>
@@ -154,7 +227,9 @@ function renderRoster() {
     card.addEventListener('click', () => {
       audio.init();
       audio.menuSelect();
-      if (state.pickTarget === 1) {
+      if (is3v3) {
+        addFighterToTeam(state.pickTarget === 1 ? 'p1Team' : 'p2Team', idx);
+      } else if (isArcade || state.pickTarget === 1) {
         state.p1Index = idx;
       } else {
         state.p2Index = idx;
@@ -164,9 +239,11 @@ function renderRoster() {
 
     card.addEventListener('contextmenu', (e) => {
       e.preventDefault();
+      if (isArcade) return;
       audio.init();
       audio.menuSelect();
-      state.p2Index = idx;
+      if (is3v3) addFighterToTeam('p2Team', idx);
+      else state.p2Index = idx;
       updateSelectUI();
     });
 
@@ -175,18 +252,47 @@ function renderRoster() {
 }
 
 function updateSelectUI() {
-  renderPreview(p1Preview, ROSTER[state.p1Index], 1);
-  renderPreview(p2Preview, ROSTER[state.p2Index], 2);
+  const is3v3 = state.mode === 'team3v3';
+  const isArcade = state.mode === 'arcade';
+  const isTraining = state.mode === 'training';
+
+  if (is3v3) {
+    renderTeamPreview(p1Preview, state.p1Team, 1);
+    renderTeamPreview(p2Preview, state.p2Team, 2);
+  } else if (isArcade) {
+    renderPreview(p1Preview, ROSTER[state.p1Index], 1);
+    renderArcadeTowerPreview(p2Preview);
+  } else {
+    renderPreview(p1Preview, ROSTER[state.p1Index], 1);
+    renderPreview(p2Preview, ROSTER[state.p2Index], 2);
+  }
   renderRoster();
+
+  teamOppGroup.classList.toggle('hidden', !is3v3);
+  const showDiff = state.mode === 'cpu' || (is3v3 && state.teamOpponent === 'cpu');
+  diffGroup.classList.toggle('hidden', !showDiff);
+  stageGroup.classList.toggle('hidden', isArcade);
+  pickTargetRow.classList.toggle('hidden', isArcade);
+
+  if (is3v3) {
+    pickHint.textContent = 'TIME 3v3: Clique para montar seu trio (clique num escolhido para colocá-lo como #1). Botão direito monta o Time 2.';
+  } else if (isArcade) {
+    pickHint.textContent = 'MODO ARCADE: Escolha seu lutador e enfrente toda a torre até o Chefão Final!';
+  } else if (isTraining) {
+    pickHint.textContent = 'MODO TREINO: Power infinito, vida regenerando e Hitboxes/Hurtboxes opcionais na tela!';
+  } else {
+    pickHint.textContent = 'Escolha P1 (clique esquerdo) e P2 (clique direito ou alterne abaixo)';
+  }
 
   targetP1Btn.className = `target-pill ${state.pickTarget === 1 ? 'active-p1' : ''}`;
   targetP2Btn.className = `target-pill ${state.pickTarget === 2 ? 'active-p2' : ''}`;
-  targetP1Btn.textContent = state.pickTarget === 1 ? 'Selecionando: P1' : 'Escolher P1';
+  targetP1Btn.textContent = state.pickTarget === 1 ? (is3v3 ? 'Montando: Time P1' : 'Selecionando: P1') : (is3v3 ? 'Montar Time P1' : 'Escolher P1');
+  const p2Name = isTraining ? 'Boneco' : ((state.mode === 'cpu' || (is3v3 && state.teamOpponent === 'cpu')) ? 'CPU' : 'P2');
   targetP2Btn.textContent = state.pickTarget === 2
-    ? `Selecionando: ${state.mode === 'cpu' ? 'CPU' : 'P2'}`
-    : `Escolher ${state.mode === 'cpu' ? 'CPU' : 'P2'}`;
+    ? (is3v3 ? `Montando: Time ${p2Name}` : `Selecionando: ${p2Name}`)
+    : (is3v3 ? `Montar Time ${p2Name}` : `Escolher ${p2Name}`);
 
-  diffGroup.classList.toggle('hidden', state.mode !== 'cpu');
+  btnFight.textContent = isArcade ? 'INICIAR TORRE ARCADE! (ENTER)' : (isTraining ? 'ENTRAR NO TREINO! (ENTER)' : (is3v3 ? 'INICIAR TIME 3v3! (ENTER)' : 'LUTAR! (ENTER)'));
 }
 
 function buildMovesDialog() {
@@ -217,6 +323,33 @@ function buildMovesDialog() {
   `).join('');
 }
 
+function launchCurrentArcadeMatch() {
+  const oppIdx = state.arcadeLadder[state.arcadeStep];
+  const total = state.arcadeLadder.length;
+  const stageNum = state.arcadeStep + 1;
+  const isBoss = stageNum === total;
+  const diff = stageNum <= 2 ? 'easy' : (stageNum <= 4 ? 'normal' : 'snk');
+
+  matchOverBar.classList.add('hidden');
+  btnNextArcade.classList.add('hidden');
+  trainingBar.classList.add('hidden');
+
+  engine.startMatch({
+    p1Config: ROSTER[state.p1Index],
+    p2Config: ROSTER[oppIdx],
+    mode: 'arcade',
+    difficulty: diff,
+    stageIndex: 'auto',
+    brutalEnabled: state.brutalEnabled,
+    arcadeStage: stageNum,
+    arcadeTotal: total,
+    isBoss,
+  });
+  bgm.setDucked(false);
+  bgm.play(engine.stage.id);
+  canvas.focus();
+}
+
 function startFight() {
   audio.init();
   audio.menuSelect();
@@ -224,20 +357,44 @@ function startFight() {
   arenaScreen.classList.remove('hidden');
   btnBack.classList.remove('hidden');
   matchOverBar.classList.add('hidden');
+  btnNextArcade.classList.add('hidden');
 
   if (!engine) {
-    engine = new GameEngine(canvas, audio, assets, () => {
+    engine = new GameEngine(canvas, audio, assets, (winner, meta = {}) => {
       matchOverBar.classList.remove('hidden');
+      const canAdvanceArcade = meta.mode === 'arcade' && meta.p1Won && !meta.isBossMatch && (state.arcadeStep + 1 < state.arcadeLadder.length);
+      btnNextArcade.classList.toggle('hidden', !canAdvanceArcade);
+      btnRematch.textContent = meta.mode === 'arcade' && !meta.p1Won ? 'Continuar (Revanche)' : 'Revanche';
     }, bgm);
   }
+
+  if (state.mode === 'arcade') {
+    const others = ROSTER.map((_, i) => i).filter((i) => i !== state.p1Index);
+    // Shuffle opponents so every Arcade run feels fresh!
+    for (let i = others.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [others[i], others[j]] = [others[j], others[i]];
+    }
+    state.arcadeLadder = others;
+    state.arcadeStep = 0;
+    launchCurrentArcadeMatch();
+    return;
+  }
+
+  trainingBar.classList.toggle('hidden', state.mode !== 'training');
 
   engine.startMatch({
     p1Config: ROSTER[state.p1Index],
     p2Config: ROSTER[state.p2Index],
+    p1TeamConfigs: state.mode === 'team3v3' ? state.p1Team.map((i) => ROSTER[i]) : null,
+    p2TeamConfigs: state.mode === 'team3v3' ? state.p2Team.map((i) => ROSTER[i]) : null,
+    teamOpponent: state.teamOpponent,
     mode: state.mode,
     difficulty: state.difficulty,
     stageIndex: state.stageIndex,
     brutalEnabled: state.brutalEnabled,
+    showHitboxes: state.mode === 'training' ? state.showHitboxes : false,
+    dummyMode: state.dummyMode,
   });
   bgm.setDucked(false);
   bgm.play(engine.stage.id);
@@ -250,6 +407,8 @@ function returnToSelect() {
   selectScreen.classList.remove('hidden');
   btnBack.classList.add('hidden');
   matchOverBar.classList.add('hidden');
+  btnNextArcade.classList.add('hidden');
+  trainingBar.classList.add('hidden');
   bgm.setDucked(false);
   bgm.play('select');
 }
@@ -268,6 +427,15 @@ function bindUI() {
       audio.init(); audio.menuMove();
       state.mode = btn.dataset.mode;
       document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+      updateSelectUI();
+    });
+  });
+
+  document.querySelectorAll('[data-team-opp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      state.teamOpponent = btn.dataset.teamOpp;
+      document.querySelectorAll('[data-team-opp]').forEach((b) => b.classList.toggle('active', b === btn));
       updateSelectUI();
     });
   });
@@ -292,9 +460,51 @@ function bindUI() {
   targetP2Btn.addEventListener('click', () => { audio.init(); audio.menuMove(); state.pickTarget = 2; updateSelectUI(); });
 
   btnFight.addEventListener('click', startFight);
-  btnRematch.addEventListener('click', startFight);
+  btnNextArcade.addEventListener('click', () => {
+    audio.init(); audio.menuSelect();
+    if (state.arcadeStep + 1 < state.arcadeLadder.length) {
+      state.arcadeStep += 1;
+      launchCurrentArcadeMatch();
+    }
+  });
+  btnRematch.addEventListener('click', () => {
+    if (state.mode === 'arcade') {
+      audio.init(); audio.menuSelect();
+      launchCurrentArcadeMatch();
+    } else {
+      startFight();
+    }
+  });
   btnBack.addEventListener('click', returnToSelect);
   btnSelectAgain.addEventListener('click', returnToSelect);
+
+  // Training Mode live overlay buttons
+  btnHitboxes.addEventListener('click', () => {
+    audio.init(); audio.menuMove();
+    state.showHitboxes = !state.showHitboxes;
+    if (engine) engine.showHitboxes = state.showHitboxes;
+    btnHitboxes.textContent = state.showHitboxes ? 'Hitboxes: ON' : 'Hitboxes: OFF';
+    btnHitboxes.classList.toggle('active-toggle', state.showHitboxes);
+    canvas.focus();
+  });
+
+  const DUMMY_CYCLE = ['stand', 'block', 'cpu'];
+  const DUMMY_LABELS = { stand: 'Boneco: Parado', block: 'Boneco: Defesa', cpu: 'Boneco: Ataca' };
+  btnDummy.addEventListener('click', () => {
+    audio.init(); audio.menuMove();
+    const next = DUMMY_CYCLE[(DUMMY_CYCLE.indexOf(state.dummyMode) + 1) % DUMMY_CYCLE.length];
+    state.dummyMode = next;
+    if (engine) engine.dummyMode = next;
+    btnDummy.textContent = DUMMY_LABELS[next];
+    btnDummy.classList.toggle('active-toggle', next !== 'stand');
+    canvas.focus();
+  });
+
+  btnResetPos.addEventListener('click', () => {
+    audio.init(); audio.menuMove();
+    if (engine) engine.resetTrainingPositions();
+    canvas.focus();
+  });
 
   btnBrutal.addEventListener('click', () => {
     audio.init(); audio.menuMove();

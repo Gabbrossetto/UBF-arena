@@ -6,7 +6,7 @@
   <title>KOF ARENA — Jogo de Luta Arcade</title>
   <meta name="description" content="Jogo de luta 2D leve estilo King of Fighters com sprites customizados, especiais, super ataques e modos 1P vs CPU e 1P vs 2P." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f131b'/><text x='16' y='23' font-family='sans-serif' font-weight='900' font-size='18' text-anchor='middle' fill='%23f5b922'>KO</text></svg>" />
-  <link rel="stylesheet" href="styles.css?v=25" />
+  <link rel="stylesheet" href="styles.css?v=26" />
 </head>
 <body>
   <div class="cabinet-shell">
@@ -31,13 +31,20 @@
           <div class="mode-group" role="group" aria-label="Modo de jogo">
             <button class="seg-btn active" data-mode="cpu" type="button">1P VS CPU</button>
             <button class="seg-btn" data-mode="pvp" type="button">1P VS 2P</button>
+            <button class="seg-btn" data-mode="team3v3" type="button">TIME 3v3</button>
+            <button class="seg-btn" data-mode="arcade" type="button">ARCADE</button>
+            <button class="seg-btn" data-mode="training" type="button">TREINO</button>
+          </div>
+          <div class="mode-group hidden" id="team-opp-group" role="group" aria-label="Oponente 3v3">
+            <button class="seg-btn active" data-team-opp="cpu" type="button">VS CPU</button>
+            <button class="seg-btn" data-team-opp="pvp" type="button">VS 2P</button>
           </div>
           <div class="mode-group" id="diff-group" role="group" aria-label="Dificuldade CPU">
             <button class="seg-btn" data-diff="easy" type="button">Fácil</button>
             <button class="seg-btn active" data-diff="normal" type="button">Normal</button>
             <button class="seg-btn" data-diff="snk" type="button">SNK Boss</button>
           </div>
-          <div class="mode-group" role="group" aria-label="Cenário">
+          <div class="mode-group" id="stage-group" role="group" aria-label="Cenário">
             <button class="seg-btn active" data-stage="auto" type="button">Auto (Rival)</button>
             <button class="seg-btn" data-stage="0" type="button">Oficina</button>
             <button class="seg-btn" data-stage="1" type="button">Prive</button>
@@ -57,7 +64,7 @@
 
         <div class="roster-bar">
           <div class="pick-hint" id="pick-hint">Escolha P1 (clique esquerdo) e P2 (clique direito ou alterne abaixo)</div>
-          <div class="pick-target-row">
+          <div class="pick-target-row" id="pick-target-row">
             <button id="target-p1" class="target-pill active-p1" type="button">Selecionando: P1</button>
             <button id="target-p2" class="target-pill" type="button">Selecionar: P2 / CPU</button>
           </div>
@@ -72,7 +79,13 @@
       <!-- GAMEPLAY CANVAS -->
       <section id="arena-screen" class="arena-screen hidden" aria-label="Arena de Luta">
         <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
+        <div id="training-bar" class="training-bar hidden">
+          <button id="btn-hitboxes" class="arcade-btn ghost" type="button">Hitboxes: OFF</button>
+          <button id="btn-dummy" class="arcade-btn ghost" type="button">Boneco: Parado</button>
+          <button id="btn-reset-pos" class="arcade-btn ghost" type="button">Reset (R)</button>
+        </div>
         <div id="match-over-bar" class="match-over-bar hidden">
+          <button id="btn-next-arcade" class="arcade-btn primary hidden" type="button">Próximo Desafiante →</button>
           <button id="btn-rematch" class="arcade-btn primary" type="button">Revanche</button>
           <button id="btn-select-again" class="arcade-btn ghost" type="button">Trocar Lutadores</button>
         </div>
@@ -103,6 +116,6 @@
     <div id="moves-content" class="moves-grid"></div>
   </dialog>
 
-  <script type="module" src="src/main.js?v=25"></script>
+  <script type="module" src="src/main.js?v=26"></script>
 </body>
 </html>

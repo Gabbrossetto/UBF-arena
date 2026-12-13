@@ -1,5 +1,5 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=25';
+import { Fighter } from './fighter.js?v=26';
 import { FighterAI } from './ai.js';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -40,7 +40,17 @@ export class GameEngine {
     this.groundWaves = [];
     this.groundRemains = [];
     this.brutalEnabled = true;
+    this.showHitboxes = false;
+    this.dummyMode = 'stand'; // 'stand' | 'block' | 'cpu'
     this.banner = null; // { text, subtext, timer, color }
+    this.p1Team = null;
+    this.p2Team = null;
+    this.p1TeamIdx = 0;
+    this.p2TeamIdx = 0;
+    this.teamCarryOver = null;
+    this.arcadeStage = 0;
+    this.arcadeTotal = 0;
+    this.isBossMatch = false;
   }
 
   _bindKeyboard() {
@@ -52,27 +62,84 @@ export class GameEngine {
       if (e.code === 'Escape' && this.running) {
         this.paused = !this.paused;
       }
+      if (e.code === 'KeyR' && this.running && this.mode === 'training') {
+        this.resetTrainingPositions();
+      }
     });
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
     });
   }
 
-  startMatch({ p1Config, p2Config, mode = 'cpu', difficulty = 'normal', stageIndex = 'auto', brutalEnabled = true }) {
+  resetTrainingPositions() {
+    if (!this.p1 || !this.p2) return;
+    this.p1.reset(420, 1);
+    this.p2.reset(860, -1);
+    this.p1.power = 300;
+    this.p2.power = 300;
+    this.projectiles = [];
+    this.particles = [];
+    this.groundRemains = [];
+    this.spawnFloatingText(640, -140, 'POSIÇÕES RESETADAS', '#38bdf8');
+  }
+
+  _createFighter(slot, cfg, startX, facing, isBoss = false) {
+    const sp = this.assets.sprites[cfg.id];
+    const f = new Fighter(slot, cfg, sp.data, sp.img, startX, facing);
+    if (isBoss) {
+      f.isBoss = true;
+      f.hpMult = 1.35;
+      f.reset(startX, facing);
+    }
+    return f;
+  }
+
+  startMatch({
+    p1Config,
+    p2Config,
+    p1TeamConfigs = null,
+    p2TeamConfigs = null,
+    teamOpponent = 'cpu',
+    mode = 'cpu',
+    difficulty = 'normal',
+    stageIndex = 'auto',
+    brutalEnabled = true,
+    arcadeStage = 0,
+    arcadeTotal = 0,
+    isBoss = false,
+    showHitboxes = false,
+    dummyMode = 'stand',
+  }) {
     this.mode = mode;
+    this.difficulty = difficulty;
+    this.teamOpponent = teamOpponent;
     this.brutalEnabled = brutalEnabled;
+    this.showHitboxes = showHitboxes;
+    this.dummyMode = dummyMode;
+    this.arcadeStage = arcadeStage;
+    this.arcadeTotal = arcadeTotal;
+    this.isBossMatch = isBoss;
+
+    this.p1Team = mode === 'team3v3' && p1TeamConfigs ? p1TeamConfigs : null;
+    this.p2Team = mode === 'team3v3' && p2TeamConfigs ? p2TeamConfigs : null;
+    this.p1TeamIdx = 0;
+    this.p2TeamIdx = 0;
+    this.teamCarryOver = null;
+
+    const activeP1 = this.p1Team ? this.p1Team[0] : p1Config;
+    const activeP2 = this.p2Team ? this.p2Team[0] : p2Config;
+
     if (stageIndex === 'auto') {
-      this.stage = STAGES.find((s) => s.fighterId === p2Config.id) || STAGES[0];
+      this.stage = STAGES.find((s) => s.fighterId === activeP2.id) || STAGES[0];
     } else {
       this.stage = STAGES[Number(stageIndex) % STAGES.length] || STAGES[0];
     }
-    this.ai = mode === 'cpu' ? new FighterAI(difficulty) : null;
 
-    const s1 = this.assets.sprites[p1Config.id];
-    const s2 = this.assets.sprites[p2Config.id];
+    const useAI = mode === 'cpu' || mode === 'arcade' || (mode === 'team3v3' && teamOpponent === 'cpu');
+    this.ai = useAI ? new FighterAI(difficulty) : (mode === 'training' ? new FighterAI('normal') : null);
 
-    this.p1 = new Fighter(1, p1Config, s1.data, s1.img, 420, 1);
-    this.p2 = new Fighter(2, p2Config, s2.data, s2.img, 860, -1);
+    this.p1 = this._createFighter(1, activeP1, 420, 1, false);
+    this.p2 = this._createFighter(2, activeP2, 860, -1, isBoss);
 
     this.round = 1;
     this.paused = false;
@@ -90,8 +157,32 @@ export class GameEngine {
   }
 
   _startRound() {
-    this.p1.reset(420, 1);
-    this.p2.reset(860, -1);
+    if (this.mode === 'team3v3' && this.p1Team && this.p2Team && this.teamCarryOver) {
+      const co = this.teamCarryOver;
+      if (co.winnerSlot === 1) {
+        this.p1.reset(420, 1);
+        this.p1.hp = co.hp;
+        this.p1.displayHp = co.hp;
+        this.p1.power = co.power;
+        this.p2 = this._createFighter(2, this.p2Team[this.p2TeamIdx], 860, -1, false);
+      } else {
+        this.p2.reset(860, -1);
+        this.p2.hp = co.hp;
+        this.p2.displayHp = co.hp;
+        this.p2.power = co.power;
+        this.p1 = this._createFighter(1, this.p1Team[this.p1TeamIdx], 420, 1, false);
+      }
+      this.teamCarryOver = null;
+    } else {
+      this.p1.reset(420, 1);
+      this.p2.reset(860, -1);
+    }
+
+    if (this.mode === 'training') {
+      this.p1.power = 300;
+      this.p2.power = 300;
+    }
+
     this.particles = [];
     this.projectiles = [];
     this.floatingTexts = [];
@@ -101,10 +192,28 @@ export class GameEngine {
     this.dramaticKoTimer = 0;
     this.dramaticZoom = 1;
     this.roundTime = 99;
-    this.phase = 'intro'; // intro, fight, ko, round_end, match_end
-    this.phaseTimer = 1.9;
-    this.banner = { text: `ROUND ${this.round}`, subtext: 'READY...', color: '#facc15' };
-    this.audio.roundStart();
+
+    if (this.mode === 'training') {
+      this.phase = 'fight';
+      this.phaseTimer = 0;
+      this.banner = null;
+    } else {
+      this.phase = 'intro';
+      this.phaseTimer = 1.9;
+      let title = `ROUND ${this.round}`;
+      let sub = 'READY...';
+      let col = '#facc15';
+      if (this.mode === 'arcade' && this.round === 1) {
+        title = this.isBossMatch ? '★ FINAL BOSS ★' : `STAGE ${this.arcadeStage} / ${this.arcadeTotal}`;
+        sub = `VS ${this.p2.config.name}`;
+        col = this.isBossMatch ? '#c084fc' : '#facc15';
+      } else if (this.mode === 'team3v3') {
+        title = `ORDER ${this.round}`;
+        sub = `${this.p1.config.name} VS ${this.p2.config.name}`;
+      }
+      this.banner = { text: title, subtext: sub, color: col };
+      this.audio.roundStart();
+    }
   }
 
   spawnFloatingText(x, y, text, color = '#93c5fd') {
@@ -364,12 +473,39 @@ export class GameEngine {
 
   onKO(winner, loser, isSuperKO = false) {
     if (this.phase !== 'fight') return;
-    this.phase = 'ko';
-    const isFinalMatchKO = winner.wins + 1 >= 2;
-    this.phaseTimer = isSuperKO && this.brutalEnabled ? 2.9 : (isFinalMatchKO ? 2.8 : 2.4);
+    // In Training Mode, never end the match — restore loser immediately with a callout!
+    if (this.mode === 'training') {
+      loser.hp = loser.maxHp;
+      loser.displayHp = loser.maxHp;
+      loser.state = 'hit';
+      loser.stateTimer = 0.25;
+      loser.exploded = false;
+      this.spawnFloatingText(loser.x, loser.y - 165, 'K.O. RESET (TREINO)', '#38bdf8');
+      return;
+    }
 
-    const perfect = winner.hp === winner.config.maxHp;
-    winner.wins += 1;
+    this.phase = 'ko';
+    let isFinalMatchKO = false;
+
+    if (this.mode === 'team3v3' && this.p1Team && this.p2Team) {
+      if (loser.slot === 1) this.p1TeamIdx += 1;
+      else this.p2TeamIdx += 1;
+      isFinalMatchKO = this.p1TeamIdx >= this.p1Team.length || this.p2TeamIdx >= this.p2Team.length;
+      if (!isFinalMatchKO) {
+        const heal = Math.round(winner.maxHp * 0.30);
+        this.teamCarryOver = {
+          winnerSlot: winner.slot,
+          hp: Math.min(winner.maxHp, winner.hp + heal),
+          power: winner.power,
+        };
+      }
+    } else {
+      isFinalMatchKO = winner.wins + 1 >= 2;
+      winner.wins += 1;
+    }
+
+    this.phaseTimer = isSuperKO && this.brutalEnabled ? 2.9 : (isFinalMatchKO ? 2.8 : 2.4);
+    const perfect = winner.hp === winner.maxHp;
 
     // Dramatic Slow-Motion + Camera Zoom on match-deciding final K.O.!
     if (isFinalMatchKO) {
@@ -384,7 +520,7 @@ export class GameEngine {
       this.shake = 28;
       this.spawnVisceralExplosion(loser.x, loser.y - 82, winner.facing);
       this.audio.visceralExplosion();
-      if (winner.wins >= 2) {
+      if (isFinalMatchKO) {
         this.audio.playCustomSuperKO(
           () => this.bgm && this.bgm.fadeOutAndPause(450),
           () => this.bgm && this.bgm.resumeWithFadeIn(650)
@@ -399,9 +535,12 @@ export class GameEngine {
       this.hitStop = 0.24;
       this.shake = 18;
       this.audio.ko();
+      const sub = this.mode === 'team3v3' && !isFinalMatchKO
+        ? `${winner.config.name} VENCE (+30% HP)! PRÓXIMO LUTADOR!`
+        : (perfect ? `PERFECT! ${winner.config.name} VENCE!` : `${winner.config.name} VENCE O ROUND!`);
       this.banner = {
         text: 'K.O.!',
-        subtext: perfect ? `PERFECT! ${winner.config.name} VENCE!` : `${winner.config.name} VENCE O ROUND!`,
+        subtext: sub,
         color: '#ef4444',
       };
     }
@@ -492,20 +631,32 @@ export class GameEngine {
         this.banner = null;
       }
     } else if (this.phase === 'fight') {
-      this.roundTime = Math.max(0, this.roundTime - simDt);
-      if (this.roundTime <= 0) {
-        this.phase = 'ko';
-        this.phaseTimer = 2.4;
-        const p1Pct = this.p1.hp / this.p1.config.maxHp;
-        const p2Pct = this.p2.hp / this.p2.config.maxHp;
-        if (p1Pct > p2Pct) {
-          this.p1.wins += 1;
-          this.banner = { text: 'TIME OVER', subtext: `${this.p1.config.name} VENCE!`, color: '#facc15' };
-        } else if (p2Pct > p1Pct) {
-          this.p2.wins += 1;
-          this.banner = { text: 'TIME OVER', subtext: `${this.p2.config.name} VENCE!`, color: '#facc15' };
-        } else {
-          this.banner = { text: 'DRAW GAME', subtext: 'EMPATE!', color: '#94a3b8' };
+      if (this.mode === 'training') {
+        // Infinite power & smooth HP regeneration after 1.5s without taking a hit!
+        this.p1.power = 300;
+        this.p2.power = 300;
+        for (const f of [this.p1, this.p2]) {
+          if (f.sinceHitTimer >= 1.5 && f.hp < f.maxHp) {
+            f.hp = Math.min(f.maxHp, f.hp + 480 * dt);
+            f.displayHp = Math.max(f.displayHp, f.hp);
+          }
+        }
+      } else {
+        this.roundTime = Math.max(0, this.roundTime - simDt);
+        if (this.roundTime <= 0) {
+          const p1Pct = this.p1.hp / this.p1.maxHp;
+          const p2Pct = this.p2.hp / this.p2.maxHp;
+          if (p1Pct > p2Pct) {
+            this.onKO(this.p1, this.p2, false);
+            this.banner = { text: 'TIME OVER', subtext: `${this.p1.config.name} VENCE!`, color: '#facc15' };
+          } else if (p2Pct > p1Pct) {
+            this.onKO(this.p2, this.p1, false);
+            this.banner = { text: 'TIME OVER', subtext: `${this.p2.config.name} VENCE!`, color: '#facc15' };
+          } else {
+            this.phase = 'ko';
+            this.phaseTimer = 2.4;
+            this.banner = { text: 'DRAW GAME', subtext: 'EMPATE!', color: '#94a3b8' };
+          }
         }
       }
     } else if (this.phase === 'ko') {
@@ -515,16 +666,21 @@ export class GameEngine {
         if (this.p2.hp > 0 && this.p1.hp <= 0) { this.p2.state = 'win'; this.p2.setAnim('win'); }
       }
       if (this.phaseTimer <= 0) {
-        if (this.p1.wins >= 2 || this.p2.wins >= 2) {
+        const teamDone = this.mode === 'team3v3' && this.p1Team && this.p2Team &&
+          (this.p1TeamIdx >= this.p1Team.length || this.p2TeamIdx >= this.p2Team.length);
+        const standardDone = this.mode !== 'team3v3' && (this.p1.wins >= 2 || this.p2.wins >= 2);
+        if (teamDone || standardDone) {
           this.phase = 'match_end';
-          const winner = this.p1.wins >= 2 ? this.p1 : this.p2;
+          const p1Won = teamDone ? (this.p2TeamIdx >= this.p2Team.length) : (this.p1.wins >= 2);
+          const winner = p1Won ? this.p1 : this.p2;
           this.audio.win();
+          const isArcadeChamp = this.mode === 'arcade' && p1Won && this.isBossMatch;
           this.banner = {
-            text: `${winner.config.name} WINS!`,
-            subtext: 'VITÓRIA NO TORNEIO K.O.!',
-            color: winner.config.accent,
+            text: isArcadeChamp ? '★ CAMPEÃO KOF! ★' : (this.mode === 'team3v3' ? `TIME ${p1Won ? 'P1' : 'P2'} VENCE!` : `${winner.config.name} WINS!`),
+            subtext: isArcadeChamp ? `${winner.config.name} ZEROU A TORRE ARCADE!` : 'VITÓRIA NO TORNEIO K.O.!',
+            color: isArcadeChamp ? '#facc15' : winner.config.accent,
           };
-          if (this.onMatchEnd) this.onMatchEnd(winner);
+          if (this.onMatchEnd) this.onMatchEnd(winner, { p1Won, mode: this.mode, isBossMatch: this.isBossMatch });
         } else {
           this.round += 1;
           this._startRound();
@@ -533,7 +689,19 @@ export class GameEngine {
     }
 
     const in1 = canAct ? this._readP1Input() : {};
-    const in2 = canAct ? (this.ai ? this.ai.getInput(simDt, this.p2, this.p1) : this._readP2Input()) : {};
+    let in2 = {};
+    if (canAct) {
+      if (this.mode === 'training') {
+        if (this.dummyMode === 'cpu' && this.ai) {
+          in2 = this.ai.getInput(simDt, this.p2, this.p1);
+        } else if (this.dummyMode === 'block') {
+          // Hold back relative to facing so dummy always blocks (great for Guard Crush & Throw practice!)
+          in2 = this.p2.facing === -1 ? { right: true } : { left: true };
+        }
+      } else {
+        in2 = this.ai ? this.ai.getInput(simDt, this.p2, this.p1) : this._readP2Input();
+      }
+    }
 
     this.p1.update(simDt, in1, this.p2, this, canAct);
     this.p2.update(simDt, in2, this.p1, this, canAct);
@@ -944,6 +1112,37 @@ export class GameEngine {
       ctx.restore();
     }
 
+    // Training Mode Hitbox / Hurtbox visualization!
+    if (this.showHitboxes) {
+      const fy = this.stage.floorY;
+      ctx.save();
+      ctx.lineWidth = 2;
+      for (const f of [this.p1, this.p2]) {
+        const hurt = f.hurtbox;
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.22)';
+        ctx.strokeStyle = '#22c55e';
+        ctx.fillRect(hurt.x, fy + hurt.y, hurt.w, hurt.h);
+        ctx.strokeRect(hurt.x, fy + hurt.y, hurt.w, hurt.h);
+
+        const hb = f.activeHitbox;
+        if (hb) {
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
+          ctx.strokeStyle = '#ef4444';
+          ctx.fillRect(hb.x, fy + hb.y, hb.w, hb.h);
+          ctx.strokeRect(hb.x, fy + hb.y, hb.w, hb.h);
+        }
+      }
+      for (const p of this.projectiles) {
+        const px = p.x - p.spec.w / 2;
+        const py = fy + p.y - p.spec.h / 2;
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.30)';
+        ctx.strokeStyle = '#facc15';
+        ctx.fillRect(px, py, p.spec.w, p.spec.h);
+        ctx.strokeRect(px, py, p.spec.w, p.spec.h);
+      }
+      ctx.restore();
+    }
+
     ctx.restore(); // end world space
     ctx.restore(); // end shake & zoom
 
@@ -1045,27 +1244,50 @@ export class GameEngine {
     const tx = this.width / 2;
     ctx.save();
     ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = '#facc15';
+    ctx.strokeStyle = this.isBossMatch ? '#c084fc' : '#facc15';
     ctx.lineWidth = 3;
     ctx.fillRect(tx - 34, 14, 68, 48);
     ctx.strokeRect(tx - 34, 14, 68, 48);
     ctx.font = '900 30px monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = this.roundTime <= 15 ? '#ef4444' : '#fef08a';
-    ctx.fillText(String(Math.ceil(this.roundTime)).padStart(2, '0'), tx, 49);
+    ctx.fillStyle = this.mode === 'training' ? '#38bdf8' : (this.roundTime <= 15 ? '#ef4444' : '#fef08a');
+    const timerTxt = this.mode === 'training' ? '∞' : String(Math.ceil(this.roundTime)).padStart(2, '0');
+    ctx.fillText(timerTxt, tx, 49);
+
+    if (this.mode === 'arcade' && this.arcadeStage > 0) {
+      ctx.font = 'bold 11px monospace';
+      ctx.fillStyle = this.isBossMatch ? '#e879f9' : '#facc15';
+      ctx.fillText(this.isBossMatch ? '★ BOSS FINAL ★' : `TORRE ${this.arcadeStage}/${this.arcadeTotal}`, tx, 76);
+    } else if (this.mode === 'training') {
+      ctx.font = 'bold 11px monospace';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('MODO TREINO', tx, 76);
+    } else if (this.mode === 'team3v3') {
+      ctx.font = 'bold 11px monospace';
+      ctx.fillStyle = '#fb923c';
+      ctx.fillText('TIME 3v3', tx, 76);
+    }
     ctx.restore();
 
-    // Names & Win Orbs (positioned below Guard Crush bar)
+    // Names & Win Orbs (or Team 3v3 Roster Pips)
     ctx.font = 'bold 13px monospace';
     ctx.fillStyle = '#f8fafc';
     ctx.textAlign = 'left';
     ctx.fillText(this.p1.config.name, p1X, topY + barH + 22);
-    this._drawWinOrbs(ctx, p1X + barW - 34, topY + barH + 17, this.p1.wins);
+    if (this.mode === 'team3v3' && this.p1Team) {
+      this._drawTeamPips(ctx, p1X + barW - 76, topY + barH + 9, this.p1Team, this.p1TeamIdx, false);
+    } else if (this.mode !== 'training') {
+      this._drawWinOrbs(ctx, p1X + barW - 34, topY + barH + 17, this.p1.wins);
+    }
 
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = this.p2.isBoss ? '#e879f9' : '#f8fafc';
     ctx.textAlign = 'right';
-    ctx.fillText(this.p2.config.name, p2X + barW, topY + barH + 22);
-    this._drawWinOrbs(ctx, p2X + 12, topY + barH + 17, this.p2.wins);
+    ctx.fillText(this.p2.isBoss ? `★ ${this.p2.config.name} (BOSS)` : this.p2.config.name, p2X + barW, topY + barH + 22);
+    if (this.mode === 'team3v3' && this.p2Team) {
+      this._drawTeamPips(ctx, p2X + 4, topY + barH + 9, this.p2Team, this.p2TeamIdx, true);
+    } else if (this.mode !== 'training') {
+      this._drawWinOrbs(ctx, p2X + 12, topY + barH + 17, this.p2.wins);
+    }
 
     // KOF Power Gauges at bottom
     this._drawPowerBar(ctx, 28, this.height - 34, 240, 14, this.p1, false);
@@ -1077,6 +1299,39 @@ export class GameEngine {
     }
     if (this.p2.comboCount >= 2) {
       this._drawCombo(ctx, this.width - 50, 138, this.p2.comboCount, this.p2.config.accent, 'right');
+    }
+  }
+
+  _drawTeamPips(ctx, x, y, team, activeIdx, flip) {
+    const size = 22;
+    const gap = 4;
+    for (let i = 0; i < team.length; i++) {
+      const idx = flip ? (team.length - 1 - i) : i;
+      const px = x + i * (size + gap);
+      const cfg = team[idx];
+      const img = this.assets.portraits[cfg.id];
+      const eliminated = idx < activeIdx;
+      const active = idx === activeIdx;
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(px, y, size, size);
+      if (img) {
+        if (eliminated) ctx.globalAlpha = 0.3;
+        ctx.drawImage(img, px + 1, y + 1, size - 2, size - 2);
+        ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = active ? '#facc15' : (eliminated ? '#ef4444' : '#475569');
+      ctx.lineWidth = active ? 2 : 1;
+      ctx.strokeRect(px, y, size, size);
+      if (eliminated) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px + 3, y + 3); ctx.lineTo(px + size - 3, y + size - 3);
+        ctx.moveTo(px + size - 3, y + 3); ctx.lineTo(px + 3, y + size - 3);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
 
@@ -1099,15 +1354,15 @@ export class GameEngine {
       }
       ctx.restore();
     }
-    ctx.strokeStyle = fighter.config.accent;
+    ctx.strokeStyle = fighter.isBoss ? '#c084fc' : fighter.config.accent;
     ctx.lineWidth = 2.5;
     ctx.strokeRect(x, y, 58, 58);
     ctx.restore();
   }
 
   _drawHealthBar(ctx, x, y, w, h, fighter, flip) {
-    const pct = Math.max(0, fighter.hp / fighter.config.maxHp);
-    const dispPct = Math.max(0, fighter.displayHp / fighter.config.maxHp);
+    const pct = Math.max(0, fighter.hp / fighter.maxHp);
+    const dispPct = Math.max(0, fighter.displayHp / fighter.maxHp);
 
     ctx.save();
     ctx.fillStyle = '#1e1b2e';

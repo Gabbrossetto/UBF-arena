@@ -523,6 +523,63 @@ body {
   .vs-emblem { text-align: center; font-size: 20px; }
 }
 
+/* TIME 3v3 TEAM STRIP & TRAINING BAR */
+.team-strip {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  align-items: center;
+}
+.p2-preview .team-strip {
+  justify-content: flex-end;
+}
+.team-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid #334155;
+  border-radius: 5px;
+  padding: 2px 6px 2px 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.team-chip img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border-radius: 3px;
+}
+.team-chip .ord {
+  color: var(--gold);
+  font-size: 10px;
+}
+
+.training-bar {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  padding: 5px 10px;
+  background: rgba(9, 13, 22, 0.84);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 8px;
+  z-index: 6;
+}
+.training-bar .arcade-btn {
+  font-size: 11px;
+  padding: 4px 9px;
+}
+.training-bar .arcade-btn.active-toggle {
+  border-color: #38bdf8;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+}
+
 </style>
 </head>
 <body>
@@ -548,13 +605,20 @@ body {
           <div class="mode-group" role="group" aria-label="Modo de jogo">
             <button class="seg-btn active" data-mode="cpu" type="button">1P VS CPU</button>
             <button class="seg-btn" data-mode="pvp" type="button">1P VS 2P</button>
+            <button class="seg-btn" data-mode="team3v3" type="button">TIME 3v3</button>
+            <button class="seg-btn" data-mode="arcade" type="button">ARCADE</button>
+            <button class="seg-btn" data-mode="training" type="button">TREINO</button>
+          </div>
+          <div class="mode-group hidden" id="team-opp-group" role="group" aria-label="Oponente 3v3">
+            <button class="seg-btn active" data-team-opp="cpu" type="button">VS CPU</button>
+            <button class="seg-btn" data-team-opp="pvp" type="button">VS 2P</button>
           </div>
           <div class="mode-group" id="diff-group" role="group" aria-label="Dificuldade CPU">
             <button class="seg-btn" data-diff="easy" type="button">Fácil</button>
             <button class="seg-btn active" data-diff="normal" type="button">Normal</button>
             <button class="seg-btn" data-diff="snk" type="button">SNK Boss</button>
           </div>
-          <div class="mode-group" role="group" aria-label="Cenário">
+          <div class="mode-group" id="stage-group" role="group" aria-label="Cenário">
             <button class="seg-btn active" data-stage="auto" type="button">Auto (Rival)</button>
             <button class="seg-btn" data-stage="0" type="button">Oficina</button>
             <button class="seg-btn" data-stage="1" type="button">Prive</button>
@@ -574,7 +638,7 @@ body {
 
         <div class="roster-bar">
           <div class="pick-hint" id="pick-hint">Escolha P1 (clique esquerdo) e P2 (clique direito ou alterne abaixo)</div>
-          <div class="pick-target-row">
+          <div class="pick-target-row" id="pick-target-row">
             <button id="target-p1" class="target-pill active-p1" type="button">Selecionando: P1</button>
             <button id="target-p2" class="target-pill" type="button">Selecionar: P2 / CPU</button>
           </div>
@@ -589,7 +653,13 @@ body {
       <!-- GAMEPLAY CANVAS -->
       <section id="arena-screen" class="arena-screen hidden" aria-label="Arena de Luta">
         <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
+        <div id="training-bar" class="training-bar hidden">
+          <button id="btn-hitboxes" class="arcade-btn ghost" type="button">Hitboxes: OFF</button>
+          <button id="btn-dummy" class="arcade-btn ghost" type="button">Boneco: Parado</button>
+          <button id="btn-reset-pos" class="arcade-btn ghost" type="button">Reset (R)</button>
+        </div>
         <div id="match-over-bar" class="match-over-bar hidden">
+          <button id="btn-next-arcade" class="arcade-btn primary hidden" type="button">Próximo Desafiante →</button>
           <button id="btn-rematch" class="arcade-btn primary" type="button">Revanche</button>
           <button id="btn-select-again" class="arcade-btn ghost" type="button">Trocar Lutadores</button>
         </div>
@@ -1661,7 +1731,13 @@ class Fighter {
     this.startX = startX;
     this.startFacing = facing;
     this.wins = 0;
+    this.isBoss = false;
+    this.hpMult = 1.0;
     this.reset(startX, facing);
+  }
+
+  get maxHp() {
+    return Math.round(this.config.maxHp * (this.hpMult || 1.0));
   }
 
   reset(x = this.startX, facing = this.startFacing) {
@@ -1671,10 +1747,11 @@ class Fighter {
     this.vy = 0;
     this.facing = facing; // 1 = right, -1 = left
 
-    this.hp = this.config.maxHp;
-    this.displayHp = this.config.maxHp;
+    this.hp = this.maxHp;
+    this.displayHp = this.maxHp;
     this.power = 100; // start with 1 bar so player can test Supers quickly! (max 300)
     this.maxPower = 300;
+    this.sinceHitTimer = 99;
 
     this.state = 'idle'; // idle, walk, retreat, dash, crouch, jump, attack, hit, block, ko, win
     this.anim = 'idle';
@@ -1888,6 +1965,7 @@ class Fighter {
     this.setAnim('throw', true);
 
     opponent.hp = Math.max(0, opponent.hp - dmg);
+    opponent.sinceHitTimer = 0;
     opponent.flashTimer = 0.16;
     opponent.vx = this.facing * 330;
     opponent.vy = -340;
@@ -1922,6 +2000,7 @@ class Fighter {
 
   takeHit(move, attacker, engine) {
     if (this.state === 'ko' || this.invulnTimer > 0) return false;
+    this.sinceHitTimer = 0;
 
     const parryMult = attacker.powerUpTimer > 0 ? 1.3 : 1.0;
     const maxMult = attacker.maxModeTimer > 0 ? 1.2 : 1.0;
@@ -2064,6 +2143,7 @@ class Fighter {
       this.displayHp = this.hp;
     }
 
+    this.sinceHitTimer += dt;
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (this.flashTimer > 0) this.flashTimer -= dt;
     if (this.parryGraceTimer > 0) this.parryGraceTimer -= dt;
@@ -2369,6 +2449,22 @@ class Fighter {
     ctx.fill();
     ctx.restore();
 
+    // Arcade Final Boss pulsing purple-gold aura!
+    if (this.isBoss && this.state !== 'ko') {
+      const pulse = 1 + Math.sin(performance.now() * 0.015) * 0.14;
+      ctx.save();
+      const grad = ctx.createRadialGradient(this.x, floorY + this.y - 84, 14, this.x, floorY + this.y - 84, 102 * pulse);
+      grad.addColorStop(0, 'rgba(192, 132, 252, 0.48)');
+      grad.addColorStop(0.5, 'rgba(126, 34, 206, 0.30)');
+      grad.addColorStop(0.8, 'rgba(250, 204, 21, 0.14)');
+      grad.addColorStop(1, 'rgba(126, 34, 206, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(this.x, floorY + this.y - 84, 102 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // MAX Mode fiery crimson-orange aura!
     if (this.maxModeTimer > 0 && this.state !== 'ko') {
       const pulse = 1 + Math.sin(performance.now() * 0.024) * 0.12;
@@ -2643,7 +2739,17 @@ class GameEngine {
     this.groundWaves = [];
     this.groundRemains = [];
     this.brutalEnabled = true;
+    this.showHitboxes = false;
+    this.dummyMode = 'stand'; // 'stand' | 'block' | 'cpu'
     this.banner = null; // { text, subtext, timer, color }
+    this.p1Team = null;
+    this.p2Team = null;
+    this.p1TeamIdx = 0;
+    this.p2TeamIdx = 0;
+    this.teamCarryOver = null;
+    this.arcadeStage = 0;
+    this.arcadeTotal = 0;
+    this.isBossMatch = false;
   }
 
   _bindKeyboard() {
@@ -2655,27 +2761,84 @@ class GameEngine {
       if (e.code === 'Escape' && this.running) {
         this.paused = !this.paused;
       }
+      if (e.code === 'KeyR' && this.running && this.mode === 'training') {
+        this.resetTrainingPositions();
+      }
     });
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
     });
   }
 
-  startMatch({ p1Config, p2Config, mode = 'cpu', difficulty = 'normal', stageIndex = 'auto', brutalEnabled = true }) {
+  resetTrainingPositions() {
+    if (!this.p1 || !this.p2) return;
+    this.p1.reset(420, 1);
+    this.p2.reset(860, -1);
+    this.p1.power = 300;
+    this.p2.power = 300;
+    this.projectiles = [];
+    this.particles = [];
+    this.groundRemains = [];
+    this.spawnFloatingText(640, -140, 'POSIÇÕES RESETADAS', '#38bdf8');
+  }
+
+  _createFighter(slot, cfg, startX, facing, isBoss = false) {
+    const sp = this.assets.sprites[cfg.id];
+    const f = new Fighter(slot, cfg, sp.data, sp.img, startX, facing);
+    if (isBoss) {
+      f.isBoss = true;
+      f.hpMult = 1.35;
+      f.reset(startX, facing);
+    }
+    return f;
+  }
+
+  startMatch({
+    p1Config,
+    p2Config,
+    p1TeamConfigs = null,
+    p2TeamConfigs = null,
+    teamOpponent = 'cpu',
+    mode = 'cpu',
+    difficulty = 'normal',
+    stageIndex = 'auto',
+    brutalEnabled = true,
+    arcadeStage = 0,
+    arcadeTotal = 0,
+    isBoss = false,
+    showHitboxes = false,
+    dummyMode = 'stand',
+  }) {
     this.mode = mode;
+    this.difficulty = difficulty;
+    this.teamOpponent = teamOpponent;
     this.brutalEnabled = brutalEnabled;
+    this.showHitboxes = showHitboxes;
+    this.dummyMode = dummyMode;
+    this.arcadeStage = arcadeStage;
+    this.arcadeTotal = arcadeTotal;
+    this.isBossMatch = isBoss;
+
+    this.p1Team = mode === 'team3v3' && p1TeamConfigs ? p1TeamConfigs : null;
+    this.p2Team = mode === 'team3v3' && p2TeamConfigs ? p2TeamConfigs : null;
+    this.p1TeamIdx = 0;
+    this.p2TeamIdx = 0;
+    this.teamCarryOver = null;
+
+    const activeP1 = this.p1Team ? this.p1Team[0] : p1Config;
+    const activeP2 = this.p2Team ? this.p2Team[0] : p2Config;
+
     if (stageIndex === 'auto') {
-      this.stage = STAGES.find((s) => s.fighterId === p2Config.id) || STAGES[0];
+      this.stage = STAGES.find((s) => s.fighterId === activeP2.id) || STAGES[0];
     } else {
       this.stage = STAGES[Number(stageIndex) % STAGES.length] || STAGES[0];
     }
-    this.ai = mode === 'cpu' ? new FighterAI(difficulty) : null;
 
-    const s1 = this.assets.sprites[p1Config.id];
-    const s2 = this.assets.sprites[p2Config.id];
+    const useAI = mode === 'cpu' || mode === 'arcade' || (mode === 'team3v3' && teamOpponent === 'cpu');
+    this.ai = useAI ? new FighterAI(difficulty) : (mode === 'training' ? new FighterAI('normal') : null);
 
-    this.p1 = new Fighter(1, p1Config, s1.data, s1.img, 420, 1);
-    this.p2 = new Fighter(2, p2Config, s2.data, s2.img, 860, -1);
+    this.p1 = this._createFighter(1, activeP1, 420, 1, false);
+    this.p2 = this._createFighter(2, activeP2, 860, -1, isBoss);
 
     this.round = 1;
     this.paused = false;
@@ -2693,8 +2856,32 @@ class GameEngine {
   }
 
   _startRound() {
-    this.p1.reset(420, 1);
-    this.p2.reset(860, -1);
+    if (this.mode === 'team3v3' && this.p1Team && this.p2Team && this.teamCarryOver) {
+      const co = this.teamCarryOver;
+      if (co.winnerSlot === 1) {
+        this.p1.reset(420, 1);
+        this.p1.hp = co.hp;
+        this.p1.displayHp = co.hp;
+        this.p1.power = co.power;
+        this.p2 = this._createFighter(2, this.p2Team[this.p2TeamIdx], 860, -1, false);
+      } else {
+        this.p2.reset(860, -1);
+        this.p2.hp = co.hp;
+        this.p2.displayHp = co.hp;
+        this.p2.power = co.power;
+        this.p1 = this._createFighter(1, this.p1Team[this.p1TeamIdx], 420, 1, false);
+      }
+      this.teamCarryOver = null;
+    } else {
+      this.p1.reset(420, 1);
+      this.p2.reset(860, -1);
+    }
+
+    if (this.mode === 'training') {
+      this.p1.power = 300;
+      this.p2.power = 300;
+    }
+
     this.particles = [];
     this.projectiles = [];
     this.floatingTexts = [];
@@ -2704,10 +2891,28 @@ class GameEngine {
     this.dramaticKoTimer = 0;
     this.dramaticZoom = 1;
     this.roundTime = 99;
-    this.phase = 'intro'; // intro, fight, ko, round_end, match_end
-    this.phaseTimer = 1.9;
-    this.banner = { text: `ROUND ${this.round}`, subtext: 'READY...', color: '#facc15' };
-    this.audio.roundStart();
+
+    if (this.mode === 'training') {
+      this.phase = 'fight';
+      this.phaseTimer = 0;
+      this.banner = null;
+    } else {
+      this.phase = 'intro';
+      this.phaseTimer = 1.9;
+      let title = `ROUND ${this.round}`;
+      let sub = 'READY...';
+      let col = '#facc15';
+      if (this.mode === 'arcade' && this.round === 1) {
+        title = this.isBossMatch ? '★ FINAL BOSS ★' : `STAGE ${this.arcadeStage} / ${this.arcadeTotal}`;
+        sub = `VS ${this.p2.config.name}`;
+        col = this.isBossMatch ? '#c084fc' : '#facc15';
+      } else if (this.mode === 'team3v3') {
+        title = `ORDER ${this.round}`;
+        sub = `${this.p1.config.name} VS ${this.p2.config.name}`;
+      }
+      this.banner = { text: title, subtext: sub, color: col };
+      this.audio.roundStart();
+    }
   }
 
   spawnFloatingText(x, y, text, color = '#93c5fd') {
@@ -2967,12 +3172,39 @@ class GameEngine {
 
   onKO(winner, loser, isSuperKO = false) {
     if (this.phase !== 'fight') return;
-    this.phase = 'ko';
-    const isFinalMatchKO = winner.wins + 1 >= 2;
-    this.phaseTimer = isSuperKO && this.brutalEnabled ? 2.9 : (isFinalMatchKO ? 2.8 : 2.4);
+    // In Training Mode, never end the match — restore loser immediately with a callout!
+    if (this.mode === 'training') {
+      loser.hp = loser.maxHp;
+      loser.displayHp = loser.maxHp;
+      loser.state = 'hit';
+      loser.stateTimer = 0.25;
+      loser.exploded = false;
+      this.spawnFloatingText(loser.x, loser.y - 165, 'K.O. RESET (TREINO)', '#38bdf8');
+      return;
+    }
 
-    const perfect = winner.hp === winner.config.maxHp;
-    winner.wins += 1;
+    this.phase = 'ko';
+    let isFinalMatchKO = false;
+
+    if (this.mode === 'team3v3' && this.p1Team && this.p2Team) {
+      if (loser.slot === 1) this.p1TeamIdx += 1;
+      else this.p2TeamIdx += 1;
+      isFinalMatchKO = this.p1TeamIdx >= this.p1Team.length || this.p2TeamIdx >= this.p2Team.length;
+      if (!isFinalMatchKO) {
+        const heal = Math.round(winner.maxHp * 0.30);
+        this.teamCarryOver = {
+          winnerSlot: winner.slot,
+          hp: Math.min(winner.maxHp, winner.hp + heal),
+          power: winner.power,
+        };
+      }
+    } else {
+      isFinalMatchKO = winner.wins + 1 >= 2;
+      winner.wins += 1;
+    }
+
+    this.phaseTimer = isSuperKO && this.brutalEnabled ? 2.9 : (isFinalMatchKO ? 2.8 : 2.4);
+    const perfect = winner.hp === winner.maxHp;
 
     // Dramatic Slow-Motion + Camera Zoom on match-deciding final K.O.!
     if (isFinalMatchKO) {
@@ -2987,7 +3219,7 @@ class GameEngine {
       this.shake = 28;
       this.spawnVisceralExplosion(loser.x, loser.y - 82, winner.facing);
       this.audio.visceralExplosion();
-      if (winner.wins >= 2) {
+      if (isFinalMatchKO) {
         this.audio.playCustomSuperKO(
           () => this.bgm && this.bgm.fadeOutAndPause(450),
           () => this.bgm && this.bgm.resumeWithFadeIn(650)
@@ -3002,9 +3234,12 @@ class GameEngine {
       this.hitStop = 0.24;
       this.shake = 18;
       this.audio.ko();
+      const sub = this.mode === 'team3v3' && !isFinalMatchKO
+        ? `${winner.config.name} VENCE (+30% HP)! PRÓXIMO LUTADOR!`
+        : (perfect ? `PERFECT! ${winner.config.name} VENCE!` : `${winner.config.name} VENCE O ROUND!`);
       this.banner = {
         text: 'K.O.!',
-        subtext: perfect ? `PERFECT! ${winner.config.name} VENCE!` : `${winner.config.name} VENCE O ROUND!`,
+        subtext: sub,
         color: '#ef4444',
       };
     }
@@ -3095,20 +3330,32 @@ class GameEngine {
         this.banner = null;
       }
     } else if (this.phase === 'fight') {
-      this.roundTime = Math.max(0, this.roundTime - simDt);
-      if (this.roundTime <= 0) {
-        this.phase = 'ko';
-        this.phaseTimer = 2.4;
-        const p1Pct = this.p1.hp / this.p1.config.maxHp;
-        const p2Pct = this.p2.hp / this.p2.config.maxHp;
-        if (p1Pct > p2Pct) {
-          this.p1.wins += 1;
-          this.banner = { text: 'TIME OVER', subtext: `${this.p1.config.name} VENCE!`, color: '#facc15' };
-        } else if (p2Pct > p1Pct) {
-          this.p2.wins += 1;
-          this.banner = { text: 'TIME OVER', subtext: `${this.p2.config.name} VENCE!`, color: '#facc15' };
-        } else {
-          this.banner = { text: 'DRAW GAME', subtext: 'EMPATE!', color: '#94a3b8' };
+      if (this.mode === 'training') {
+        // Infinite power & smooth HP regeneration after 1.5s without taking a hit!
+        this.p1.power = 300;
+        this.p2.power = 300;
+        for (const f of [this.p1, this.p2]) {
+          if (f.sinceHitTimer >= 1.5 && f.hp < f.maxHp) {
+            f.hp = Math.min(f.maxHp, f.hp + 480 * dt);
+            f.displayHp = Math.max(f.displayHp, f.hp);
+          }
+        }
+      } else {
+        this.roundTime = Math.max(0, this.roundTime - simDt);
+        if (this.roundTime <= 0) {
+          const p1Pct = this.p1.hp / this.p1.maxHp;
+          const p2Pct = this.p2.hp / this.p2.maxHp;
+          if (p1Pct > p2Pct) {
+            this.onKO(this.p1, this.p2, false);
+            this.banner = { text: 'TIME OVER', subtext: `${this.p1.config.name} VENCE!`, color: '#facc15' };
+          } else if (p2Pct > p1Pct) {
+            this.onKO(this.p2, this.p1, false);
+            this.banner = { text: 'TIME OVER', subtext: `${this.p2.config.name} VENCE!`, color: '#facc15' };
+          } else {
+            this.phase = 'ko';
+            this.phaseTimer = 2.4;
+            this.banner = { text: 'DRAW GAME', subtext: 'EMPATE!', color: '#94a3b8' };
+          }
         }
       }
     } else if (this.phase === 'ko') {
@@ -3118,16 +3365,21 @@ class GameEngine {
         if (this.p2.hp > 0 && this.p1.hp <= 0) { this.p2.state = 'win'; this.p2.setAnim('win'); }
       }
       if (this.phaseTimer <= 0) {
-        if (this.p1.wins >= 2 || this.p2.wins >= 2) {
+        const teamDone = this.mode === 'team3v3' && this.p1Team && this.p2Team &&
+          (this.p1TeamIdx >= this.p1Team.length || this.p2TeamIdx >= this.p2Team.length);
+        const standardDone = this.mode !== 'team3v3' && (this.p1.wins >= 2 || this.p2.wins >= 2);
+        if (teamDone || standardDone) {
           this.phase = 'match_end';
-          const winner = this.p1.wins >= 2 ? this.p1 : this.p2;
+          const p1Won = teamDone ? (this.p2TeamIdx >= this.p2Team.length) : (this.p1.wins >= 2);
+          const winner = p1Won ? this.p1 : this.p2;
           this.audio.win();
+          const isArcadeChamp = this.mode === 'arcade' && p1Won && this.isBossMatch;
           this.banner = {
-            text: `${winner.config.name} WINS!`,
-            subtext: 'VITÓRIA NO TORNEIO K.O.!',
-            color: winner.config.accent,
+            text: isArcadeChamp ? '★ CAMPEÃO KOF! ★' : (this.mode === 'team3v3' ? `TIME ${p1Won ? 'P1' : 'P2'} VENCE!` : `${winner.config.name} WINS!`),
+            subtext: isArcadeChamp ? `${winner.config.name} ZEROU A TORRE ARCADE!` : 'VITÓRIA NO TORNEIO K.O.!',
+            color: isArcadeChamp ? '#facc15' : winner.config.accent,
           };
-          if (this.onMatchEnd) this.onMatchEnd(winner);
+          if (this.onMatchEnd) this.onMatchEnd(winner, { p1Won, mode: this.mode, isBossMatch: this.isBossMatch });
         } else {
           this.round += 1;
           this._startRound();
@@ -3136,7 +3388,19 @@ class GameEngine {
     }
 
     const in1 = canAct ? this._readP1Input() : {};
-    const in2 = canAct ? (this.ai ? this.ai.getInput(simDt, this.p2, this.p1) : this._readP2Input()) : {};
+    let in2 = {};
+    if (canAct) {
+      if (this.mode === 'training') {
+        if (this.dummyMode === 'cpu' && this.ai) {
+          in2 = this.ai.getInput(simDt, this.p2, this.p1);
+        } else if (this.dummyMode === 'block') {
+          // Hold back relative to facing so dummy always blocks (great for Guard Crush & Throw practice!)
+          in2 = this.p2.facing === -1 ? { right: true } : { left: true };
+        }
+      } else {
+        in2 = this.ai ? this.ai.getInput(simDt, this.p2, this.p1) : this._readP2Input();
+      }
+    }
 
     this.p1.update(simDt, in1, this.p2, this, canAct);
     this.p2.update(simDt, in2, this.p1, this, canAct);
@@ -3547,6 +3811,37 @@ class GameEngine {
       ctx.restore();
     }
 
+    // Training Mode Hitbox / Hurtbox visualization!
+    if (this.showHitboxes) {
+      const fy = this.stage.floorY;
+      ctx.save();
+      ctx.lineWidth = 2;
+      for (const f of [this.p1, this.p2]) {
+        const hurt = f.hurtbox;
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.22)';
+        ctx.strokeStyle = '#22c55e';
+        ctx.fillRect(hurt.x, fy + hurt.y, hurt.w, hurt.h);
+        ctx.strokeRect(hurt.x, fy + hurt.y, hurt.w, hurt.h);
+
+        const hb = f.activeHitbox;
+        if (hb) {
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
+          ctx.strokeStyle = '#ef4444';
+          ctx.fillRect(hb.x, fy + hb.y, hb.w, hb.h);
+          ctx.strokeRect(hb.x, fy + hb.y, hb.w, hb.h);
+        }
+      }
+      for (const p of this.projectiles) {
+        const px = p.x - p.spec.w / 2;
+        const py = fy + p.y - p.spec.h / 2;
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.30)';
+        ctx.strokeStyle = '#facc15';
+        ctx.fillRect(px, py, p.spec.w, p.spec.h);
+        ctx.strokeRect(px, py, p.spec.w, p.spec.h);
+      }
+      ctx.restore();
+    }
+
     ctx.restore(); // end world space
     ctx.restore(); // end shake & zoom
 
@@ -3648,27 +3943,50 @@ class GameEngine {
     const tx = this.width / 2;
     ctx.save();
     ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = '#facc15';
+    ctx.strokeStyle = this.isBossMatch ? '#c084fc' : '#facc15';
     ctx.lineWidth = 3;
     ctx.fillRect(tx - 34, 14, 68, 48);
     ctx.strokeRect(tx - 34, 14, 68, 48);
     ctx.font = '900 30px monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = this.roundTime <= 15 ? '#ef4444' : '#fef08a';
-    ctx.fillText(String(Math.ceil(this.roundTime)).padStart(2, '0'), tx, 49);
+    ctx.fillStyle = this.mode === 'training' ? '#38bdf8' : (this.roundTime <= 15 ? '#ef4444' : '#fef08a');
+    const timerTxt = this.mode === 'training' ? '∞' : String(Math.ceil(this.roundTime)).padStart(2, '0');
+    ctx.fillText(timerTxt, tx, 49);
+
+    if (this.mode === 'arcade' && this.arcadeStage > 0) {
+      ctx.font = 'bold 11px monospace';
+      ctx.fillStyle = this.isBossMatch ? '#e879f9' : '#facc15';
+      ctx.fillText(this.isBossMatch ? '★ BOSS FINAL ★' : `TORRE ${this.arcadeStage}/${this.arcadeTotal}`, tx, 76);
+    } else if (this.mode === 'training') {
+      ctx.font = 'bold 11px monospace';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('MODO TREINO', tx, 76);
+    } else if (this.mode === 'team3v3') {
+      ctx.font = 'bold 11px monospace';
+      ctx.fillStyle = '#fb923c';
+      ctx.fillText('TIME 3v3', tx, 76);
+    }
     ctx.restore();
 
-    // Names & Win Orbs (positioned below Guard Crush bar)
+    // Names & Win Orbs (or Team 3v3 Roster Pips)
     ctx.font = 'bold 13px monospace';
     ctx.fillStyle = '#f8fafc';
     ctx.textAlign = 'left';
     ctx.fillText(this.p1.config.name, p1X, topY + barH + 22);
-    this._drawWinOrbs(ctx, p1X + barW - 34, topY + barH + 17, this.p1.wins);
+    if (this.mode === 'team3v3' && this.p1Team) {
+      this._drawTeamPips(ctx, p1X + barW - 76, topY + barH + 9, this.p1Team, this.p1TeamIdx, false);
+    } else if (this.mode !== 'training') {
+      this._drawWinOrbs(ctx, p1X + barW - 34, topY + barH + 17, this.p1.wins);
+    }
 
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = this.p2.isBoss ? '#e879f9' : '#f8fafc';
     ctx.textAlign = 'right';
-    ctx.fillText(this.p2.config.name, p2X + barW, topY + barH + 22);
-    this._drawWinOrbs(ctx, p2X + 12, topY + barH + 17, this.p2.wins);
+    ctx.fillText(this.p2.isBoss ? `★ ${this.p2.config.name} (BOSS)` : this.p2.config.name, p2X + barW, topY + barH + 22);
+    if (this.mode === 'team3v3' && this.p2Team) {
+      this._drawTeamPips(ctx, p2X + 4, topY + barH + 9, this.p2Team, this.p2TeamIdx, true);
+    } else if (this.mode !== 'training') {
+      this._drawWinOrbs(ctx, p2X + 12, topY + barH + 17, this.p2.wins);
+    }
 
     // KOF Power Gauges at bottom
     this._drawPowerBar(ctx, 28, this.height - 34, 240, 14, this.p1, false);
@@ -3680,6 +3998,39 @@ class GameEngine {
     }
     if (this.p2.comboCount >= 2) {
       this._drawCombo(ctx, this.width - 50, 138, this.p2.comboCount, this.p2.config.accent, 'right');
+    }
+  }
+
+  _drawTeamPips(ctx, x, y, team, activeIdx, flip) {
+    const size = 22;
+    const gap = 4;
+    for (let i = 0; i < team.length; i++) {
+      const idx = flip ? (team.length - 1 - i) : i;
+      const px = x + i * (size + gap);
+      const cfg = team[idx];
+      const img = this.assets.portraits[cfg.id];
+      const eliminated = idx < activeIdx;
+      const active = idx === activeIdx;
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(px, y, size, size);
+      if (img) {
+        if (eliminated) ctx.globalAlpha = 0.3;
+        ctx.drawImage(img, px + 1, y + 1, size - 2, size - 2);
+        ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = active ? '#facc15' : (eliminated ? '#ef4444' : '#475569');
+      ctx.lineWidth = active ? 2 : 1;
+      ctx.strokeRect(px, y, size, size);
+      if (eliminated) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px + 3, y + 3); ctx.lineTo(px + size - 3, y + size - 3);
+        ctx.moveTo(px + size - 3, y + 3); ctx.lineTo(px + 3, y + size - 3);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
 
@@ -3702,15 +4053,15 @@ class GameEngine {
       }
       ctx.restore();
     }
-    ctx.strokeStyle = fighter.config.accent;
+    ctx.strokeStyle = fighter.isBoss ? '#c084fc' : fighter.config.accent;
     ctx.lineWidth = 2.5;
     ctx.strokeRect(x, y, 58, 58);
     ctx.restore();
   }
 
   _drawHealthBar(ctx, x, y, w, h, fighter, flip) {
-    const pct = Math.max(0, fighter.hp / fighter.config.maxHp);
-    const dispPct = Math.max(0, fighter.displayHp / fighter.config.maxHp);
+    const pct = Math.max(0, fighter.hp / fighter.maxHp);
+    const dispPct = Math.max(0, fighter.displayHp / fighter.maxHp);
 
     ctx.save();
     ctx.fillStyle = '#1e1b2e';
@@ -3844,13 +4195,20 @@ class GameEngine {
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
 const state = {
-  mode: 'cpu',
+  mode: 'cpu',         // 'cpu' | 'pvp' | 'team3v3' | 'arcade' | 'training'
+  teamOpponent: 'cpu', // 'cpu' | 'pvp'
   difficulty: 'normal',
   stageIndex: 'auto',
   p1Index: 0,
   p2Index: 1,
+  p1Team: [0, 1, 2],
+  p2Team: [3, 4, 5],
   pickTarget: 1, // 1 or 2
   brutalEnabled: true,
+  showHitboxes: false,
+  dummyMode: 'stand', // 'stand' | 'block' | 'cpu'
+  arcadeLadder: [],
+  arcadeStep: 0,
 };
 
 const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null, goreFx: null };
@@ -3862,9 +4220,13 @@ const arenaScreen = document.getElementById('arena-screen');
 const rosterGrid = document.getElementById('roster-grid');
 const p1Preview = document.getElementById('p1-preview');
 const p2Preview = document.getElementById('p2-preview');
+const pickHint = document.getElementById('pick-hint');
+const pickTargetRow = document.getElementById('pick-target-row');
 const targetP1Btn = document.getElementById('target-p1');
 const targetP2Btn = document.getElementById('target-p2');
+const teamOppGroup = document.getElementById('team-opp-group');
 const diffGroup = document.getElementById('diff-group');
+const stageGroup = document.getElementById('stage-group');
 const btnFight = document.getElementById('btn-fight');
 const btnBack = document.getElementById('btn-back');
 const btnBrutal = document.getElementById('btn-brutal');
@@ -3875,8 +4237,13 @@ const movesDialog = document.getElementById('moves-dialog');
 const btnCloseMoves = document.getElementById('btn-close-moves');
 const movesContent = document.getElementById('moves-content');
 const matchOverBar = document.getElementById('match-over-bar');
+const btnNextArcade = document.getElementById('btn-next-arcade');
 const btnRematch = document.getElementById('btn-rematch');
 const btnSelectAgain = document.getElementById('btn-select-again');
+const trainingBar = document.getElementById('training-bar');
+const btnHitboxes = document.getElementById('btn-hitboxes');
+const btnDummy = document.getElementById('btn-dummy');
+const btnResetPos = document.getElementById('btn-reset-pos');
 const canvas = document.getElementById('game-canvas');
 
 function loadImage(src) {
@@ -3889,7 +4256,6 @@ function loadImage(src) {
 }
 
 async function loadAllAssets() {
-  // Support both modular file fetch and embedded inline bundle (window.__EMBEDDED_ASSETS__)
   const embedded = window.__EMBEDDED_ASSETS__ || null;
 
   const charPromises = ROSTER.map(async (char) => {
@@ -3902,9 +4268,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=25`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=25`),
-        loadImage(`assets/portraits/${char.id}.png?v=25`),
+        fetch(`assets/sprites/${char.id}.json?v=26`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=26`),
+        loadImage(`assets/portraits/${char.id}.png?v=26`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -3912,7 +4278,7 @@ async function loadAllAssets() {
   });
 
   const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=25`;
+    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=26`;
     assets.stages[st.id] = await loadImage(src);
   });
 
@@ -3922,8 +4288,8 @@ async function loadAllAssets() {
       assets.hitFx = { data: embedded.hitFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/hit_fx.json?v=25').then((r) => r.json()),
-        loadImage('assets/fx/hit_fx.png?v=25'),
+        fetch('assets/fx/hit_fx.json?v=26').then((r) => r.json()),
+        loadImage('assets/fx/hit_fx.png?v=26'),
       ]);
       assets.hitFx = { data, img };
     }
@@ -3935,8 +4301,8 @@ async function loadAllAssets() {
       assets.goreFx = { data: embedded.goreFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/gore_fx.json?v=25').then((r) => r.json()),
-        loadImage('assets/fx/gore_fx.png?v=25'),
+        fetch('assets/fx/gore_fx.json?v=26').then((r) => r.json()),
+        loadImage('assets/fx/gore_fx.png?v=26'),
       ]);
       assets.goreFx = { data, img };
     }
@@ -3951,8 +4317,44 @@ function getPortraitSrc(id) {
     : `assets/portraits/${id}.png`;
 }
 
+function renderTeamPreview(el, teamIndices, slot) {
+  const lead = ROSTER[teamIndices[0]];
+  const slotLabel = slot === 1 ? 'TIME PLAYER 1 (3v3)' : (state.teamOpponent === 'cpu' ? 'TIME CPU (3v3)' : 'TIME PLAYER 2 (3v3)');
+  const chips = teamIndices.map((rIdx, pos) => {
+    const c = ROSTER[rIdx];
+    return `<span class="team-chip"><span class="ord">#${pos + 1}</span><img src="${getPortraitSrc(c.id)}" alt="${c.name}" />${c.name.split(' ')[0]}</span>`;
+  }).join('');
+  el.innerHTML = `
+    <img class="preview-portrait" src="${getPortraitSrc(lead.id)}" alt="${lead.name}" />
+    <div class="preview-info">
+      <div class="preview-slot ${slot === 1 ? 'p1' : 'p2'}">${slotLabel}</div>
+      <div class="preview-name" style="color:${lead.accent}">${lead.name}</div>
+      <div class="preview-sub">Ordem de entrada (vencedor recupera +30% HP)</div>
+      <div class="team-strip">${chips}</div>
+    </div>
+  `;
+}
+
+function renderArcadeTowerPreview(el) {
+  const opponents = ROSTER.filter((_, idx) => idx !== state.p1Index);
+  const boss = opponents[opponents.length - 1];
+  el.innerHTML = `
+    <img class="preview-portrait" src="${getPortraitSrc(boss.id)}" alt="${boss.name}" />
+    <div class="preview-info">
+      <div class="preview-slot p2">TORRE ARCADE · ${opponents.length} LUTAS</div>
+      <div class="preview-name" style="color:#e879f9">CHEFÃO FINAL</div>
+      <div class="preview-sub">Dificuldade crescente · Boss com +35% HP &amp; Aura</div>
+      <div class="preview-specials">
+        <div>Enfrente os outros ${opponents.length} lutadores em sequência até zerar o torneio!</div>
+      </div>
+    </div>
+  `;
+}
+
 function renderPreview(el, char, slot) {
-  const slotLabel = slot === 1 ? 'PLAYER 1' : (state.mode === 'cpu' ? 'CPU' : 'PLAYER 2');
+  const slotLabel = slot === 1
+    ? 'PLAYER 1'
+    : (state.mode === 'training' ? 'BONECO DE TREINO' : (state.mode === 'cpu' ? 'CPU' : 'PLAYER 2'));
   el.innerHTML = `
     <img class="preview-portrait" src="${getPortraitSrc(char.id)}" alt="${char.name}" />
     <div class="preview-info">
@@ -3967,11 +4369,29 @@ function renderPreview(el, char, slot) {
   `;
 }
 
+function addFighterToTeam(teamKey, idx) {
+  const team = state[teamKey];
+  const existing = team.indexOf(idx);
+  if (existing !== -1) {
+    // Move clicked fighter to #1 lead slot so player can reorder easily!
+    team.splice(existing, 1);
+    team.unshift(idx);
+  } else {
+    team.shift();
+    team.push(idx);
+  }
+}
+
 function renderRoster() {
   rosterGrid.innerHTML = '';
   ROSTER.forEach((char, idx) => {
-    const isP1 = idx === state.p1Index;
-    const isP2 = idx === state.p2Index;
+    const is3v3 = state.mode === 'team3v3';
+    const isArcade = state.mode === 'arcade';
+    const p1Pos = is3v3 ? state.p1Team.indexOf(idx) : (idx === state.p1Index ? 0 : -1);
+    const p2Pos = isArcade ? -1 : (is3v3 ? state.p2Team.indexOf(idx) : (idx === state.p2Index ? 0 : -1));
+    const isP1 = p1Pos !== -1;
+    const isP2 = p2Pos !== -1;
+
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'roster-card';
@@ -3979,10 +4399,14 @@ function renderRoster() {
     else if (isP1) card.classList.add('selected-p1');
     else if (isP2) card.classList.add('selected-p2');
 
+    const p1Tag = isP1 ? `<span class="badge-p1">${is3v3 ? `P1 #${p1Pos + 1}` : 'P1'}</span>` : '';
+    const p2Label = is3v3 ? (state.teamOpponent === 'cpu' ? `C #${p2Pos + 1}` : `P2 #${p2Pos + 1}`) : (state.mode === 'cpu' ? 'CPU' : (state.mode === 'training' ? 'BOT' : 'P2'));
+    const p2Tag = isP2 ? `<span class="badge-p2">${p2Label}</span>` : '';
+
     card.innerHTML = `
       <div class="card-badges">
-        <span>${isP1 ? '<span class="badge-p1">P1</span>' : ''}</span>
-        <span>${isP2 ? `<span class="badge-p2">${state.mode === 'cpu' ? 'CPU' : 'P2'}</span>` : ''}</span>
+        <span>${p1Tag}</span>
+        <span>${p2Tag}</span>
       </div>
       <img src="${getPortraitSrc(char.id)}" alt="${char.name}" />
       <span class="card-name">${char.name}</span>
@@ -3991,7 +4415,9 @@ function renderRoster() {
     card.addEventListener('click', () => {
       audio.init();
       audio.menuSelect();
-      if (state.pickTarget === 1) {
+      if (is3v3) {
+        addFighterToTeam(state.pickTarget === 1 ? 'p1Team' : 'p2Team', idx);
+      } else if (isArcade || state.pickTarget === 1) {
         state.p1Index = idx;
       } else {
         state.p2Index = idx;
@@ -4001,9 +4427,11 @@ function renderRoster() {
 
     card.addEventListener('contextmenu', (e) => {
       e.preventDefault();
+      if (isArcade) return;
       audio.init();
       audio.menuSelect();
-      state.p2Index = idx;
+      if (is3v3) addFighterToTeam('p2Team', idx);
+      else state.p2Index = idx;
       updateSelectUI();
     });
 
@@ -4012,18 +4440,47 @@ function renderRoster() {
 }
 
 function updateSelectUI() {
-  renderPreview(p1Preview, ROSTER[state.p1Index], 1);
-  renderPreview(p2Preview, ROSTER[state.p2Index], 2);
+  const is3v3 = state.mode === 'team3v3';
+  const isArcade = state.mode === 'arcade';
+  const isTraining = state.mode === 'training';
+
+  if (is3v3) {
+    renderTeamPreview(p1Preview, state.p1Team, 1);
+    renderTeamPreview(p2Preview, state.p2Team, 2);
+  } else if (isArcade) {
+    renderPreview(p1Preview, ROSTER[state.p1Index], 1);
+    renderArcadeTowerPreview(p2Preview);
+  } else {
+    renderPreview(p1Preview, ROSTER[state.p1Index], 1);
+    renderPreview(p2Preview, ROSTER[state.p2Index], 2);
+  }
   renderRoster();
+
+  teamOppGroup.classList.toggle('hidden', !is3v3);
+  const showDiff = state.mode === 'cpu' || (is3v3 && state.teamOpponent === 'cpu');
+  diffGroup.classList.toggle('hidden', !showDiff);
+  stageGroup.classList.toggle('hidden', isArcade);
+  pickTargetRow.classList.toggle('hidden', isArcade);
+
+  if (is3v3) {
+    pickHint.textContent = 'TIME 3v3: Clique para montar seu trio (clique num escolhido para colocá-lo como #1). Botão direito monta o Time 2.';
+  } else if (isArcade) {
+    pickHint.textContent = 'MODO ARCADE: Escolha seu lutador e enfrente toda a torre até o Chefão Final!';
+  } else if (isTraining) {
+    pickHint.textContent = 'MODO TREINO: Power infinito, vida regenerando e Hitboxes/Hurtboxes opcionais na tela!';
+  } else {
+    pickHint.textContent = 'Escolha P1 (clique esquerdo) e P2 (clique direito ou alterne abaixo)';
+  }
 
   targetP1Btn.className = `target-pill ${state.pickTarget === 1 ? 'active-p1' : ''}`;
   targetP2Btn.className = `target-pill ${state.pickTarget === 2 ? 'active-p2' : ''}`;
-  targetP1Btn.textContent = state.pickTarget === 1 ? 'Selecionando: P1' : 'Escolher P1';
+  targetP1Btn.textContent = state.pickTarget === 1 ? (is3v3 ? 'Montando: Time P1' : 'Selecionando: P1') : (is3v3 ? 'Montar Time P1' : 'Escolher P1');
+  const p2Name = isTraining ? 'Boneco' : ((state.mode === 'cpu' || (is3v3 && state.teamOpponent === 'cpu')) ? 'CPU' : 'P2');
   targetP2Btn.textContent = state.pickTarget === 2
-    ? `Selecionando: ${state.mode === 'cpu' ? 'CPU' : 'P2'}`
-    : `Escolher ${state.mode === 'cpu' ? 'CPU' : 'P2'}`;
+    ? (is3v3 ? `Montando: Time ${p2Name}` : `Selecionando: ${p2Name}`)
+    : (is3v3 ? `Montar Time ${p2Name}` : `Escolher ${p2Name}`);
 
-  diffGroup.classList.toggle('hidden', state.mode !== 'cpu');
+  btnFight.textContent = isArcade ? 'INICIAR TORRE ARCADE! (ENTER)' : (isTraining ? 'ENTRAR NO TREINO! (ENTER)' : (is3v3 ? 'INICIAR TIME 3v3! (ENTER)' : 'LUTAR! (ENTER)'));
 }
 
 function buildMovesDialog() {
@@ -4054,6 +4511,33 @@ function buildMovesDialog() {
   `).join('');
 }
 
+function launchCurrentArcadeMatch() {
+  const oppIdx = state.arcadeLadder[state.arcadeStep];
+  const total = state.arcadeLadder.length;
+  const stageNum = state.arcadeStep + 1;
+  const isBoss = stageNum === total;
+  const diff = stageNum <= 2 ? 'easy' : (stageNum <= 4 ? 'normal' : 'snk');
+
+  matchOverBar.classList.add('hidden');
+  btnNextArcade.classList.add('hidden');
+  trainingBar.classList.add('hidden');
+
+  engine.startMatch({
+    p1Config: ROSTER[state.p1Index],
+    p2Config: ROSTER[oppIdx],
+    mode: 'arcade',
+    difficulty: diff,
+    stageIndex: 'auto',
+    brutalEnabled: state.brutalEnabled,
+    arcadeStage: stageNum,
+    arcadeTotal: total,
+    isBoss,
+  });
+  bgm.setDucked(false);
+  bgm.play(engine.stage.id);
+  canvas.focus();
+}
+
 function startFight() {
   audio.init();
   audio.menuSelect();
@@ -4061,20 +4545,44 @@ function startFight() {
   arenaScreen.classList.remove('hidden');
   btnBack.classList.remove('hidden');
   matchOverBar.classList.add('hidden');
+  btnNextArcade.classList.add('hidden');
 
   if (!engine) {
-    engine = new GameEngine(canvas, audio, assets, () => {
+    engine = new GameEngine(canvas, audio, assets, (winner, meta = {}) => {
       matchOverBar.classList.remove('hidden');
+      const canAdvanceArcade = meta.mode === 'arcade' && meta.p1Won && !meta.isBossMatch && (state.arcadeStep + 1 < state.arcadeLadder.length);
+      btnNextArcade.classList.toggle('hidden', !canAdvanceArcade);
+      btnRematch.textContent = meta.mode === 'arcade' && !meta.p1Won ? 'Continuar (Revanche)' : 'Revanche';
     }, bgm);
   }
+
+  if (state.mode === 'arcade') {
+    const others = ROSTER.map((_, i) => i).filter((i) => i !== state.p1Index);
+    // Shuffle opponents so every Arcade run feels fresh!
+    for (let i = others.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [others[i], others[j]] = [others[j], others[i]];
+    }
+    state.arcadeLadder = others;
+    state.arcadeStep = 0;
+    launchCurrentArcadeMatch();
+    return;
+  }
+
+  trainingBar.classList.toggle('hidden', state.mode !== 'training');
 
   engine.startMatch({
     p1Config: ROSTER[state.p1Index],
     p2Config: ROSTER[state.p2Index],
+    p1TeamConfigs: state.mode === 'team3v3' ? state.p1Team.map((i) => ROSTER[i]) : null,
+    p2TeamConfigs: state.mode === 'team3v3' ? state.p2Team.map((i) => ROSTER[i]) : null,
+    teamOpponent: state.teamOpponent,
     mode: state.mode,
     difficulty: state.difficulty,
     stageIndex: state.stageIndex,
     brutalEnabled: state.brutalEnabled,
+    showHitboxes: state.mode === 'training' ? state.showHitboxes : false,
+    dummyMode: state.dummyMode,
   });
   bgm.setDucked(false);
   bgm.play(engine.stage.id);
@@ -4087,6 +4595,8 @@ function returnToSelect() {
   selectScreen.classList.remove('hidden');
   btnBack.classList.add('hidden');
   matchOverBar.classList.add('hidden');
+  btnNextArcade.classList.add('hidden');
+  trainingBar.classList.add('hidden');
   bgm.setDucked(false);
   bgm.play('select');
 }
@@ -4105,6 +4615,15 @@ function bindUI() {
       audio.init(); audio.menuMove();
       state.mode = btn.dataset.mode;
       document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+      updateSelectUI();
+    });
+  });
+
+  document.querySelectorAll('[data-team-opp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      state.teamOpponent = btn.dataset.teamOpp;
+      document.querySelectorAll('[data-team-opp]').forEach((b) => b.classList.toggle('active', b === btn));
       updateSelectUI();
     });
   });
@@ -4129,9 +4648,51 @@ function bindUI() {
   targetP2Btn.addEventListener('click', () => { audio.init(); audio.menuMove(); state.pickTarget = 2; updateSelectUI(); });
 
   btnFight.addEventListener('click', startFight);
-  btnRematch.addEventListener('click', startFight);
+  btnNextArcade.addEventListener('click', () => {
+    audio.init(); audio.menuSelect();
+    if (state.arcadeStep + 1 < state.arcadeLadder.length) {
+      state.arcadeStep += 1;
+      launchCurrentArcadeMatch();
+    }
+  });
+  btnRematch.addEventListener('click', () => {
+    if (state.mode === 'arcade') {
+      audio.init(); audio.menuSelect();
+      launchCurrentArcadeMatch();
+    } else {
+      startFight();
+    }
+  });
   btnBack.addEventListener('click', returnToSelect);
   btnSelectAgain.addEventListener('click', returnToSelect);
+
+  // Training Mode live overlay buttons
+  btnHitboxes.addEventListener('click', () => {
+    audio.init(); audio.menuMove();
+    state.showHitboxes = !state.showHitboxes;
+    if (engine) engine.showHitboxes = state.showHitboxes;
+    btnHitboxes.textContent = state.showHitboxes ? 'Hitboxes: ON' : 'Hitboxes: OFF';
+    btnHitboxes.classList.toggle('active-toggle', state.showHitboxes);
+    canvas.focus();
+  });
+
+  const DUMMY_CYCLE = ['stand', 'block', 'cpu'];
+  const DUMMY_LABELS = { stand: 'Boneco: Parado', block: 'Boneco: Defesa', cpu: 'Boneco: Ataca' };
+  btnDummy.addEventListener('click', () => {
+    audio.init(); audio.menuMove();
+    const next = DUMMY_CYCLE[(DUMMY_CYCLE.indexOf(state.dummyMode) + 1) % DUMMY_CYCLE.length];
+    state.dummyMode = next;
+    if (engine) engine.dummyMode = next;
+    btnDummy.textContent = DUMMY_LABELS[next];
+    btnDummy.classList.toggle('active-toggle', next !== 'stand');
+    canvas.focus();
+  });
+
+  btnResetPos.addEventListener('click', () => {
+    audio.init(); audio.menuMove();
+    if (engine) engine.resetTrainingPositions();
+    canvas.focus();
+  });
 
   btnBrutal.addEventListener('click', () => {
     audio.init(); audio.menuMove();

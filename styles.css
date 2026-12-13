@@ -513,3 +513,60 @@ body {
   .matchup-preview { grid-template-columns: 1fr; }
   .vs-emblem { text-align: center; font-size: 20px; }
 }
+
+/* TIME 3v3 TEAM STRIP & TRAINING BAR */
+.team-strip {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  align-items: center;
+}
+.p2-preview .team-strip {
+  justify-content: flex-end;
+}
+.team-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid #334155;
+  border-radius: 5px;
+  padding: 2px 6px 2px 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.team-chip img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border-radius: 3px;
+}
+.team-chip .ord {
+  color: var(--gold);
+  font-size: 10px;
+}
+
+.training-bar {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  padding: 5px 10px;
+  background: rgba(9, 13, 22, 0.84);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 8px;
+  z-index: 6;
+}
+.training-bar .arcade-btn {
+  font-size: 11px;
+  padding: 4px 9px;
+}
+.training-bar .arcade-btn.active-toggle {
+  border-color: #38bdf8;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+}

@@ -11,7 +11,13 @@ export class Fighter {
     this.startX = startX;
     this.startFacing = facing;
     this.wins = 0;
+    this.isBoss = false;
+    this.hpMult = 1.0;
     this.reset(startX, facing);
+  }
+
+  get maxHp() {
+    return Math.round(this.config.maxHp * (this.hpMult || 1.0));
   }
 
   reset(x = this.startX, facing = this.startFacing) {
@@ -21,10 +27,11 @@ export class Fighter {
     this.vy = 0;
     this.facing = facing; // 1 = right, -1 = left
 
-    this.hp = this.config.maxHp;
-    this.displayHp = this.config.maxHp;
+    this.hp = this.maxHp;
+    this.displayHp = this.maxHp;
     this.power = 100; // start with 1 bar so player can test Supers quickly! (max 300)
     this.maxPower = 300;
+    this.sinceHitTimer = 99;
 
     this.state = 'idle'; // idle, walk, retreat, dash, crouch, jump, attack, hit, block, ko, win
     this.anim = 'idle';
@@ -238,6 +245,7 @@ export class Fighter {
     this.setAnim('throw', true);
 
     opponent.hp = Math.max(0, opponent.hp - dmg);
+    opponent.sinceHitTimer = 0;
     opponent.flashTimer = 0.16;
     opponent.vx = this.facing * 330;
     opponent.vy = -340;
@@ -272,6 +280,7 @@ export class Fighter {
 
   takeHit(move, attacker, engine) {
     if (this.state === 'ko' || this.invulnTimer > 0) return false;
+    this.sinceHitTimer = 0;
 
     const parryMult = attacker.powerUpTimer > 0 ? 1.3 : 1.0;
     const maxMult = attacker.maxModeTimer > 0 ? 1.2 : 1.0;
@@ -414,6 +423,7 @@ export class Fighter {
       this.displayHp = this.hp;
     }
 
+    this.sinceHitTimer += dt;
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (this.flashTimer > 0) this.flashTimer -= dt;
     if (this.parryGraceTimer > 0) this.parryGraceTimer -= dt;
@@ -718,6 +728,22 @@ export class Fighter {
     ctx.ellipse(this.x, floorY + 4, 42 * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    // Arcade Final Boss pulsing purple-gold aura!
+    if (this.isBoss && this.state !== 'ko') {
+      const pulse = 1 + Math.sin(performance.now() * 0.015) * 0.14;
+      ctx.save();
+      const grad = ctx.createRadialGradient(this.x, floorY + this.y - 84, 14, this.x, floorY + this.y - 84, 102 * pulse);
+      grad.addColorStop(0, 'rgba(192, 132, 252, 0.48)');
+      grad.addColorStop(0.5, 'rgba(126, 34, 206, 0.30)');
+      grad.addColorStop(0.8, 'rgba(250, 204, 21, 0.14)');
+      grad.addColorStop(1, 'rgba(126, 34, 206, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(this.x, floorY + this.y - 84, 102 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // MAX Mode fiery crimson-orange aura!
     if (this.maxModeTimer > 0 && this.state !== 'ko') {
