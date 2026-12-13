@@ -1,9 +1,9 @@
-import { ROSTER } from './roster.js?v=29';
-import { STAGES } from './stage.js?v=29';
-import { ArcadeAudio } from './audio.js?v=29';
-import { ChiptuneBGM } from './bgm.js?v=29';
-import { GameEngine } from './engine.js?v=29';
-import { OnlineClient } from './net.js?v=29';
+import { ROSTER } from './roster.js?v=30';
+import { STAGES } from './stage.js?v=30';
+import { ArcadeAudio } from './audio.js?v=30';
+import { ChiptuneBGM } from './bgm.js?v=30';
+import { GameEngine } from './engine.js?v=30';
+import { OnlineClient } from './net.js?v=30';
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
@@ -794,13 +794,14 @@ function bindUI() {
 
   try {
     const savedVol = localStorage.getItem('kof_volume');
-    applyVolumeUI(savedVol !== null ? Number(savedVol) : 80);
+    const parsed = (savedVol !== null && savedVol !== '') ? Number(savedVol) : NaN;
+    applyVolumeUI(Number.isFinite(parsed) ? parsed : 60);
   } catch (_) {
-    applyVolumeUI(80);
+    applyVolumeUI(60);
   }
 
   if (volSlider) {
-    volSlider.addEventListener('input', () => {
+    const onVolumeChange = () => {
       audio.init();
       const val = Number(volSlider.value);
       if (val > 0 && audio.muted) {
@@ -810,7 +811,9 @@ function bindUI() {
       }
       applyVolumeUI(val);
       try { localStorage.setItem('kof_volume', String(val)); } catch (_) {}
-    });
+    };
+    volSlider.addEventListener('input', onVolumeChange);
+    volSlider.addEventListener('change', onVolumeChange);
   }
 
   btnMute.addEventListener('click', () => {

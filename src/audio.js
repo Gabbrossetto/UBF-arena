@@ -4,7 +4,7 @@ export class ArcadeAudio {
     this.ctx = null;
     this.masterGain = null;
     this.muted = false;
-    this.volume = 0.8;
+    this.volume = 0.6;
   }
 
   init() {

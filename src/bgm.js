@@ -303,8 +303,9 @@ export class ChiptuneBGM {
   }
 
   _targetVol() {
-    const master = this.audio ? this.audio.volume : 1;
-    return (this.ducked ? 0.16 : 0.48) * master;
+    if (this.audio && this.audio.muted) return 0;
+    const master = this.audio ? Math.max(0, Math.min(1, this.audio.volume)) : 1;
+    return Math.max(0, Math.min(1, (this.ducked ? 0.16 : 0.48) * master));
   }
 
   syncVolume() {
@@ -344,7 +345,6 @@ export class ChiptuneBGM {
 
     if (this._audioEl) {
       const el = this._audioEl;
-      const target = this._targetVol();
       el.volume = 0;
       el.play().catch(() => {});
       const steps = 20;
@@ -352,10 +352,11 @@ export class ChiptuneBGM {
       let i = 0;
       this._fadeTimer = setInterval(() => {
         i += 1;
+        const target = this._targetVol();
         el.volume = Math.min(target, target * (i / steps));
         if (i >= steps) {
           this._clearFade();
-          el.volume = target;
+          el.volume = this._targetVol();
         }
       }, stepMs);
     } else {
@@ -449,7 +450,7 @@ export class ChiptuneBGM {
     if (customUrl) {
       const el = new Audio(customUrl);
       el.loop = true;
-      el.volume = this.ducked ? 0.16 : 0.48;
+      el.volume = this._targetVol();
       el.muted = Boolean(this.audio.muted);
       this._audioEl = el;
       el.play().catch(() => {

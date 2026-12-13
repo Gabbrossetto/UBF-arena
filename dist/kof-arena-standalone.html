@@ -688,8 +688,8 @@ body {
         <button id="btn-mute" class="arcade-btn ghost" type="button">Som: ON</button>
         <label class="volume-control" title="Volume geral">
           <span class="vol-icon" id="vol-icon">🔊</span>
-          <input id="vol-slider" type="range" min="0" max="100" value="80" aria-label="Volume" />
-          <span class="vol-pct" id="vol-pct">80%</span>
+          <input id="vol-slider" type="range" min="0" max="100" value="60" aria-label="Volume" />
+          <span class="vol-pct" id="vol-pct">60%</span>
         </label>
         <button id="btn-back" class="arcade-btn danger hidden" type="button">Seleção</button>
       </div>
@@ -817,7 +817,7 @@ class ArcadeAudio {
     this.ctx = null;
     this.masterGain = null;
     this.muted = false;
-    this.volume = 0.8;
+    this.volume = 0.6;
   }
 
   init() {
@@ -1341,8 +1341,9 @@ class ChiptuneBGM {
   }
 
   _targetVol() {
-    const master = this.audio ? this.audio.volume : 1;
-    return (this.ducked ? 0.16 : 0.48) * master;
+    if (this.audio && this.audio.muted) return 0;
+    const master = this.audio ? Math.max(0, Math.min(1, this.audio.volume)) : 1;
+    return Math.max(0, Math.min(1, (this.ducked ? 0.16 : 0.48) * master));
   }
 
   syncVolume() {
@@ -1382,7 +1383,6 @@ class ChiptuneBGM {
 
     if (this._audioEl) {
       const el = this._audioEl;
-      const target = this._targetVol();
       el.volume = 0;
       el.play().catch(() => {});
       const steps = 20;
@@ -1390,10 +1390,11 @@ class ChiptuneBGM {
       let i = 0;
       this._fadeTimer = setInterval(() => {
         i += 1;
+        const target = this._targetVol();
         el.volume = Math.min(target, target * (i / steps));
         if (i >= steps) {
           this._clearFade();
-          el.volume = target;
+          el.volume = this._targetVol();
         }
       }, stepMs);
     } else {
@@ -1487,7 +1488,7 @@ class ChiptuneBGM {
     if (customUrl) {
       const el = new Audio(customUrl);
       el.loop = true;
-      el.volume = this.ducked ? 0.16 : 0.48;
+      el.volume = this._targetVol();
       el.muted = Boolean(this.audio.muted);
       this._audioEl = el;
       el.play().catch(() => {
@@ -5567,13 +5568,14 @@ function bindUI() {
 
   try {
     const savedVol = localStorage.getItem('kof_volume');
-    applyVolumeUI(savedVol !== null ? Number(savedVol) : 80);
+    const parsed = (savedVol !== null && savedVol !== '') ? Number(savedVol) : NaN;
+    applyVolumeUI(Number.isFinite(parsed) ? parsed : 60);
   } catch (_) {
-    applyVolumeUI(80);
+    applyVolumeUI(60);
   }
 
   if (volSlider) {
-    volSlider.addEventListener('input', () => {
+    const onVolumeChange = () => {
       audio.init();
       const val = Number(volSlider.value);
       if (val > 0 && audio.muted) {
@@ -5583,7 +5585,9 @@ function bindUI() {
       }
       applyVolumeUI(val);
       try { localStorage.setItem('kof_volume', String(val)); } catch (_) {}
-    });
+    };
+    volSlider.addEventListener('input', onVolumeChange);
+    volSlider.addEventListener('change', onVolumeChange);
   }
 
   btnMute.addEventListener('click', () => {
