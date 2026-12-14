@@ -1,8 +1,8 @@
-import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=60';
+import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=61';
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=36';
 import { ChiptuneBGM } from './bgm.js?v=58';
-import { GameEngine } from './engine.js?v=60';
+import { GameEngine } from './engine.js?v=61';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=56';
 import { initPWA } from './pwa.js?v=45';
@@ -181,9 +181,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=49`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=49`),
-        loadImage(`assets/portraits/${char.id}.png?v=49`),
+        fetch(`assets/sprites/${char.id}.json?v=61`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=61`),
+        loadImage(`assets/portraits/${char.id}.png?v=61`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -227,7 +227,7 @@ async function loadAllAssets() {
 function getPortraitSrc(id) {
   return window.__EMBEDDED_ASSETS__
     ? window.__EMBEDDED_ASSETS__.portraits[id]
-    : `assets/portraits/${id}.png?v=46`;
+    : `assets/portraits/${id}.png?v=61`;
 }
 
 function renderClassBadge(char, compact = false) {
@@ -944,10 +944,11 @@ function buildMovesDialog() {
         <li><b>Rolamento de Esquiva (J+L / 1+3):</b> Rola atravessando o rival e projéteis/golpes (vulnerável a <b>Agarrão</b> e no final do giro). Segure Trás para rolar para trás!</li>
         <li><b>Defesa Alta / Baixa &amp; Cross-up (Trás / ↓+Trás):</b> Defender em pé bloqueia <b>Overhead (Aéreo)</b> mas sofre <b>Baixos</b>; agachado bloqueia <b>Baixos</b>, passa por baixo da <b>Pescoçada Elástica</b>, mas sofre <b>Overhead!</b> Normais não tiram vida na defesa.</li>
         <li><b>MAX Mode (Q ou J+K / 7 ou 1+2 — 1 Barra):</b> 8s de aura flamejante, +20% de dano e permite <b>Super Cancel</b> (cancelar Especial direto em SUPER!).</li>
-        <li><b>Agarrão &amp; Throw Tech (E ou Frente + K / 8 ou Frente + 2 · Botão AGAR):</b> Quebra defesa e pode causar Wall Bounce; aperte Agarrão na janela inicial (~7f) para executar <b>★ TECH! ★</b> e anular.</li>
+        <li><b>Agarrão &amp; Throw Tech (E / 8 · Botão AGAR):</b> Só funciona no botão dedicado com as hurtzones quase coladas (<b>10 de dano</b>, quebra defesa e sem loop); aperte Agarrão na janela inicial (~7f) para executar <b>★ TECH! ★</b> e anular.</li>
         <li><b>Anti-Aéreo &amp; Dash Parry (Esp.2 / Dash):</b> Esp.2 tem invencibilidade anti-aérea no início; dar Dash atravessando projétil ativa <b>PARRY (+18% dano / +12% vel. por 5s)</b>.</li>
         <li><b>Guard Crush &amp; Guard Cancel:</b> Defender golpes seguidos enche a barra de guarda (1.1s atordoado); defendendo com 1 Barra aperte Q/U/I (7/4/5) para repelir!</li>
         <li><b>SUPER CLASH:</b> Quando dois SUPERs se chocam, aperte o botão de SUPER sem parar na barra em chamas — quem perder toma SUPER +50% de dano!</li>
+        <li><b>Anti-Stunlock de Canto (ESCAPE DE CANTO!):</b> Ao sofrer 3 golpes seguido no canto, o lutador ativa escape automático invencível empurrando o atacante; golpes na parede também empurram o atacante para trás.</li>
         <li><b>Combo Scaling / Air Juggle / Wakeup:</b> Combos reduzem dano gradualmente (piso 50% / 60% SUPER), <b>COUNTER!</b> dá +25% em startups e há proteção limpa ao cair no chão.</li>
       </ul>
     </div>

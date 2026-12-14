@@ -67,7 +67,10 @@ export class Fighter {
     this.afterimages = [];
     this.antiAirInvulnTimer = 0;
     this.throwInvulnTimer = 0;
+    this.throwCooldown = 0;
     this.recentThrowInputTimer = 0;
+    this.cornerHitCount = 0;
+    this.cornerHitWindow = 0;
     this.rollCooldown = 0;
     this.rollDir = 1;
     this.throwPending = null;
@@ -271,16 +274,26 @@ export class Fighter {
   }
 
   tryThrow(opponent, engine, allowWhiff = false) {
-    if (!this.grounded) return false;
-    const throwRange = Math.round(((this.config.hurtboxW ?? 68) + (opponent?.config.hurtboxW ?? 68)) * 0.5 + 32);
+    if (!this.grounded || this.throwCooldown > 0) return false;
+    const myHurt = this.hurtbox;
+    const oppHurt = opponent ? opponent.hurtbox : null;
+    const hurtGap = oppHurt
+      ? Math.max(0, Math.max(oppHurt.x - (myHurt.x + myHurt.w), myHurt.x - (oppHurt.x + oppHurt.w)))
+      : Infinity;
+    const inFrontOrOverlap = opponent
+      ? (opponent.x - this.x) * this.facing >= -Math.min(18, myHurt.w * 0.3)
+      : false;
     const canGrab = Boolean(
       opponent
       && opponent.grounded
       && opponent.state !== 'ko'
       && opponent.state !== 'grabbed'
+      && opponent.state !== 'hit'
+      && opponent.state !== 'block'
       && opponent.invulnTimer <= 0
       && opponent.throwInvulnTimer <= 0
-      && Math.abs(opponent.x - this.x) <= throwRange
+      && inFrontOrOverlap
+      && hurtGap <= 6
     );
     if (!canGrab) {
       if (allowWhiff) {
@@ -288,9 +301,9 @@ export class Fighter {
         this.currentMove = {
           name: 'Agarrão',
           damage: 0,
-          startup: 0.05,
-          active: 0.05,
-          recovery: 0.22,
+          startup: 0.06,
+          active: 0.04,
+          recovery: 0.34,
           range: 0,
           height: 0,
           type: 'throw',
@@ -298,6 +311,7 @@ export class Fighter {
         this.currentMoveKey = 'throw';
         this.stateTimer = 0;
         this.moveHasHit = true;
+        this.throwCooldown = 0.65;
         this.vx *= 0.2;
         this.setAnim('throw', true);
         engine.audio.whoosh();
@@ -351,7 +365,8 @@ export class Fighter {
       f.throwPending = null;
       f.recentThrowInputTimer = 0;
       f.invulnTimer = 0.22;
-      f.throwInvulnTimer = 0.24;
+      f.throwInvulnTimer = 0.45;
+      f.throwCooldown = 0.45;
       f.flashTimer = 0.12;
       f.guardCrushStun = false;
       f.vx = -f.facing * 420;
@@ -374,7 +389,7 @@ export class Fighter {
     attacker.recentThrowInputTimer = 0;
     const buffMult = typeof attacker._getBuffDmgMult === 'function' ? attacker._getBuffDmgMult() : 1.0;
     const dmgMult = (attacker.dmgMult || 1.0) * buffMult;
-    const baseThrow = attacker.config.throwDamage ?? 95;
+    const baseThrow = attacker.config.throwDamage ?? 10;
     const dmg = Math.round(baseThrow * dmgMult);
 
     attacker.state = 'attack';
@@ -391,17 +406,30 @@ export class Fighter {
     attacker.currentMoveKey = 'throw';
     attacker.stateTimer = 0.04;
     attacker.moveHasHit = true;
+    attacker.throwCooldown = 1.05;
     attacker.vx = 0;
     attacker.setAnim('throw', true);
 
     this.hp = Math.max(0, this.hp - dmg);
     this.sinceHitTimer = 0;
     this.flashTimer = 0.16;
+    this.throwInvulnTimer = 1.25;
     this.vx = attacker.facing * 620;
     this.vy = -440;
-    this.canWallBounce = true;
+    this.canWallBounce = false;
     this.wallBounced = false;
     this.guardCrushStun = false;
+
+    const leftWall = 70;
+    const rightWall = engine.stageWidth - 70;
+    const cornerThrowIntoLeft = this.x <= leftWall + 110 && attacker.facing < 0;
+    const cornerThrowIntoRight = this.x >= rightWall - 110 && attacker.facing > 0;
+    if (cornerThrowIntoLeft || cornerThrowIntoRight) {
+      attacker.vx = -attacker.facing * 280;
+      this.cornerHitCount += 1;
+      this.cornerHitWindow = 1.8;
+    }
+
     attacker.comboCount += 1;
     attacker.comboTimer = 1.15;
     attacker.addPower(14);
@@ -424,7 +452,46 @@ export class Fighter {
       this.state = 'hit';
       this.stateTimer = 0.62;
       this.setAnim('hit', true);
+      if ((cornerThrowIntoLeft || cornerThrowIntoRight) && this.cornerHitCount >= 3) {
+        this._triggerCornerEscape(cornerThrowIntoLeft ? 1 : -1, attacker, engine);
+      }
     }
+  }
+
+  _triggerCornerEscape(escapeDir, attacker, engine) {
+    this.cornerHitCount = 0;
+    this.cornerHitWindow = 0;
+    this.state = 'hit';
+    this.stateTimer = 0.24;
+    this.vx = escapeDir * 300;
+    this.vy = -270;
+    this.invulnTimer = Math.max(this.invulnTimer, 0.72);
+    this.throwInvulnTimer = Math.max(this.throwInvulnTimer, 0.95);
+    this.canWallBounce = false;
+    this.wallBounced = true;
+    this.juggleCount = 0;
+    this.guardCrushStun = false;
+    this.setAnim('retreat', true);
+
+    if (attacker && attacker.state !== 'ko' && Math.abs(attacker.x - this.x) < 260) {
+      attacker.vx = escapeDir * 640;
+    }
+
+    engine.audio.guardCancel();
+    engine.hitStop = Math.max(engine.hitStop, 0.08);
+    engine.shake = Math.max(engine.shake, 9);
+    engine.groundWaves.push({
+      x: this.x,
+      y: engine.stage.floorY + 2,
+      r: 18,
+      maxR: 185,
+      color: '#38bdf8',
+      life: 0.34,
+      maxLife: 0.34,
+    });
+    engine.spawnSparks(this.x, this.y - 88, '#38bdf8', 22, false);
+    engine.spawnSparks(this.x, this.y - 88, '#ffffff', 12, true);
+    engine.spawnFloatingText(this.x + escapeDir * 24, this.y - 166, '★ ESCAPE DE CANTO! ★', '#38bdf8');
   }
 
   takeHit(move, attacker, engine) {
@@ -432,9 +499,17 @@ export class Fighter {
     if (this.state === 'roll' && this.stateTimer > 0.08 && move.type !== 'throw') return false;
     const isAirAttack = move.type === 'high' || (attacker && !attacker.grounded && move.type !== 'super');
     if (this.antiAirInvulnTimer > 0 && isAirAttack) return false;
+    const prevSinceHit = this.sinceHitTimer;
     this.sinceHitTimer = 0;
 
     const atkFacing = attacker ? attacker.facing : -this.facing;
+    const leftWall = 70;
+    const rightWall = engine.stageWidth - 70;
+    const isBackedLeft = this.x <= leftWall + 110 && (!attacker || attacker.x >= this.x - 10);
+    const isBackedRight = this.x >= rightWall - 110 && (!attacker || attacker.x <= this.x + 10);
+    const inCornerZone = isBackedLeft || isBackedRight;
+    const escapeDir = isBackedLeft ? 1 : -1;
+    const isPinnedAtWall = (this.x <= leftWall + 45 && atkFacing < 0) || (this.x >= rightWall - 45 && atkFacing > 0);
     const baseDmgMult = attacker ? (attacker.dmgMult || 1.0) : 1.0;
     const buffMult = attacker && typeof attacker._getBuffDmgMult === 'function'
       ? attacker._getBuffDmgMult()
@@ -475,6 +550,9 @@ export class Fighter {
       this.state = 'block';
       this.stateTimer = blockstun;
       this.vx = -this.facing * (move.knockback * 0.55);
+      if (isPinnedAtWall && attacker && attacker.grounded && !move.isProjectile) {
+        attacker.vx = -atkFacing * Math.max(195, (move.knockback || 130) * 1.05);
+      }
       this.setAnim(isCrouching ? 'crouch' : 'retreat');
       this.addPower(6);
       if (attacker) attacker.addPower((move.powerGain || 10) * 0.4);
@@ -532,6 +610,9 @@ export class Fighter {
     this.guardCrushStun = false;
     this.flashTimer = 0.14;
     this.vx = atkFacing * move.knockback;
+    if (isPinnedAtWall && attacker && attacker.grounded && !move.isProjectile && move.type !== 'super') {
+      attacker.vx = -atkFacing * Math.max(210, (move.knockback || 130) * 1.15);
+    }
     if (move.launchY) {
       this.vy = move.launchY;
     } else if (isJuggle) {
@@ -590,11 +671,26 @@ export class Fighter {
       engine.onKO(attacker, this, move.type === 'super');
     } else {
       this.state = 'hit';
-      this.stateTimer = (move.hitstun || 0.25) + (isCounter ? 0.10 : 0) + (isJuggle ? 0.14 : 0);
+      if (inCornerZone && !move.ignoreComboScaling) {
+        if (!move.isVolley || prevSinceHit > 0.12) {
+          this.cornerHitCount += 1;
+        }
+        this.cornerHitWindow = 1.8;
+      }
+      const cornerDecay = (inCornerZone && this.cornerHitCount >= 2)
+        ? Math.max(0.55, 1 - (this.cornerHitCount - 1) * 0.14)
+        : 1.0;
+      this.stateTimer = ((move.hitstun || 0.25) * cornerDecay) + (isCounter ? 0.10 : 0) + (isJuggle ? 0.14 : 0);
       this.setAnim('hit', true);
+      if (inCornerZone && this.cornerHitCount >= 2 && !move.ignoreComboScaling) {
+        this.canWallBounce = false;
+      }
       // Cap air juggle at 3 hits so infinite air loops can't lock the defender forever
       if (this.juggleCount >= 3) {
         this.invulnTimer = 0.48;
+      }
+      if (inCornerZone && !move.ignoreComboScaling && !move.isVolley && this.cornerHitCount >= 3) {
+        this._triggerCornerEscape(escapeDir, attacker, engine);
       }
     }
     return true;
@@ -612,7 +708,17 @@ export class Fighter {
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.antiAirInvulnTimer > 0) this.antiAirInvulnTimer = Math.max(0, this.antiAirInvulnTimer - dt);
     if (this.throwInvulnTimer > 0) this.throwInvulnTimer = Math.max(0, this.throwInvulnTimer - dt);
+    if (this.throwCooldown > 0) this.throwCooldown = Math.max(0, this.throwCooldown - dt);
     if (this.recentThrowInputTimer > 0) this.recentThrowInputTimer = Math.max(0, this.recentThrowInputTimer - dt);
+    const stageLeftWall = 70;
+    const stageRightWall = engine.stageWidth - 70;
+    if (this.x > stageLeftWall + 175 && this.x < stageRightWall - 175) {
+      this.cornerHitCount = 0;
+      this.cornerHitWindow = 0;
+    } else if (this.cornerHitWindow > 0 && this.state !== 'hit' && this.state !== 'block' && this.state !== 'grabbed') {
+      this.cornerHitWindow = Math.max(0, this.cornerHitWindow - dt);
+      if (this.cornerHitWindow <= 0) this.cornerHitCount = 0;
+    }
     if (this.rollCooldown > 0) this.rollCooldown = Math.max(0, this.rollCooldown - dt);
     if (this.flashTimer > 0) this.flashTimer -= dt;
     if (this.special1Cooldown > 0) this.special1Cooldown = Math.max(0, this.special1Cooldown - dt);
@@ -660,7 +766,7 @@ export class Fighter {
     const movingFwd = (this.facing === 1 && input.right) || (this.facing === -1 && input.left);
     this._holdingBack = movingBack;
     this._holdingDown = Boolean(input.down);
-    if (canAct && this.grounded && (pressed.throw || (movingFwd && pressed.heavy))) {
+    if (canAct && this.grounded && pressed.throw) {
       this.recentThrowInputTimer = 0.12;
     }
 
@@ -714,7 +820,7 @@ export class Fighter {
         this.state = 'idle';
         this.throwPending = null;
         this.setAnim('idle');
-      } else if (pressed.throw || (movingFwd && pressed.heavy)) {
+      } else if (pressed.throw) {
         attacker._resolveThrowTech(this, grabEngine);
       } else {
         pending.timer -= dt;
@@ -812,9 +918,7 @@ export class Fighter {
         else if (pressed.special1) this.startAttack('special1', engine);
         else if (pressed.special2) this.startAttack('special2', engine);
         else if (pressed.throw) this.tryThrow(opponent, engine, true);
-        else if (pressed.heavy) {
-          if (!movingFwd || !this.tryThrow(opponent, engine)) this.startAttack('heavy', engine);
-        }
+        else if (pressed.heavy) this.startAttack('heavy', engine);
         else if (pressed.kick) this.startAttack('kick', engine);
         else if (pressed.light) this.startAttack('light', engine);
       }
@@ -898,9 +1002,7 @@ export class Fighter {
         } else if (pressed.throw) {
           this.tryThrow(opponent, engine, true);
         } else if (pressed.heavy) {
-          if (!movingFwd || !this.tryThrow(opponent, engine)) {
-            this.startAttack('heavy', engine);
-          }
+          this.startAttack('heavy', engine);
         } else if (pressed.kick) {
           this.startAttack('kick', engine);
         } else if (pressed.light) {
@@ -958,7 +1060,7 @@ export class Fighter {
         } else {
           // Clean wakeup grace upon knockdown landing
           this.invulnTimer = Math.max(this.invulnTimer, 0.10);
-          this.throwInvulnTimer = Math.max(this.throwInvulnTimer, 0.14);
+          this.throwInvulnTimer = Math.max(this.throwInvulnTimer, 0.30);
           this.stateTimer = Math.min(this.stateTimer, 0.16);
         }
         if (this.state === 'attack' && this.currentMove && this.currentMove.slamOnLand && !this.moveHasSlammed) {
@@ -1115,6 +1217,8 @@ export class Fighter {
 
     if (this.flashTimer > 0) {
       ctx.filter = 'brightness(2.2) saturate(0.4)';
+    } else if (this.invulnTimer > 0 && this.state !== 'attack' && Math.floor(performance.now() / 55) % 2 === 0) {
+      ctx.globalAlpha = 0.58;
     }
 
     ctx.drawImage(

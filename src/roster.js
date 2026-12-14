@@ -15,7 +15,7 @@ export const BASE_MOVE_DAMAGE = {
   super: 245,
 };
 
-export const BASE_THROW_DAMAGE = 95;
+export const BASE_THROW_DAMAGE = 10;
 
 export const FIGHTER_CLASSES = {
   light: {
@@ -44,7 +44,7 @@ export const FIGHTER_CLASSES = {
       crouchHurtboxH: 84,
       speedLabel: 'Rápido',
       hurtboxLabel: 'Menor',
-      throwDamage: Math.round(BASE_THROW_DAMAGE * 0.90),
+      throwDamage: BASE_THROW_DAMAGE,
     },
   },
   medium: {
@@ -73,7 +73,7 @@ export const FIGHTER_CLASSES = {
       crouchHurtboxH: 92,
       speedLabel: 'Padrão',
       hurtboxLabel: 'Padrão',
-      throwDamage: Math.round(BASE_THROW_DAMAGE * 1.00),
+      throwDamage: BASE_THROW_DAMAGE,
     },
   },
   heavy: {
@@ -102,7 +102,7 @@ export const FIGHTER_CLASSES = {
       crouchHurtboxH: 104,
       speedLabel: 'Pesado',
       hurtboxLabel: 'Largo',
-      throwDamage: Math.round(BASE_THROW_DAMAGE * 1.15),
+      throwDamage: BASE_THROW_DAMAGE,
     },
   },
 };

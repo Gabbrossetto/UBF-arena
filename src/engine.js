@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=60';
-import { getFighterClass } from './roster.js?v=60';
+import { Fighter } from './fighter.js?v=61';
+import { getFighterClass } from './roster.js?v=61';
 import { FighterAI } from './ai.js?v=57';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -869,10 +869,28 @@ export class GameEngine {
       const dx = this.p2.x - this.p1.x;
       const minSep = Math.round(((this.p1.config.hurtboxW ?? 68) + (this.p2.config.hurtboxW ?? 68)) * 0.48);
       if (Math.abs(dx) < minSep && Math.abs(this.p1.y - this.p2.y) < 95) {
-        const push = (minSep - Math.abs(dx)) / 2;
+        const leftWall = 70;
+        const rightWall = this.stageWidth - 70;
         const sign = dx >= 0 ? 1 : -1;
-        this.p1.x = Math.max(70, this.p1.x - sign * push);
-        this.p2.x = Math.min(this.stageWidth - 70, this.p2.x + sign * push);
+        const push = (minSep - Math.abs(dx)) / 2;
+        this.p1.x = Math.max(leftWall, Math.min(rightWall, this.p1.x - sign * push));
+        this.p2.x = Math.max(leftWall, Math.min(rightWall, this.p2.x + sign * push));
+        const newGap = Math.abs(this.p2.x - this.p1.x);
+        if (newGap < minSep) {
+          const rem = minSep - newGap;
+          if (this.p1.x <= leftWall + 0.5) {
+            this.p2.x = Math.min(rightWall, this.p1.x + minSep);
+          } else if (this.p1.x >= rightWall - 0.5) {
+            this.p2.x = Math.max(leftWall, this.p1.x - minSep);
+          } else if (this.p2.x <= leftWall + 0.5) {
+            this.p1.x = Math.min(rightWall, this.p2.x + minSep);
+          } else if (this.p2.x >= rightWall - 0.5) {
+            this.p1.x = Math.max(leftWall, this.p2.x - minSep);
+          } else {
+            this.p1.x = Math.max(leftWall, Math.min(rightWall, this.p1.x - sign * rem * 0.5));
+            this.p2.x = Math.max(leftWall, Math.min(rightWall, this.p2.x + sign * rem * 0.5));
+          }
+        }
       }
     }
 
@@ -916,6 +934,7 @@ export class GameEngine {
       an: f.anim,
       at: Math.round(f.animTime * 100) / 100,
       fl: f.flashTimer > 0 ? 1 : 0,
+      iv: (f.invulnTimer > 0 && f.state !== 'attack') ? 1 : 0,
       pu: Math.round(f.powerUpTimer * 10) / 10,
       mm: Math.round(f.maxModeTimer * 10) / 10,
       gm: Math.round(f.guardMeter),
@@ -936,6 +955,7 @@ export class GameEngine {
     f.anim = d.an;
     f.animTime = d.at;
     f.flashTimer = d.fl ? 0.1 : 0;
+    f.invulnTimer = d.iv ? 0.1 : 0;
     f.powerUpTimer = d.pu;
     f.maxModeTimer = d.mm;
     f.guardMeter = d.gm;
@@ -1307,7 +1327,7 @@ export class GameEngine {
       if (defender.takeHit(attacker.currentMove, attacker, this)) {
         attacker.moveHasHit = true;
         if (attacker.currentMove.bounceOnHit && defender.state !== 'block') {
-          attacker.vx = -attacker.facing * 210;
+          attacker.vx = -attacker.facing * Math.max(210, Math.abs(attacker.vx));
           attacker.vy = -250;
         }
       }
@@ -1442,6 +1462,8 @@ export class GameEngine {
           powerGain: p.spec.isSuper ? 0 : 16,
           type: isSuperProj ? 'super' : 'special',
           fxColor: p.spec.color,
+          isProjectile: true,
+          isVolley: Boolean(p.spec.volley),
         };
         if (target.takeHit(hitMove, p.owner, this)) {
           p.hitDone = true;
