@@ -1,8 +1,8 @@
-import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=53';
+import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=54';
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=36';
 import { ChiptuneBGM } from './bgm.js?v=36';
-import { GameEngine } from './engine.js?v=53';
+import { GameEngine } from './engine.js?v=54';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=52';
 import { initPWA } from './pwa.js?v=45';
@@ -252,7 +252,7 @@ function renderFighterStatBars(char) {
         <div class="stat-track" role="meter" aria-label="Dano de ${char.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.damage}">
           <div class="stat-fill" style="width:${r.damage}%; background:#fb7185"></div>
         </div>
-        <span class="stat-val">${r.damage}%</span>
+        <span class="stat-val">${char.damageMult.toFixed(2)}x</span>
       </div>
       <div class="stat-row">
         <span class="stat-label">VEL.</span>
@@ -301,8 +301,8 @@ function renderClassFilterBar() {
     classInfoBanner.className = 'class-info-banner is-default';
     classInfoBanner.innerHTML = FIGHTER_CLASS_ORDER.map((cid) => {
       const cls = FIGHTER_CLASSES[cid];
-      const tagShort = cid === 'light' ? 'Rápido' : (cid === 'medium' ? 'Equilibrado' : 'Tanque');
-      return `<span class="class-legend-item class-${cls.id}"><span aria-hidden="true">${cls.icon}</span> <b>${cls.label}</b>: ${cls.defaults.maxHp} HP · ${tagShort}</span>`;
+      const d = cls.defaults;
+      return `<span class="class-legend-item class-${cls.id}"><span aria-hidden="true">${cls.icon}</span> <b>${cls.label}</b> (${cls.styleLabel}): ${d.maxHp} HP · ${d.damageMult.toFixed(2)}x · Hop ${d.jumpStartupFrames}f</span>`;
     }).join('<span class="class-legend-dot" aria-hidden="true">·</span>');
   } else {
     const cls = getFighterClass(state.classFilter);
@@ -311,7 +311,7 @@ function renderClassFilterBar() {
     classInfoBanner.innerHTML = `
       <span class="class-badge class-${cls.id} compact"><span aria-hidden="true">${cls.icon}</span> ${cls.label}</span>
       <span class="class-info-text">${cls.description}</span>
-      <span class="class-info-nums">HP ${d.maxHp} · Agarrão ${d.throwDamage}</span>
+      <span class="class-info-nums">HP ${d.maxHp} · Dano ${d.damageMult.toFixed(2)}x · Pulo/Hop ${d.jumpStartupFrames}f · Hurtbox ${d.hurtboxW}×${d.hurtboxH}${d.powerGainMult > 1 ? ' · +15% Power' : ''}</span>
     `;
   }
 }
@@ -940,6 +940,7 @@ function buildMovesDialog() {
     <div class="move-card" style="grid-column: 1 / -1; border-color: #f97316;">
       <h3 style="color:#fb923c">🔥 SISTEMAS DE COMBATE KOF</h3>
       <ul>
+        <li><b>Pulo / Short Hop (W / ↑):</b> Toque rápido = <b>Short Hop</b> baixo estilo KOF; segure = pulo completo. Startup por classe: <b>3f</b> (Light), <b>4f</b> (Medium), <b>5f</b> (Heavy).</li>
         <li><b>MAX Mode (Q ou J+K / 7 ou 1+2 — 1 Barra):</b> 8s de aura flamejante, +20% de dano e permite <b>Super Cancel</b> (cancelar Especial direto em SUPER!).</li>
         <li><b>Agarrão (Frente + K / Frente + 2 de perto):</b> Quebra a defesa do oponente e arremessa com possibilidade de Wall Bounce.</li>
         <li><b>Guard Crush (Barra abaixo da vida):</b> Defender golpes seguidos enche a barra; ao estourar, o defensor fica atordoado por 1.1s!</li>
@@ -951,12 +952,13 @@ function buildMovesDialog() {
   `;
   const classesCard = `
     <div class="move-card" style="grid-column: 1 / -1; border-color: rgba(250, 204, 21, 0.45);">
-      <h3 style="color:#fde047">📊 CATEGORIAS DE LUTADORES (EQUILÍBRIO &amp; ESTILO)</h3>
+      <h3 style="color:#fde047">📊 CATEGORIAS DE LUTADORES (PADRÃO OFICIAL)</h3>
       <ul class="classes-overview-list">
         ${FIGHTER_CLASS_ORDER.map((cid) => {
           const cls = FIGHTER_CLASSES[cid];
+          const d = cls.defaults;
           const names = ROSTER.filter((r) => r.weightClass === cid).map((r) => r.name).join(', ');
-          return `<li><span class="class-badge class-${cls.id} compact"><span aria-hidden="true">${cls.icon}</span> ${cls.label}</span> <b>${cls.tag}</b> — HP ${cls.defaults.maxHp} · Agarrão ${cls.defaults.throwDamage} · ${cls.description} <span class="classes-roster-names">(${names})</span></li>`;
+          return `<li><span class="class-badge class-${cls.id} compact"><span aria-hidden="true">${cls.icon}</span> ${cls.label}</span> <b>${cls.tag}</b> — HP <b>${d.maxHp}</b> · Dano <b>${d.damageMult.toFixed(2)}x</b> · Vel <b>${d.speedLabel}</b> · Pulo/Hop <b>${d.jumpStartupFrames}f</b> · Hurtbox <b>${d.hurtboxLabel}</b> (${d.hurtboxW}×${d.hurtboxH})${d.powerGainMult > 1 ? ' · <b>+15% Power</b>' : ''} <span class="classes-roster-names">(${names})</span></li>`;
         }).join('')}
       </ul>
     </div>
@@ -968,7 +970,7 @@ function buildMovesDialog() {
         <h3 style="color:${c.accent}">${c.name}</h3>
         ${renderClassBadge(c, true)}
       </div>
-      <div class="move-card-meta">${c.subtitle} · ❤️ HP ${c.maxHp} · ⚡ Vel ${c.walkSpeed} · 🤼 Agarrão ${c.throwDamage}</div>
+      <div class="move-card-meta">${c.subtitle} · ❤️ HP ${c.maxHp} · ⚔️ ${c.damageMult.toFixed(2)}x · ⚡ Vel ${c.walkSpeed} · 🪽 Hop ${c.jumpStartupFrames}f · 📦 ${c.hurtboxW}×${c.hurtboxH} · 🤼 Agarrão ${c.throwDamage}</div>
       <ul>
         <li><b>J / 1:</b> ${c.moves.light.name} (${c.moves.light.damage} dano)</li>
         <li><b>K / 2:</b> ${c.moves.heavy.name} (${c.moves.heavy.damage} dano)</li>

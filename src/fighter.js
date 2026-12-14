@@ -34,10 +34,14 @@ export class Fighter {
     this.maxPower = 300;
     this.sinceHitTimer = 99;
 
-    this.state = 'idle'; // idle, walk, retreat, dash, crouch, jump, attack, hit, block, ko, win
+    this.state = 'idle'; // idle, walk, retreat, dash, crouch, jumpsquat, jump, attack, hit, block, ko, win
     this.anim = 'idle';
     this.animTime = 0;
     this.stateTimer = 0;
+    this.jumpDir = 0;
+    this.jumpHeldUp = false;
+    this.isShortHop = false;
+    this.jumpAirTime = 0;
 
     this.currentMove = null;
     this.currentMoveKey = null;
@@ -76,9 +80,9 @@ export class Fighter {
 
   get hurtbox() {
     const h = this.state === 'crouch'
-      ? (this.config.crouchHurtboxH ?? 105)
-      : (this.config.hurtboxH ?? 155);
-    const w = this.config.hurtboxW ?? 66;
+      ? (this.config.crouchHurtboxH ?? 108)
+      : (this.config.hurtboxH ?? 156);
+    const w = this.config.hurtboxW ?? 68;
     return {
       x: this.x - w / 2,
       y: this.y - h,
@@ -110,7 +114,8 @@ export class Fighter {
   }
 
   addPower(amount) {
-    this.power = Math.min(this.maxPower, Math.max(0, this.power + amount));
+    const mult = amount > 0 ? (this.config.powerGainMult || 1.0) : 1.0;
+    this.power = Math.min(this.maxPower, Math.max(0, this.power + amount * mult));
   }
 
   startAttack(moveKey, engine) {
@@ -236,7 +241,8 @@ export class Fighter {
   tryThrow(opponent, engine) {
     if (!opponent || !this.grounded || !opponent.grounded) return false;
     if (opponent.state === 'ko' || opponent.invulnTimer > 0) return false;
-    if (Math.abs(opponent.x - this.x) > 95) return false;
+    const throwRange = Math.round(((this.config.hurtboxW ?? 68) + (opponent.config.hurtboxW ?? 68)) * 0.5 + 32);
+    if (Math.abs(opponent.x - this.x) > throwRange) return false;
 
     const dmgMult = (this.dmgMult || 1.0) * (this.powerUpTimer > 0 ? 1.3 : 1.0) * (this.maxModeTimer > 0 ? 1.2 : 1.0);
     const baseThrow = this.config.throwDamage ?? 95;
@@ -594,6 +600,33 @@ export class Fighter {
         this.parryGraceTimer = 0.08;
         this.setAnim('idle');
       }
+    } else if (this.state === 'jumpsquat') {
+      if (!canAct) {
+        this.state = 'idle';
+        this.stateTimer = 0;
+        this.vx = 0;
+        this.setAnim('idle');
+      } else {
+        if (!input.up) this.jumpHeldUp = false;
+        if (input.right) this.jumpDir = 1;
+        else if (input.left) this.jumpDir = -1;
+        this.vx = 0;
+        this.stateTimer -= dt;
+        if (this.stateTimer <= 0.0001) {
+          const isHop = !this.jumpHeldUp || !input.up;
+          const jumpForce = this.config.jumpForce ?? 690;
+          const hopForce = this.config.hopForce ?? Math.round(jumpForce * 0.71);
+          this.state = 'jump';
+          this.stateTimer = 0;
+          this.isShortHop = isHop;
+          this.jumpAirTime = 0;
+          this.vy = isHop ? -hopForce : -jumpForce;
+          this.vx = this.jumpDir * this.config.walkSpeed * (isHop ? 1.24 : 1.15) * spdMult;
+          this.setAnim('jump', true);
+          engine.audio.jump();
+          engine.spawnDust(this.x, 0, isHop ? -this.jumpDir : 0);
+        }
+      }
     } else if (!canAct) {
       this.vx = 0;
       if (this.grounded) {
@@ -603,6 +636,18 @@ export class Fighter {
     } else {
       // Actionable neutral / jump / crouch
       if (!this.grounded) {
+        this.jumpAirTime += dt;
+        if (!this.isShortHop && this.vy < 0 && this.jumpAirTime <= 0.065 && !input.up) {
+          const hopForce = this.config.hopForce ?? Math.round((this.config.jumpForce ?? 690) * 0.71);
+          const hopHeight = (hopForce * hopForce) / (2 * GRAVITY);
+          const remainingH = Math.max(8, hopHeight + this.y);
+          const capVy = -Math.sqrt(2 * GRAVITY * remainingH);
+          if (this.vy < capVy) {
+            this.vy = capVy;
+            this.vx *= 1.08;
+            this.isShortHop = true;
+          }
+        }
         if (pressed.light || pressed.heavy || pressed.kick) {
           this.startAttack('jump_kick', engine);
         }
@@ -632,12 +677,14 @@ export class Fighter {
           engine.audio.dash();
           engine.spawnDust(this.x, 0, -triggerDash);
         } else if (pressed.up) {
-          this.state = 'jump';
-          this.vy = -this.config.jumpForce;
-          this.vx = input.right ? this.config.walkSpeed * 1.15 * spdMult : input.left ? -this.config.walkSpeed * 1.15 * spdMult : 0;
-          this.setAnim('jump', true);
-          engine.audio.jump();
-          engine.spawnDust(this.x, 0, 0);
+          this.state = 'jumpsquat';
+          this.stateTimer = this.config.jumpStartup ?? ((this.config.jumpStartupFrames ?? 4) / 60);
+          this.jumpDir = input.right ? 1 : (input.left ? -1 : 0);
+          this.jumpHeldUp = true;
+          this.isShortHop = false;
+          this.jumpAirTime = 0;
+          this.vx = 0;
+          this.setAnim('crouch', true);
         } else if (input.down) {
           this.state = 'crouch';
           this.vx = 0;
@@ -667,6 +714,8 @@ export class Fighter {
         this.y = 0;
         this.vy = 0;
         this.juggleCount = 0;
+        this.isShortHop = false;
+        this.jumpAirTime = 0;
         if (this.state !== 'hit') {
           this.wallBounced = false;
           this.canWallBounce = false;

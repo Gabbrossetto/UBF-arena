@@ -28,6 +28,9 @@ export class FighterAI {
       this.actionHold -= dt;
       if (this.currentAction === 'approach') {
         if (dirToOpp === 1) input.right = true; else input.left = true;
+      } else if (this.currentAction === 'jump_approach') {
+        input.up = true;
+        if (dirToOpp === 1) input.right = true; else input.left = true;
       } else if (this.currentAction === 'retreat' || this.currentAction === 'block') {
         if (dirToOpp === 1) input.left = true; else input.right = true;
       } else if (this.currentAction === 'crouch_block') {
@@ -85,6 +88,12 @@ export class FighterAI {
       } else if (r < 0.52 * cfg.aggro) {
         input.up = true;
         if (dirToOpp === 1) input.right = true; else input.left = true;
+        const wc = self.config.weightClass;
+        const hopProb = wc === 'light' ? 0.65 : (wc === 'heavy' ? 0.30 : 0.50);
+        if (Math.random() >= hopProb) {
+          this.currentAction = 'jump_approach';
+          this.actionHold = 0.16;
+        }
       } else if (r < 0.85) {
         this.currentAction = 'approach';
         this.actionHold = 0.28;
