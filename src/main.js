@@ -97,7 +97,20 @@ const onlineStatus = document.getElementById('online-status');
 const btnFight = document.getElementById('btn-fight');
 const btnBack = document.getElementById('btn-back');
 const btnTouchToggle = document.getElementById('btn-touch-toggle');
+const btnOrientation = document.getElementById('btn-orientation');
 const btnFullscreen = document.getElementById('btn-fullscreen');
+const rotateBanner = document.getElementById('rotate-banner');
+const btnRotateNow = document.getElementById('btn-rotate-now');
+const btnUsePortrait = document.getElementById('btn-use-portrait');
+const btnDismissRotate = document.getElementById('btn-dismiss-rotate');
+let orientationMode = 'landscape'; // 'landscape' | 'auto' | 'portrait'
+let rotateBannerDismissed = false;
+try {
+  const savedOri = localStorage.getItem('kof_orientation_mode');
+  if (savedOri === 'landscape' || savedOri === 'auto' || savedOri === 'portrait') {
+    orientationMode = savedOri;
+  }
+} catch (_) {}
 const btnBrutal = document.getElementById('btn-brutal');
 const btnBgm = document.getElementById('btn-bgm');
 const btnMute = document.getElementById('btn-mute');
@@ -401,6 +414,63 @@ function updateTouchControlsVisibility() {
   }
 }
 
+function updateOrientationUI() {
+  const touch = isTouchDevice();
+  if (btnOrientation) {
+    btnOrientation.classList.toggle('hidden', !touch);
+    const labels = {
+      landscape: 'Tela: Paisagem',
+      auto: 'Tela: Livre',
+      portrait: 'Tela: Retrato',
+    };
+    btnOrientation.textContent = labels[orientationMode] || 'Tela: Paisagem';
+  }
+  if (rotateBanner) {
+    const isPortrait = window.innerHeight > window.innerWidth;
+    const showBanner = touch && orientationMode === 'landscape' && isPortrait && !rotateBannerDismissed;
+    rotateBanner.classList.toggle('hidden', !showBanner);
+  }
+}
+
+async function applyOrientationPreference({ allowFullscreen = false } = {}) {
+  updateOrientationUI();
+  if (!isTouchDevice()) return;
+  const ori = window.screen && window.screen.orientation;
+
+  if (orientationMode === 'auto') {
+    if (ori && typeof ori.unlock === 'function') {
+      try { ori.unlock(); } catch (_) {}
+    }
+    return;
+  }
+
+  const target = orientationMode === 'portrait' ? 'portrait' : 'landscape';
+  if (ori && typeof ori.lock === 'function') {
+    try {
+      await ori.lock(target);
+      updateOrientationUI();
+      return;
+    } catch (_) {
+      // Browser tab often requires fullscreen before orientation.lock
+    }
+  }
+
+  if (allowFullscreen) {
+    const root = document.documentElement;
+    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    if (!isFs) {
+      const req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (req) {
+        try { await Promise.resolve(req.call(root)); } catch (_) {}
+      }
+    }
+    if (ori && typeof ori.lock === 'function') {
+      try { await ori.lock(target); } catch (_) {}
+    }
+    updateOrientationUI();
+  }
+}
+
 function showScreen(name) {
   state.screen = name;
   menuScreen.classList.toggle('hidden', name !== 'menu');
@@ -411,6 +481,11 @@ function showScreen(name) {
   btnBack.classList.toggle('hidden', name !== 'arena');
   document.body.classList.toggle('in-arena', name === 'arena');
   updateTouchControlsVisibility();
+  if (name === 'arena' && orientationMode === 'landscape') {
+    applyOrientationPreference({ allowFullscreen: false });
+  } else {
+    updateOrientationUI();
+  }
 }
 
 // --- STORY COMIC INTRO (fade transitions + hold SPACE 3s to skip) ---
@@ -1030,6 +1105,49 @@ function bindUI() {
     });
     updateTouchControlsVisibility();
   }
+
+  if (btnOrientation) {
+    btnOrientation.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      const order = ['landscape', 'auto', 'portrait'];
+      orientationMode = order[(order.indexOf(orientationMode) + 1) % order.length];
+      rotateBannerDismissed = false;
+      try { localStorage.setItem('kof_orientation_mode', orientationMode); } catch (_) {}
+      applyOrientationPreference({ allowFullscreen: orientationMode !== 'auto' });
+    });
+  }
+
+  if (btnRotateNow) {
+    btnRotateNow.addEventListener('click', () => {
+      audio.init(); audio.menuSelect();
+      orientationMode = 'landscape';
+      try { localStorage.setItem('kof_orientation_mode', orientationMode); } catch (_) {}
+      applyOrientationPreference({ allowFullscreen: true });
+    });
+  }
+
+  if (btnUsePortrait) {
+    btnUsePortrait.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      orientationMode = 'auto';
+      try { localStorage.setItem('kof_orientation_mode', orientationMode); } catch (_) {}
+      applyOrientationPreference({ allowFullscreen: false });
+    });
+  }
+
+  if (btnDismissRotate) {
+    btnDismissRotate.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      rotateBannerDismissed = true;
+      updateOrientationUI();
+    });
+  }
+
+  window.addEventListener('resize', updateOrientationUI);
+  if (window.screen && window.screen.orientation && typeof window.screen.orientation.addEventListener === 'function') {
+    window.screen.orientation.addEventListener('change', updateOrientationUI);
+  }
+  applyOrientationPreference({ allowFullscreen: false });
 
   if (btnFullscreen) {
     const syncFsLabel = () => {

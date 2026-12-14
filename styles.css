@@ -2035,5 +2035,36 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
   }
 }
 
+/* LANDSCAPE ORIENTATION PROMPT BANNER */
+.rotate-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 12px;
+  background: linear-gradient(90deg, rgba(245, 185, 34, 0.16), rgba(15, 23, 42, 0.96));
+  border-bottom: 1px solid rgba(250, 204, 21, 0.38);
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+.rotate-banner-text b {
+  color: var(--gold);
+}
+
+.rotate-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rotate-banner-actions .arcade-btn {
+  font-size: 11px;
+  padding: 4px 9px;
+  min-height: 30px;
+}
+
+
 
 
