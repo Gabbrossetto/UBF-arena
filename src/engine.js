@@ -1,5 +1,5 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=54';
+import { Fighter } from './fighter.js?v=56';
 import { getFighterClass } from './roster.js?v=54';
 import { FighterAI } from './ai.js?v=54';
 import { STAGES, drawStageBackground } from './stage.js';
@@ -680,6 +680,7 @@ export class GameEngine {
       special2: k.has('KeyI') || k.has('KeyT') || Boolean(t.special2),
       super:    k.has('KeyO') || k.has('KeyY') || k.has('Space') || Boolean(t.super),
       maxMode:  k.has('KeyQ') || Boolean(t.maxMode),
+      throw:    k.has('KeyE') || Boolean(t.throw),
     };
   }
 
@@ -697,6 +698,7 @@ export class GameEngine {
       special2: k.has('Numpad5') || k.has('Digit5'),
       super:    k.has('Numpad6') || k.has('Digit6') || k.has('Enter'),
       maxMode:  k.has('Numpad7') || k.has('Digit7'),
+      throw:    k.has('Numpad8') || k.has('Digit8'),
     };
   }
 

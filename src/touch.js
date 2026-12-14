@@ -1,7 +1,7 @@
 // Virtual Touch Gamepad for Mobile / Tablet play + Interactive Drag & Pinch Layout Editor
 
 const DIR_KEYS = ['left', 'right', 'up', 'down'];
-const BTN_KEYS = ['light', 'heavy', 'kick', 'special1', 'special2', 'super', 'maxMode'];
+const BTN_KEYS = ['light', 'heavy', 'kick', 'special1', 'special2', 'super', 'maxMode', 'throw'];
 const LAYOUT_STORAGE_KEY = 'kof_touch_layout_v2';
 const MIN_SCALE = 0.6;
 const MAX_SCALE = 2.0;
@@ -59,6 +59,7 @@ export function createTouchController({
     special2: false,
     super: false,
     maxMode: false,
+    throw: false,
   };
 
   let dpadPointerId = null;

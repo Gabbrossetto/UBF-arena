@@ -1300,6 +1300,7 @@ body {
 }
 
 .touch-btn-row.util {
+  gap: 13px;
   margin-bottom: 2px;
   margin-right: 3px;
 }
@@ -1353,10 +1354,14 @@ body {
   border-color: #facc15;
   background: radial-gradient(circle at 30% 30%, rgba(234, 88, 12, 0.9), rgba(124, 45, 18, 0.95));
 }
-.touch-btn.max {
+.touch-btn.max,
+.touch-btn.thr {
   width: clamp(46px, 12vw, 56px);
   height: clamp(46px, 12vw, 56px);
   border-color: #fb923c;
+}
+.touch-btn.thr {
+  border-color: #2dd4bf;
 }
 
 .touch-btn.pressed {
@@ -1672,6 +1677,9 @@ body.editing-touch-layout {
   .touch-btn-row {
     gap: 5px;
   }
+  .touch-btn-row.util {
+    gap: 9px;
+  }
   .touch-btn-row.bottom {
     margin-right: 4px;
   }
@@ -1683,7 +1691,8 @@ body.editing-touch-layout {
     width: clamp(47px, 13vw, 56px);
     height: clamp(47px, 13vw, 56px);
   }
-  .touch-btn.max {
+  .touch-btn.max,
+  .touch-btn.thr {
     width: clamp(44px, 11.8vw, 50px);
     height: clamp(44px, 11.8vw, 50px);
   }
@@ -2058,6 +2067,7 @@ body.editing-touch-layout {
 
   body.in-arena .touch-btn-row.util,
   body.editing-touch-layout .touch-btn-row.util {
+    gap: calc(clamp(10px, 3.2dvh, 18px) + 6px);
     margin-bottom: clamp(4px, 1.4dvh, 10px);
     margin-right: 3px;
   }
@@ -2075,7 +2085,9 @@ body.editing-touch-layout {
   }
 
   body.in-arena .touch-btn.max,
-  body.editing-touch-layout .touch-btn.max {
+  body.in-arena .touch-btn.thr,
+  body.editing-touch-layout .touch-btn.max,
+  body.editing-touch-layout .touch-btn.thr {
     width: clamp(48px, 12.6dvh, 58px);
     height: clamp(48px, 12.6dvh, 58px);
   }
@@ -2141,6 +2153,7 @@ body.editing-touch-layout {
     gap: 14px;
   }
   .touch-btn-row.util {
+    gap: 22px;
     margin-bottom: 6px;
     margin-right: 4px;
   }
@@ -2151,7 +2164,8 @@ body.editing-touch-layout {
     width: 62px;
     height: 62px;
   }
-  .touch-btn.max {
+  .touch-btn.max,
+  .touch-btn.thr {
     width: 54px;
     height: 54px;
   }

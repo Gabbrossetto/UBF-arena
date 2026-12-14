@@ -238,11 +238,39 @@ export class Fighter {
     return true;
   }
 
-  tryThrow(opponent, engine) {
-    if (!opponent || !this.grounded || !opponent.grounded) return false;
-    if (opponent.state === 'ko' || opponent.invulnTimer > 0) return false;
-    const throwRange = Math.round(((this.config.hurtboxW ?? 68) + (opponent.config.hurtboxW ?? 68)) * 0.5 + 32);
-    if (Math.abs(opponent.x - this.x) > throwRange) return false;
+  tryThrow(opponent, engine, allowWhiff = false) {
+    if (!this.grounded) return false;
+    const throwRange = Math.round(((this.config.hurtboxW ?? 68) + (opponent?.config.hurtboxW ?? 68)) * 0.5 + 32);
+    const canGrab = Boolean(
+      opponent
+      && opponent.grounded
+      && opponent.state !== 'ko'
+      && opponent.invulnTimer <= 0
+      && Math.abs(opponent.x - this.x) <= throwRange
+    );
+    if (!canGrab) {
+      if (allowWhiff) {
+        this.state = 'attack';
+        this.currentMove = {
+          name: 'Agarrão',
+          damage: 0,
+          startup: 0.05,
+          active: 0.05,
+          recovery: 0.22,
+          range: 0,
+          height: 0,
+          type: 'throw',
+        };
+        this.currentMoveKey = 'throw';
+        this.stateTimer = 0;
+        this.moveHasHit = true;
+        this.vx *= 0.2;
+        this.setAnim('throw', true);
+        engine.audio.whoosh();
+        return true;
+      }
+      return false;
+    }
 
     const dmgMult = (this.dmgMult || 1.0) * (this.powerUpTimer > 0 ? 1.3 : 1.0) * (this.maxModeTimer > 0 ? 1.2 : 1.0);
     const baseThrow = this.config.throwDamage ?? 95;
@@ -473,7 +501,7 @@ export class Fighter {
 
     // Track newly pressed buttons
     const pressed = {};
-    for (const k of ['light', 'heavy', 'kick', 'special1', 'special2', 'super', 'maxMode', 'up']) {
+    for (const k of ['light', 'heavy', 'kick', 'special1', 'special2', 'super', 'maxMode', 'throw', 'up']) {
       pressed[k] = Boolean(input[k] && !this._prevButtons[k]);
       this._prevButtons[k] = Boolean(input[k]);
     }
@@ -588,6 +616,7 @@ export class Fighter {
         else if (pressed.super && this.power >= 100) this.startAttack('super', engine);
         else if (pressed.special1) this.startAttack('special1', engine);
         else if (pressed.special2) this.startAttack('special2', engine);
+        else if (pressed.throw) this.tryThrow(opponent, engine, true);
         else if (pressed.heavy) {
           if (!movingFwd || !this.tryThrow(opponent, engine)) this.startAttack('heavy', engine);
         }
@@ -661,6 +690,8 @@ export class Fighter {
           this.startAttack('special2', engine);
         } else if (pressed.special1) {
           this.startAttack('special1', engine);
+        } else if (pressed.throw) {
+          this.tryThrow(opponent, engine, true);
         } else if (pressed.heavy) {
           if (!movingFwd || !this.tryThrow(opponent, engine)) {
             this.startAttack('heavy', engine);

@@ -2,9 +2,9 @@ import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFight
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=36';
 import { ChiptuneBGM } from './bgm.js?v=55';
-import { GameEngine } from './engine.js?v=54';
+import { GameEngine } from './engine.js?v=56';
 import { OnlineClient } from './net.js?v=36';
-import { createTouchController } from './touch.js?v=55';
+import { createTouchController } from './touch.js?v=56';
 import { initPWA } from './pwa.js?v=45';
 
 const STORY_COMICS = [
@@ -942,7 +942,7 @@ function buildMovesDialog() {
       <ul>
         <li><b>Pulo / Short Hop (W / ↑):</b> Toque rápido = <b>Short Hop</b> baixo estilo KOF; segure = pulo completo. Startup por classe: <b>3f</b> (Light), <b>4f</b> (Medium), <b>5f</b> (Heavy).</li>
         <li><b>MAX Mode (Q ou J+K / 7 ou 1+2 — 1 Barra):</b> 8s de aura flamejante, +20% de dano e permite <b>Super Cancel</b> (cancelar Especial direto em SUPER!).</li>
-        <li><b>Agarrão (Frente + K / Frente + 2 de perto):</b> Quebra a defesa do oponente e arremessa com possibilidade de Wall Bounce.</li>
+        <li><b>Agarrão (E ou Frente + K / 8 ou Frente + 2 · Botão AGAR no touch):</b> Quebra a defesa do oponente e arremessa com possibilidade de Wall Bounce.</li>
         <li><b>Guard Crush (Barra abaixo da vida):</b> Defender golpes seguidos enche a barra; ao estourar, o defensor fica atordoado por 1.1s!</li>
         <li><b>Guard Cancel (Q, U ou I / 7, 4 ou 5 defendendo — 1 Barra):</b> Onda de choque que empurra o rival para longe e alivia pressão.</li>
         <li><b>SUPER CLASH:</b> Quando dois SUPERs se chocam, aperte o botão de SUPER sem parar na barra em chamas — quem perder toma SUPER +50% de dano!</li>
