@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=59';
-import { getFighterClass } from './roster.js?v=59';
+import { Fighter } from './fighter.js?v=60';
+import { getFighterClass } from './roster.js?v=60';
 import { FighterAI } from './ai.js?v=57';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -1550,7 +1550,11 @@ export class GameEngine {
     for (const p of this.projectiles) {
       const s = this.assets.sprites[p.owner.config.id];
       const anim = p.spec.anim ? s.data.animations[p.spec.anim] : null;
-      const fKey = p.frameKey || (anim ? anim.frames[0] : null);
+      let fKey = p.frameKey || (anim ? anim.frames[0] : null);
+      if (anim && anim.frames.length > 1 && !p.spec.randomFrame) {
+        const idx = Math.floor(this.time * (anim.fps || 10)) % anim.frames.length;
+        fKey = anim.frames[idx];
+      }
       const frame = fKey ? s.data.frames[fKey] : null;
       ctx.save();
       ctx.translate(p.x, this.stage.floorY + p.y);

@@ -245,12 +245,12 @@ const RAW_ROSTER = [
     archetype: 'zoner',
     moves: {
       light:    { name: 'Jab Rápido',       chip: 0,  startup: 0.06, active: 0.10, recovery: 0.12, range: 96,  height: 70, knockback: 120, hitstun: 0.21, powerGain: 10, type: 'mid' },
-      heavy:    { name: 'Soco do Rato',     chip: 4,  startup: 0.12, active: 0.14, recovery: 0.20, range: 122, height: 75, knockback: 220, hitstun: 0.30, powerGain: 15, type: 'mid' },
-      kick:     { name: 'Chute Relâmpago',  chip: 3,  startup: 0.09, active: 0.13, recovery: 0.17, range: 114, height: 85, knockback: 180, hitstun: 0.27, powerGain: 13, type: 'mid' },
+      heavy:    { name: 'Ratada',           chip: 4,  startup: 0.12, active: 0.14, recovery: 0.20, range: 122, height: 75, knockback: 220, hitstun: 0.30, powerGain: 15, type: 'mid' },
+      kick:     { name: 'Rabada',           chip: 3,  startup: 0.09, active: 0.13, recovery: 0.17, range: 114, height: 85, knockback: 180, hitstun: 0.27, powerGain: 13, type: 'mid' },
       jump_kick:{ name: 'Chute Aéreo',      chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 98,  height: 75, knockback: 160, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Rato Espiritual',  baseDamage: 102, chip: 16, startup: 0.15, active: 0.12, recovery: 0.30, range: 80,  height: 70, knockback: 220, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#22d3ee', projectile: { anim: 'projectile', speed: 560, w: 95, h: 52, chip: 16, knockback: 230, scale: 1.55, color: '#22d3ee' } },
-      special2: { name: 'Gancho Espiritual',baseDamage: 115, chip: 15, startup: 0.08, active: 0.20, recovery: 0.36, range: 112, height: 160, knockback: 205, launchY: -490, hitstun: 0.40, powerGain: 20, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -390 },
-      super:    { name: 'FERA RATO GIGANTE',baseDamage: 245, chip: 38, startup: 0.20, active: 0.18, recovery: 0.36, range: 120, height: 120, knockback: 380, launchY: -380, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#67e8f9', projectile: { anim: 'super_proj', speed: 620, w: 220, h: 145, chip: 38, knockback: 400, launchY: -360, scale: 1.45, color: '#22d3ee', piercing: true } },
+      special1: { name: 'Rato Teleguiado',  baseDamage: 102, chip: 16, startup: 0.15, active: 0.12, recovery: 0.30, range: 80,  height: 70, knockback: 220, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#22d3ee', projectile: { anim: 'projectile', speed: 560, w: 95, h: 52, chip: 16, knockback: 230, scale: 1.55, color: '#22d3ee' } },
+      special2: { name: 'Gancho',           baseDamage: 115, chip: 15, startup: 0.08, active: 0.20, recovery: 0.36, range: 112, height: 160, knockback: 205, launchY: -490, hitstun: 0.40, powerGain: 20, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -390 },
+      super:    { name: 'RATO ESPIRITUAL',  baseDamage: 245, chip: 38, startup: 0.20, active: 0.18, recovery: 0.36, range: 120, height: 120, knockback: 380, launchY: -380, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#67e8f9', projectile: { anim: 'super_proj', speed: 620, w: 220, h: 145, chip: 38, knockback: 400, launchY: -360, scale: 1.45, color: '#22d3ee', piercing: true } },
     }
   },
   {
