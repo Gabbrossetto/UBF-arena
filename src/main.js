@@ -1,8 +1,8 @@
-import { ROSTER } from './roster.js?v=50';
+import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=53';
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=36';
 import { ChiptuneBGM } from './bgm.js?v=36';
-import { GameEngine } from './engine.js?v=52';
+import { GameEngine } from './engine.js?v=53';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=52';
 import { initPWA } from './pwa.js?v=45';
@@ -28,6 +28,7 @@ const state = {
   p1Team: [0, 1, 2],
   p2Team: [3, 4, 5],
   pickTarget: 1, // 1 or 2
+  classFilter: 'all', // 'all' | 'light' | 'medium' | 'heavy'
   brutalEnabled: true,
   showHitboxes: false,
   dummyMode: 'stand', // 'stand' | 'block' | 'cpu'
@@ -75,6 +76,8 @@ const btnTowerFight = document.getElementById('btn-tower-fight');
 const btnTowerBack = document.getElementById('btn-tower-back');
 const arenaScreen = document.getElementById('arena-screen');
 const rosterGrid = document.getElementById('roster-grid');
+const classFilterRow = document.getElementById('class-filter-row');
+const classInfoBanner = document.getElementById('class-info-banner');
 const p1Preview = document.getElementById('p1-preview');
 const p2Preview = document.getElementById('p2-preview');
 const pickHint = document.getElementById('pick-hint');
@@ -227,18 +230,108 @@ function getPortraitSrc(id) {
     : `assets/portraits/${id}.png?v=46`;
 }
 
+function renderClassBadge(char, compact = false) {
+  const cls = getFighterClass(char);
+  return `<span class="class-badge class-${cls.id}${compact ? ' compact' : ''}"><span aria-hidden="true">${cls.icon}</span> ${cls.label}</span>`;
+}
+
+function renderFighterStatBars(char) {
+  const cls = getFighterClass(char);
+  const r = getFighterRatings(char);
+  return `
+    <div class="fighter-stat-bars">
+      <div class="stat-row">
+        <span class="stat-label">VIDA</span>
+        <div class="stat-track" role="meter" aria-label="Vida de ${char.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.health}">
+          <div class="stat-fill" style="width:${r.health}%; background:${cls.color}"></div>
+        </div>
+        <span class="stat-val">${char.maxHp}</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">DANO</span>
+        <div class="stat-track" role="meter" aria-label="Dano de ${char.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.damage}">
+          <div class="stat-fill" style="width:${r.damage}%; background:#fb7185"></div>
+        </div>
+        <span class="stat-val">${r.damage}%</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">VEL.</span>
+        <div class="stat-track" role="meter" aria-label="Velocidade de ${char.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.speed}">
+          <div class="stat-fill" style="width:${r.speed}%; background:#38bdf8"></div>
+        </div>
+        <span class="stat-val">${r.speed}%</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderClassFilterBar() {
+  if (!classFilterRow) return;
+  const counts = { light: 0, medium: 0, heavy: 0 };
+  ROSTER.forEach((c) => { counts[c.weightClass] = (counts[c.weightClass] || 0) + 1; });
+
+  const makeFilterBtn = (filterId, label, extraClass = '') => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const isActive = state.classFilter === filterId;
+    btn.className = `class-filter-btn ${extraClass}${isActive ? ' active' : ''}`.trim();
+    btn.dataset.classFilter = filterId;
+    btn.setAttribute('aria-pressed', String(isActive));
+    btn.innerHTML = label;
+    btn.addEventListener('click', () => {
+      audio.init();
+      audio.menuMove();
+      state.classFilter = (filterId !== 'all' && state.classFilter === filterId) ? 'all' : filterId;
+      updateSelectUI();
+    });
+    return btn;
+  };
+
+  classFilterRow.innerHTML = '';
+  classFilterRow.appendChild(makeFilterBtn('all', `Todos (${ROSTER.length})`));
+  FIGHTER_CLASS_ORDER.forEach((cid) => {
+    const cls = FIGHTER_CLASSES[cid];
+    classFilterRow.appendChild(
+      makeFilterBtn(cid, `<span aria-hidden="true">${cls.icon}</span> ${cls.label} (${counts[cid] || 0})`, `class-${cid}`)
+    );
+  });
+
+  if (!classInfoBanner) return;
+  if (state.classFilter === 'all') {
+    classInfoBanner.className = 'class-info-banner is-default';
+    classInfoBanner.innerHTML = FIGHTER_CLASS_ORDER.map((cid) => {
+      const cls = FIGHTER_CLASSES[cid];
+      const tagShort = cid === 'light' ? 'Rápido' : (cid === 'medium' ? 'Equilibrado' : 'Tanque');
+      return `<span class="class-legend-item class-${cls.id}"><span aria-hidden="true">${cls.icon}</span> <b>${cls.label}</b>: ${cls.defaults.maxHp} HP · ${tagShort}</span>`;
+    }).join('<span class="class-legend-dot" aria-hidden="true">·</span>');
+  } else {
+    const cls = getFighterClass(state.classFilter);
+    const d = cls.defaults;
+    classInfoBanner.className = 'class-info-banner is-filtered';
+    classInfoBanner.innerHTML = `
+      <span class="class-badge class-${cls.id} compact"><span aria-hidden="true">${cls.icon}</span> ${cls.label}</span>
+      <span class="class-info-text">${cls.description}</span>
+      <span class="class-info-nums">HP ${d.maxHp} · Agarrão ${d.throwDamage}</span>
+    `;
+  }
+}
+
 function renderTeamPreview(el, teamIndices, slot) {
   const lead = ROSTER[teamIndices[0]];
   const slotLabel = slot === 1 ? 'TIME PLAYER 1 (3v3)' : (state.teamOpponent === 'cpu' ? 'TIME CPU (3v3)' : 'TIME PLAYER 2 (3v3)');
   const chips = teamIndices.map((rIdx, pos) => {
     const c = ROSTER[rIdx];
-    return `<span class="team-chip"><span class="ord">#${pos + 1}</span><img src="${getPortraitSrc(c.id)}" alt="${c.name}" />${c.name.split(' ')[0]}</span>`;
+    const cls = getFighterClass(c);
+    return `<span class="team-chip"><span class="ord">#${pos + 1}</span><img src="${getPortraitSrc(c.id)}" alt="${c.name}" />${c.name.split(' ')[0]}<span class="team-chip-cls class-${cls.id}" title="Categoria ${cls.label}">${cls.label[0]}</span></span>`;
   }).join('');
   el.innerHTML = `
     <img class="preview-portrait" src="${getPortraitSrc(lead.id)}" alt="${lead.name}" />
     <div class="preview-info">
       <div class="preview-slot ${slot === 1 ? 'p1' : 'p2'}">${slotLabel}</div>
-      <div class="preview-name" style="color:${lead.accent}">${lead.name}</div>
+      <div class="preview-head">
+        <div class="preview-name" style="color:${lead.accent}">${lead.name}</div>
+        ${renderClassBadge(lead, true)}
+      </div>
       <div class="preview-sub">Ordem de entrada (vencedor recupera +30% HP)</div>
       <div class="team-strip">${chips}</div>
     </div>
@@ -262,6 +355,7 @@ function renderArcadeTowerPreview(el) {
 }
 
 function renderPreview(el, char, slot) {
+  const cls = getFighterClass(char);
   const slotLabel = slot === 1
     ? 'PLAYER 1'
     : (state.mode === 'training' ? 'BONECO DE TREINO' : (state.mode === 'cpu' ? 'CPU' : 'PLAYER 2'));
@@ -269,8 +363,12 @@ function renderPreview(el, char, slot) {
     <img class="preview-portrait" src="${getPortraitSrc(char.id)}" alt="${char.name}" />
     <div class="preview-info">
       <div class="preview-slot ${slot === 1 ? 'p1' : 'p2'}">${slotLabel}</div>
-      <div class="preview-name" style="color:${char.accent}">${char.name}</div>
-      <div class="preview-sub">${char.subtitle} · HP ${char.maxHp}</div>
+      <div class="preview-head">
+        <div class="preview-name" style="color:${char.accent}">${char.name}</div>
+        ${renderClassBadge(char)}
+      </div>
+      <div class="preview-sub">${char.subtitle} · ${cls.tag}</div>
+      ${renderFighterStatBars(char)}
       <div class="preview-specials">
         <div><b>Esp.1:</b> ${char.moves.special1.name} · <b>Esp.2:</b> ${char.moves.special2.name}</div>
         <div><b>SUPER:</b> ${char.moves.super.name}</div>
@@ -327,9 +425,15 @@ function renderRoster() {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'roster-card';
+    card.dataset.weightClass = char.weightClass;
     if (isP1 && isP2) card.classList.add('selected-both');
     else if (isP1) card.classList.add('selected-p1');
     else if (isP2) card.classList.add('selected-p2');
+
+    if (state.classFilter !== 'all') {
+      if (char.weightClass === state.classFilter) card.classList.add('class-match');
+      else card.classList.add('class-dimmed');
+    }
 
     const p1Tag = isP1 ? `<span class="badge-p1">${is3v3 ? `P1 #${p1Pos + 1}` : 'P1'}</span>` : '';
     const p2Label = is3v3
@@ -344,6 +448,7 @@ function renderRoster() {
       </div>
       <img src="${getPortraitSrc(char.id)}" alt="${char.name}" />
       <span class="card-name">${char.name}</span>
+      ${renderClassBadge(char, true)}
     `;
 
     card.addEventListener('click', () => {
@@ -645,12 +750,17 @@ function finishStoryIntro() {
 }
 
 function renderStoryHeroShowcase(char) {
+  const cls = getFighterClass(char);
   storyHeroShowcase.innerHTML = `
     <div class="story-hero-portrait-wrap" style="border-color:${char.accent}; box-shadow: 0 0 34px ${char.accent}66">
       <img src="${getPortraitSrc(char.id)}" alt="${char.name}" />
     </div>
-    <div class="story-hero-name">${char.name}</div>
-    <div class="story-hero-sub">${char.subtitle}</div>
+    <div class="story-hero-head">
+      <div class="story-hero-name">${char.name}</div>
+      ${renderClassBadge(char)}
+    </div>
+    <div class="story-hero-sub">${char.subtitle} · ${cls.tag}</div>
+    ${renderFighterStatBars(char)}
     <div class="story-hero-stats">
       <span>❤️ HP: ${char.maxHp}</span>
       <span>⚡ SUPER: ${char.moves.super.name}</span>
@@ -739,11 +849,13 @@ function showArcadeTower() {
     <div class="tower-fighter-card">
       <img src="${getPortraitSrc(p1.id)}" alt="${p1.name}" />
       <span class="tower-fighter-name">${p1.name}</span>
+      ${renderClassBadge(p1, true)}
     </div>
     <div class="tower-vs">VS</div>
     <div class="tower-fighter-card ${sc.isBoss ? 'boss' : 'enemy'}">
       <img src="${getPortraitSrc(opp.id)}" alt="${opp.name}" />
       <span class="tower-fighter-name">${sc.isBoss ? '👑 ' : ''}${opp.name}</span>
+      ${renderClassBadge(opp, true)}
     </div>
   `;
   towerScalingBox.className = `tower-scaling-box ${sc.isBoss ? 'boss' : ''}`;
@@ -776,6 +888,7 @@ function updateSelectUI() {
     renderPreview(p1Preview, ROSTER[state.p1Index], 1);
     renderPreview(p2Preview, ROSTER[state.p2Index], 2);
   }
+  renderClassFilterBar();
   renderRoster();
 
   versusModeGroup.classList.toggle('hidden', isArcade || isOnline || isTraining);
@@ -836,9 +949,26 @@ function buildMovesDialog() {
       </ul>
     </div>
   `;
-  movesContent.innerHTML = mechanicsCard + ROSTER.map((c) => `
+  const classesCard = `
+    <div class="move-card" style="grid-column: 1 / -1; border-color: rgba(250, 204, 21, 0.45);">
+      <h3 style="color:#fde047">📊 CATEGORIAS DE LUTADORES (EQUILÍBRIO &amp; ESTILO)</h3>
+      <ul class="classes-overview-list">
+        ${FIGHTER_CLASS_ORDER.map((cid) => {
+          const cls = FIGHTER_CLASSES[cid];
+          const names = ROSTER.filter((r) => r.weightClass === cid).map((r) => r.name).join(', ');
+          return `<li><span class="class-badge class-${cls.id} compact"><span aria-hidden="true">${cls.icon}</span> ${cls.label}</span> <b>${cls.tag}</b> — HP ${cls.defaults.maxHp} · Agarrão ${cls.defaults.throwDamage} · ${cls.description} <span class="classes-roster-names">(${names})</span></li>`;
+        }).join('')}
+      </ul>
+    </div>
+  `;
+  const sortedRoster = FIGHTER_CLASS_ORDER.flatMap((cid) => ROSTER.filter((c) => c.weightClass === cid));
+  movesContent.innerHTML = mechanicsCard + classesCard + sortedRoster.map((c) => `
     <div class="move-card">
-      <h3 style="color:${c.accent}">${c.name} — ${c.subtitle}</h3>
+      <div class="move-card-head">
+        <h3 style="color:${c.accent}">${c.name}</h3>
+        ${renderClassBadge(c, true)}
+      </div>
+      <div class="move-card-meta">${c.subtitle} · ❤️ HP ${c.maxHp} · ⚡ Vel ${c.walkSpeed} · 🤼 Agarrão ${c.throwDamage}</div>
       <ul>
         <li><b>J / 1:</b> ${c.moves.light.name} (${c.moves.light.damage} dano)</li>
         <li><b>K / 2:</b> ${c.moves.heavy.name} (${c.moves.heavy.damage} dano)</li>

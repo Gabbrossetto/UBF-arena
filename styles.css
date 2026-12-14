@@ -9,6 +9,9 @@
   --amber: #ea580c;
   --p1-color: #38bdf8;
   --p2-color: #f43f5e;
+  --class-light: #34d399;
+  --class-medium: #facc15;
+  --class-heavy: #f97316;
 }
 
 * {
@@ -2361,5 +2364,348 @@ body.editing-touch-layout [data-layout-id].layout-selected {
     padding: 3px 8px;
     font-size: 11px;
     min-height: 30px;
+  }
+}
+
+/* FIGHTER WEIGHT CLASSES (LIGHT / MEDIUM / HEAVY) */
+.class-badge {
+  --class-color: var(--class-medium);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  background: #0c1322;
+  color: var(--class-color);
+  border: 1px solid color-mix(in srgb, var(--class-color) 55%, transparent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.class-badge.compact {
+  font-size: 9px;
+  padding: 1px 5px;
+  gap: 3px;
+}
+
+.class-badge.class-light,
+.class-filter-btn.class-light,
+.class-legend-item.class-light,
+.team-chip-cls.class-light {
+  --class-color: var(--class-light);
+}
+
+.class-badge.class-medium,
+.class-filter-btn.class-medium,
+.class-legend-item.class-medium,
+.team-chip-cls.class-medium {
+  --class-color: var(--class-medium);
+}
+
+.class-badge.class-heavy,
+.class-filter-btn.class-heavy,
+.class-legend-item.class-heavy,
+.team-chip-cls.class-heavy {
+  --class-color: var(--class-heavy);
+}
+
+.preview-head,
+.story-hero-head,
+.move-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.p2-preview .preview-head {
+  flex-direction: row-reverse;
+}
+
+.fighter-stat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 4px 0 6px;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: 32px minmax(64px, 1fr) 36px;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  font-family: monospace;
+}
+
+.p2-preview .stat-row {
+  direction: rtl;
+}
+
+.p2-preview .stat-row .stat-label,
+.p2-preview .stat-row .stat-val {
+  direction: ltr;
+}
+
+.p2-preview .stat-row .stat-label {
+  text-align: left;
+}
+
+.p2-preview .stat-row .stat-val {
+  text-align: right;
+}
+
+.stat-label {
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+.stat-track {
+  height: 6px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.stat-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.stat-val {
+  color: #e2e8f0;
+  text-align: right;
+}
+
+.p2-preview .stat-val {
+  text-align: left;
+}
+
+.story-hero-showcase .fighter-stat-bars {
+  width: min(260px, 100%);
+  margin: 2px 0;
+}
+
+.class-filter-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.class-filter-btn {
+  --class-color: #cbd5e1;
+  background: #131823;
+  border: 1px solid var(--border-subtle);
+  color: var(--class-color);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 4px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.class-filter-btn:hover {
+  border-color: var(--class-color);
+  transform: translateY(-1px);
+}
+
+.class-filter-btn:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 2px;
+}
+
+.class-filter-btn.active {
+  background-color: var(--class-color);
+  border-color: var(--class-color);
+  color: #090d16;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--class-color) 42%, transparent);
+}
+
+@supports (color: contrast-color(red)) {
+  .class-filter-btn.active {
+    color: contrast-color(var(--class-color));
+  }
+}
+
+.class-info-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 11px;
+  color: #cbd5e1;
+  text-align: center;
+}
+
+.class-legend-item {
+  --class-color: var(--class-medium);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.class-legend-item b {
+  color: var(--class-color);
+}
+
+.class-legend-dot {
+  color: #475569;
+}
+
+.class-info-nums {
+  font-family: monospace;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.roster-card .class-badge {
+  margin-top: 3px;
+}
+
+.roster-card.class-dimmed {
+  opacity: 0.32;
+  filter: grayscale(0.55);
+}
+
+.roster-card.class-dimmed:hover {
+  opacity: 0.72;
+  filter: none;
+}
+
+.roster-card.class-match[data-weight-class="light"]:not(.selected-p1):not(.selected-p2):not(.selected-both) {
+  border-color: color-mix(in srgb, var(--class-light) 70%, transparent);
+}
+
+.roster-card.class-match[data-weight-class="medium"]:not(.selected-p1):not(.selected-p2):not(.selected-both) {
+  border-color: color-mix(in srgb, var(--class-medium) 70%, transparent);
+}
+
+.roster-card.class-match[data-weight-class="heavy"]:not(.selected-p1):not(.selected-p2):not(.selected-both) {
+  border-color: color-mix(in srgb, var(--class-heavy) 70%, transparent);
+}
+
+.team-chip-cls {
+  --class-color: var(--class-medium);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 900;
+  color: var(--class-color);
+  background: rgba(9, 13, 22, 0.9);
+  border: 1px solid color-mix(in srgb, var(--class-color) 55%, transparent);
+}
+
+.classes-overview-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.4;
+}
+
+.classes-roster-names {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.move-card-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  margin-bottom: 7px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+@media (max-width: 780px) {
+  .preview-head {
+    justify-content: center;
+  }
+  .p2-preview .preview-head {
+    flex-direction: row;
+  }
+  .p2-preview .stat-row {
+    direction: ltr;
+  }
+  .p2-preview .stat-row .stat-val {
+    text-align: right;
+  }
+  .class-filter-row {
+    gap: 5px;
+  }
+  .class-filter-btn {
+    font-size: 10.5px;
+    padding: 4px 9px;
+    min-height: 34px;
+  }
+  .class-info-banner {
+    font-size: 10px;
+    padding: 4px 8px;
+    gap: 4px 6px;
+  }
+  .roster-card .class-badge.compact {
+    font-size: 8px;
+    padding: 1px 4px;
+  }
+}
+
+@media (max-height: 560px) {
+  .fighter-preview .fighter-stat-bars {
+    gap: 2px;
+    margin: 2px 0 3px;
+  }
+  .stat-row {
+    grid-template-columns: 28px minmax(44px, 1fr) 30px;
+    gap: 4px;
+    font-size: 9px;
+  }
+  .stat-track {
+    height: 4.5px;
+  }
+  .class-filter-row {
+    gap: 4px;
+  }
+  .class-filter-btn {
+    font-size: 9.5px;
+    padding: 2px 7px;
+    min-height: 24px;
+  }
+  .class-info-banner.is-default {
+    display: none;
+  }
+  .class-info-banner.is-filtered {
+    font-size: 9.5px;
+    padding: 3px 8px;
+    gap: 4px 6px;
+  }
+  .roster-card .class-badge.compact {
+    font-size: 7.5px;
+    padding: 0 3px;
+    margin-top: 2px;
   }
 }

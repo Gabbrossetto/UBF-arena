@@ -1,5 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=50';
+import { Fighter } from './fighter.js?v=53';
+import { getFighterClass } from './roster.js?v=53';
 import { FighterAI } from './ai.js';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -2386,6 +2387,18 @@ export class GameEngine {
     ctx.strokeStyle = fighter.isBoss ? '#c084fc' : fighter.config.accent;
     ctx.lineWidth = 2.5;
     ctx.strokeRect(x, y, 58, 58);
+
+    const cls = getFighterClass(fighter.config);
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.92)';
+    ctx.fillRect(x, y + 60, 58, 15);
+    ctx.strokeStyle = cls.color;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 0.5, y + 60.5, 57, 14);
+    ctx.font = 'bold 9.5px monospace';
+    ctx.fillStyle = cls.color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(cls.label, x + 29, y + 68);
     ctx.restore();
   }
 

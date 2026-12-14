@@ -239,7 +239,8 @@ export class Fighter {
     if (Math.abs(opponent.x - this.x) > 95) return false;
 
     const dmgMult = (this.dmgMult || 1.0) * (this.powerUpTimer > 0 ? 1.3 : 1.0) * (this.maxModeTimer > 0 ? 1.2 : 1.0);
-    const dmg = Math.round(95 * dmgMult);
+    const baseThrow = this.config.throwDamage ?? 95;
+    const dmg = Math.round(baseThrow * dmgMult);
 
     this.state = 'attack';
     this.currentMove = {
@@ -299,6 +300,7 @@ export class Fighter {
     const baseDmgMult = attacker.dmgMult || 1.0;
     const parryMult = attacker.powerUpTimer > 0 ? 1.3 : 1.0;
     const maxMult = attacker.maxModeTimer > 0 ? 1.2 : 1.0;
+    const isHeavyNormal = (attacker && attacker.currentMove === move && attacker.currentMoveKey === 'heavy') || move.damage >= 70;
 
     // Check guard: holding back while grounded and not attacking/hit/guard-crushed
     const canGuard = this.grounded && !this.guardCrushStun &&
@@ -323,7 +325,7 @@ export class Fighter {
       engine.hitStop = 0.04;
 
       // Guard Crush meter buildup
-      const gDmg = move.type === 'super' ? 38 : move.type === 'special' ? 28 : move.damage >= 75 ? 22 : 14;
+      const gDmg = move.type === 'super' ? 38 : move.type === 'special' ? 28 : isHeavyNormal ? 22 : 14;
       this.guardMeter = Math.min(this.maxGuard, this.guardMeter + gDmg);
 
       if (this.hp <= 0) {
@@ -377,7 +379,7 @@ export class Fighter {
     }
 
     // Enable Wall Bounce on heavy, special, or super hits
-    if (move.damage >= 80 || move.type === 'special' || move.type === 'super') {
+    if (isHeavyNormal || move.type === 'special' || move.type === 'super') {
       this.canWallBounce = true;
     }
 
@@ -386,7 +388,7 @@ export class Fighter {
     attacker.addPower(move.powerGain || 12);
     this.addPower(Math.round(scaledDamage * 0.14));
 
-    const isHeavy = scaledDamage >= 80 || move.type === 'special' || move.type === 'super' || isCounter;
+    const isHeavy = isHeavyNormal || scaledDamage >= 80 || move.type === 'special' || move.type === 'super' || isCounter;
     if (isCounter) {
       engine.audio.counterHit();
       engine.shake = Math.max(engine.shake, move.type === 'super' ? 18 : 12);
