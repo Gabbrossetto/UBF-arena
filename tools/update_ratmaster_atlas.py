@@ -111,6 +111,45 @@ def keep_largest_component(cell: Image.Image) -> Image.Image:
     return out
 
 
+def fix_head_proportion(
+    cell: Image.Image,
+    neck_frac: float = 0.31,
+    head_scale: float = 0.80,
+    body_scale: float = 1.06,
+) -> Image.Image:
+    """Proportionally shrink an oversized head/neck region while slightly lengthening the body."""
+    bbox = cell.getbbox()
+    raw = cell.crop(bbox) if bbox else cell
+    w, h = raw.size
+    ny = max(2, min(h - 2, int(round(h * neck_frac))))
+    top = raw.crop((0, 0, w, ny))
+    bot = raw.crop((0, ny, w, h))
+
+    tw = max(1, int(round(top.width * head_scale)))
+    th = max(1, int(round(top.height * head_scale)))
+    bw = max(1, int(round(bot.width * body_scale)))
+    bh = max(1, int(round(bot.height * body_scale)))
+    top_r = top.resize((tw, th), Image.Resampling.LANCZOS)
+    bot_r = bot.resize((bw, bh), Image.Resampling.LANCZOS)
+
+    px_t = top_r.load()
+    px_b = bot_r.load()
+    xs_t = [x for x in range(tw) if px_t[x, th - 1][3] > 40]
+    xs_b = [x for x in range(bw) if px_b[x, 0][3] > 40]
+    cx_t = (min(xs_t) + max(xs_t)) / 2.0 if xs_t else tw / 2.0
+    cx_b = (min(xs_b) + max(xs_b)) / 2.0 if xs_b else bw / 2.0
+    dx = int(round(cx_b - cx_t))
+
+    cw = max(bw, tw + abs(dx) + 4)
+    ox_b = max(0, -dx)
+    ox_t = ox_b + dx
+    canvas = Image.new("RGBA", (cw, th + bh), (0, 0, 0, 0))
+    canvas.paste(bot_r, (ox_b, th), bot_r)
+    canvas.paste(top_r, (ox_t, 0), top_r)
+    out_bbox = canvas.getbbox()
+    return canvas.crop(out_bbox) if out_bbox else canvas
+
+
 def scale_sprite(cell: Image.Image, scale: float, crop_tight: bool = True) -> Image.Image:
     if crop_tight:
         bbox = cell.getbbox()
@@ -226,12 +265,14 @@ def build():
     assert len(rows_ik) == 4, f"Expected 4 rows in SHEET_IDLE_KO, got {len(rows_ik)}"
     s_ik = 83.0 / 125.0
     for ci, raw in enumerate(rows_ik[0]):
-        entries.append((f"idle_{ci}", scale_sprite(raw, s_ik), "feet"))
+        fixed = fix_head_proportion(raw, neck_frac=0.31, head_scale=0.80, body_scale=1.06)
+        entries.append((f"idle_{ci}", scale_sprite(fixed, s_ik), "feet"))
     for ci, raw in enumerate(rows_ik[1]):
         entries.append((f"ko_{ci}", scale_sprite(raw, s_ik), "center"))
     for ci, raw in enumerate(rows_ik[2]):
         cleaned = keep_largest_component(raw) if ci == 4 else raw
-        entries.append((f"sp1_{ci}", scale_sprite(cleaned, s_ik), "feet"))
+        fixed = fix_head_proportion(cleaned, neck_frac=0.30, head_scale=0.82, body_scale=1.05)
+        entries.append((f"sp1_{ci}", scale_sprite(fixed, s_ik), "feet"))
     for ci, raw in enumerate(rows_ik[3]):
         entries.append((f"projectile_{ci}", scale_sprite(raw, 0.50), "center"))
 
@@ -272,9 +313,11 @@ def build():
     for ci, raw in enumerate(rows_sup[0]):
         entries.append((f"super_proj_{ci}", scale_sprite(raw, 0.95), "center"))
     for ci in range(3):
-        entries.append((f"super_{ci}", scale_sprite(rows_sup[1][ci], s_sup), "feet"))
+        fixed = fix_head_proportion(rows_sup[1][ci], neck_frac=0.30, head_scale=0.86, body_scale=1.04)
+        entries.append((f"super_{ci}", scale_sprite(fixed, s_sup), "feet"))
     for ci, raw in enumerate(rows_sup[2]):
-        entries.append((f"throw_{ci}", scale_sprite(raw, s_sup), "feet"))
+        fixed = fix_head_proportion(raw, neck_frac=0.30, head_scale=0.86, body_scale=1.04)
+        entries.append((f"throw_{ci}", scale_sprite(fixed, s_sup), "feet"))
     for ci, raw in enumerate(rows_sup[3]):
         entries.append((f"crouch_{ci}", scale_sprite(raw, s_sup), "feet"))
 
