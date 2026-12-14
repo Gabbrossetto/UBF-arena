@@ -1,6 +1,6 @@
 // Service Worker for Ultimate Beradeiros Fighters (UBF 98) PWA
-const CORE_CACHE = 'ubf98-core-v16';
-const AUDIO_CACHE = 'ubf98-audio-v2';
+const CORE_CACHE = 'ubf98-core-v17';
+const AUDIO_CACHE = 'ubf98-audio-v3';
 
 const CHAR_IDS = [
   'jobson',
@@ -180,8 +180,9 @@ self.addEventListener('fetch', (event) => {
   // Audio files: Cache on demand by exact URL (so ?v= bumps refresh cleanly), handle Range requests without caching 206 partials
   if (isAudioPath) {
     event.respondWith((async () => {
-      const exact = await caches.match(req);
-      if (exact) {
+      const audioCache = await caches.open(AUDIO_CACHE);
+      const exact = await audioCache.match(req);
+      if (exact && exact.status === 200) {
         if (req.headers.has('range')) {
           return buildRangeResponse(exact, req.headers.get('range'), url.pathname);
         }
@@ -196,22 +197,20 @@ self.addEventListener('fetch', (event) => {
             fetch(fullUrl)
               .then(async (fullRes) => {
                 if (fullRes && fullRes.status === 200) {
-                  const cache = await caches.open(AUDIO_CACHE);
-                  await cache.put(new Request(fullUrl), fullRes.clone());
-                  await cache.put(url.pathname, fullRes);
+                  await audioCache.put(new Request(fullUrl), fullRes.clone());
+                  await audioCache.put(url.pathname, fullRes);
                 }
               })
               .catch(() => {})
           );
         } else if (netRes && netRes.status === 200) {
-          const cache = await caches.open(AUDIO_CACHE);
-          await cache.put(new Request(req.url), netRes.clone());
-          await cache.put(url.pathname, netRes.clone());
+          await audioCache.put(new Request(req.url), netRes.clone());
+          await audioCache.put(url.pathname, netRes.clone());
         }
         return netRes;
       } catch (_) {
-        const fallback = await caches.match(url.pathname, { ignoreSearch: true });
-        if (fallback) {
+        const fallback = await audioCache.match(url.pathname, { ignoreSearch: true });
+        if (fallback && fallback.status === 200) {
           if (req.headers.has('range')) {
             return buildRangeResponse(fallback, req.headers.get('range'), url.pathname);
           }

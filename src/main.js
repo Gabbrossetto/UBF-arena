@@ -1,7 +1,7 @@
 import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=57';
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=36';
-import { ChiptuneBGM } from './bgm.js?v=55';
+import { ChiptuneBGM } from './bgm.js?v=58';
 import { GameEngine } from './engine.js?v=57';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=56';
@@ -1226,7 +1226,8 @@ function bindUI() {
     }
     bgm.unlock();
   };
-  document.addEventListener('pointerdown', unlockSelectBgm, { once: true });
+  document.addEventListener('click', unlockSelectBgm, { once: true });
+  document.addEventListener('touchend', unlockSelectBgm, { once: true });
   document.addEventListener('keydown', unlockSelectBgm, { once: true });
 
   // Prevent accidental browser pinch-zoom, double-tap zoom, and Ctrl+wheel zoom

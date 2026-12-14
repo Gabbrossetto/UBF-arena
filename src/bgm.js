@@ -306,7 +306,7 @@ const TRACKS = {
 };
 
 const CUSTOM_AUDIO_EXTS = ['m4a', 'mp3', 'ogg', 'wav'];
-const CUSTOM_AUDIO_VERSION = '55';
+const CUSTOM_AUDIO_VERSION = '58';
 const KNOWN_CUSTOM_TRACKS = {
   select:   `assets/music/select.m4a?v=${CUSTOM_AUDIO_VERSION}`,
   story:    `assets/music/story.ogg?v=${CUSTOM_AUDIO_VERSION}`,
@@ -350,6 +350,8 @@ export class ChiptuneBGM {
   _armUnlockRetry() {
     if (this._unlockArmed || typeof document === 'undefined') return;
     this._unlockArmed = true;
+    document.addEventListener('click', this._boundUnlockRetry, true);
+    document.addEventListener('touchend', this._boundUnlockRetry, true);
     document.addEventListener('pointerdown', this._boundUnlockRetry, true);
     document.addEventListener('keydown', this._boundUnlockRetry, true);
     document.addEventListener('touchstart', this._boundUnlockRetry, true);
@@ -358,6 +360,8 @@ export class ChiptuneBGM {
   _clearUnlockRetry() {
     if (!this._unlockArmed || typeof document === 'undefined') return;
     this._unlockArmed = false;
+    document.removeEventListener('click', this._boundUnlockRetry, true);
+    document.removeEventListener('touchend', this._boundUnlockRetry, true);
     document.removeEventListener('pointerdown', this._boundUnlockRetry, true);
     document.removeEventListener('keydown', this._boundUnlockRetry, true);
     document.removeEventListener('touchstart', this._boundUnlockRetry, true);
@@ -463,7 +467,7 @@ export class ChiptuneBGM {
   play(trackId) {
     if (!TRACKS[trackId]) return;
     const hasCustom = Boolean(this._getSyncCustomUrl(trackId));
-    const playingCustom = Boolean(this._audioEl && !this._audioEl.paused && !this._timer);
+    const playingCustom = Boolean(this._audioEl && !this._audioEl.paused && !this._audioEl.error && !this._pendingUnlock && !this._timer);
     const playingSynth = Boolean(!hasCustom && this._timer);
     if (this.currentTrackId === trackId && !this._pausedForSfx && (playingCustom || playingSynth)) {
       return;
@@ -478,13 +482,16 @@ export class ChiptuneBGM {
     if (!this.enabled || !this.currentTrackId || this._pausedForSfx) return;
     const syncUrl = this._getSyncCustomUrl(this.currentTrackId);
     if (this._audioEl) {
-      if (!this._audioEl.paused && !this._pendingUnlock) {
+      if (!this._audioEl.paused && !this._pendingUnlock && !this._audioEl.error) {
         this._clearUnlockRetry();
+        return;
+      }
+      if (this._audioEl.error) {
+        this._startTrack(this.currentTrackId);
         return;
       }
       const trackId = this.currentTrackId;
       const token = this._playToken;
-      this._pendingUnlock = false;
       this._audioEl.volume = this._targetVol();
       this._audioEl.muted = Boolean(this.audio && this.audio.muted);
       const p = this._audioEl.play();
@@ -510,6 +517,7 @@ export class ChiptuneBGM {
           this._armUnlockRetry();
         });
       } else {
+        this._pendingUnlock = false;
         this._clearUnlockRetry();
       }
       return;
@@ -544,8 +552,12 @@ export class ChiptuneBGM {
     }
     if (this._audioEl) {
       try {
+        this._audioEl.onended = null;
+        this._audioEl.onerror = null;
         this._audioEl.pause();
-        this._audioEl.currentTime = 0;
+        if (this._audioEl.readyState >= 1) {
+          this._audioEl.currentTime = 0;
+        }
       } catch (_) {}
       this._audioEl = null;
     }
@@ -615,12 +627,23 @@ export class ChiptuneBGM {
     const sameSrc = typeof el.getAttribute === 'function'
       ? el.getAttribute('src') === customUrl
       : el.src === customUrl;
-    if (!sameSrc) {
+    if (!sameSrc || el.error) {
       el.src = customUrl;
+      if (typeof el.load === 'function') {
+        try { el.load(); } catch (_) {}
+      }
+    } else if (el.readyState >= 1) {
+      try {
+        el.currentTime = 0;
+      } catch (_) {}
     }
-    try {
-      el.currentTime = 0;
-    } catch (_) {}
+    el.onerror = () => {
+      if (token !== this._playToken || !this.enabled || this.currentTrackId !== trackId) return;
+      this._audioEl = null;
+      this._pendingUnlock = false;
+      this._clearUnlockRetry();
+      this._startLoop();
+    };
     this._audioEl = el;
     this._pendingUnlock = false;
 
