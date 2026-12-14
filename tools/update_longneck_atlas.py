@@ -20,6 +20,7 @@ PNG_DIR = "/home/antigravity/upload/6862f693-adc6-49b9-bc7f-fabeb7295471"
 SHEET_IDLE = os.path.join(PNG_DIR, "564080655_1797256864414905.png")
 SHEET_MOVE = os.path.join(PNG_DIR, "203753122_1797256865987424.png")
 SHEET_ATK = os.path.join(PNG_DIR, "287833746_1797256867746398.png")
+SHEET_RUN = "/home/antigravity/upload/394bd143-8c76-44b4-8085-bedc7a0d9665/874491388_1797259007078634.png"
 
 TARGET_SCALE = 83.0 / 118.0
 
@@ -90,6 +91,25 @@ def extract_labeled_rows(im: Image.Image) -> list[list[Image.Image]]:
             row_imgs.append(clean_alpha(crop, min_a=18))
         rows_out.append(row_imgs)
     return rows_out
+
+
+def extract_run_strip(im: Image.Image) -> list[Image.Image]:
+    """Extract the 6 running frames from y in [22, 144] of the 1024x168 strip,
+    excluding both the top label and the bottom dash strip."""
+    rgba = im.convert("RGBA")
+    band = rgba.crop((0, 22, rgba.width, 144))
+    bp = band.load()
+    bw, bh = band.size
+    col_has = [any(bp[x, y][3] > 20 for y in range(bh)) for x in range(bw)]
+    cols = find_runs(col_has, min_gap=6)
+    frames: list[Image.Image] = []
+    for x0, x1 in cols:
+        ys = [y for y in range(bh) if any(bp[x, y][3] > 20 for x in range(x0, x1))]
+        if not ys:
+            continue
+        crop = band.crop((x0, ys[0], x1, ys[-1] + 1))
+        frames.append(clean_alpha(crop, min_a=18))
+    return frames
 
 
 def shorten_neck_stretch(raw: Image.Image) -> Image.Image:
@@ -251,6 +271,7 @@ def make_preview(
 
 def build():
     im_idle = Image.open(SHEET_IDLE).convert("RGBA")
+    im_run = Image.open(SHEET_RUN).convert("RGBA")
     im_move = Image.open(SHEET_MOVE).convert("RGBA")
     im_atk = Image.open(SHEET_ATK).convert("RGBA")
     orig_atlas = Image.open(ORIG_PNG).convert("RGBA")
@@ -258,10 +279,12 @@ def build():
         orig_data = json.load(f)
 
     rows_idle = extract_labeled_rows(im_idle)
+    run_frames = extract_run_strip(im_run)
     rows_move = extract_labeled_rows(im_move)
     rows_atk = extract_labeled_rows(im_atk)
 
     assert [len(r) for r in rows_idle] == [6, 6, 6, 6], f"Unexpected IDLE counts: {[len(r) for r in rows_idle]}"
+    assert len(run_frames) == 6, f"Unexpected RUN strip count: {len(run_frames)}"
     assert [len(r) for r in rows_move] == [6, 6, 6, 6], f"Unexpected MOVE counts: {[len(r) for r in rows_move]}"
     assert [len(r) for r in rows_atk] == [6, 6, 6, 4], f"Unexpected ATK counts: {[len(r) for r in rows_atk]}"
 
@@ -277,8 +300,8 @@ def build():
     for ci, raw in enumerate(rows_idle[3]):
         entries.append((f"win_{ci}", scale_sprite(raw, TARGET_SCALE), "torso"))
 
-    # 2. SHEET_MOVE: walk (6), dash (6), super (6), ko (6)
-    for ci, raw in enumerate(rows_move[0]):
+    # 2. SHEET_RUN -> walk (6); SHEET_MOVE rows 1..3 -> dash (6), super (6), ko (6)
+    for ci, raw in enumerate(run_frames):
         entries.append((f"walk_{ci}", scale_sprite(raw, TARGET_SCALE), "torso"))
     for ci, raw in enumerate(rows_move[1]):
         entries.append((f"dash_{ci}", scale_sprite(raw, TARGET_SCALE), "torso"))
@@ -287,21 +310,25 @@ def build():
     for ci, raw in enumerate(rows_move[3]):
         entries.append((f"ko_{ci}", scale_sprite(raw, TARGET_SCALE), "center"))
 
-    # 3. SHEET_ATK: light (6), heavy (6), kick (6), sp1 (4, with shortened sp1_2 neck tube)
-    for ri, prefix in enumerate(("light", "heavy", "kick")):
+    # 3. SHEET_ATK: light (6), heavy (6), current nausea frames from kick (kick_1, kick_2, kick_4), sp1 (4)
+    for ri, prefix in enumerate(("light", "heavy")):
         for ci, raw in enumerate(rows_atk[ri]):
             entries.append((f"{prefix}_{ci}", scale_sprite(raw, TARGET_SCALE), "torso"))
+
+    for ci in (1, 2, 4):
+        entries.append((f"kick_{ci}", scale_sprite(rows_atk[2][ci], TARGET_SCALE), "torso"))
 
     for ci, raw in enumerate(rows_atk[3]):
         src = shorten_neck_stretch(raw) if ci == 2 else raw
         entries.append((f"sp1_{ci}", scale_sprite(src, TARGET_SCALE), "torso"))
 
-    # 4. Preserved frames verbatim from original atlas: special2, jump_kick, throw
+    # 4. Preserved frames verbatim from original atlas: kick_vomit (r2_f10), special2, jump_kick, throw
     def add_preserved(orig_key: str, new_key: str):
         fr = orig_data["frames"][orig_key]
         crop = orig_atlas.crop((fr["x"], fr["y"], fr["x"] + fr["w"], fr["y"] + fr["h"]))
         entries.append((new_key, crop, (fr["ax"], fr["ay"])))
 
+    add_preserved("r2_f10", "kick_vomit")
     for i, ok in enumerate(("r2_f6", "r2_f7", "r2_f8")):
         add_preserved(ok, f"sp2_{i}")
     for i, ok in enumerate(("r1_f7", "r1_f8", "r1_f9", "r1_f10")):
@@ -321,14 +348,14 @@ def build():
         "animations": {
             "idle":      {"frames": ["idle_0", "idle_1", "idle_2", "idle_3", "idle_4", "idle_5"], "fps": 7, "loop": True},
             "crouch":    {"frames": ["crouch_0", "crouch_1", "crouch_2", "crouch_3"], "fps": 14, "loop": False},
-            "walk":      {"frames": ["walk_1", "walk_2", "walk_3", "walk_4"], "fps": 9, "loop": True},
+            "walk":      {"frames": ["walk_1", "walk_2", "walk_3", "walk_4"], "fps": 11, "loop": True},
             "dash":      {"frames": ["dash_0", "dash_1", "dash_2", "dash_3", "dash_4"], "fps": 18, "loop": True},
-            "retreat":   {"frames": ["walk_4", "walk_3", "walk_2", "walk_1"], "fps": 9, "loop": True},
+            "retreat":   {"frames": ["walk_4", "walk_3", "walk_2", "walk_1"], "fps": 10, "loop": True},
             "jump":      {"frames": ["jump_0", "jump_1", "jump_2", "jump_3", "jump_4", "jump_5"], "fps": 11, "loop": False},
             "jump_kick": {"frames": ["jk_0", "jk_1", "jk_2", "jk_3"], "fps": 12, "loop": False},
             "light":     {"frames": ["light_0", "light_1", "light_2", "light_3", "light_4", "light_5"], "fps": 18, "loop": False},
             "heavy":     {"frames": ["heavy_0", "heavy_1", "heavy_2", "heavy_3", "heavy_4", "heavy_5"], "fps": 14, "loop": False},
-            "kick":      {"frames": ["kick_0", "kick_1", "kick_2", "kick_3", "kick_4", "kick_5"], "fps": 13, "loop": False},
+            "kick":      {"frames": ["kick_1", "kick_2", "kick_vomit", "kick_vomit", "kick_4"], "fps": 11, "loop": False},
             "special1":  {"frames": ["sp1_0", "sp1_1", "sp1_2", "sp1_2", "sp1_1", "sp1_3"], "fps": 10, "loop": False},
             "special2":  {"frames": ["sp2_0", "sp2_1", "sp2_2", "sp2_2"], "fps": 11, "loop": False},
             "super":     {"frames": ["super_0", "super_1", "super_2", "super_3", "super_3", "super_4", "super_5"], "fps": 9, "loop": False},
@@ -342,6 +369,16 @@ def build():
         json.dump(manifest, f, indent=2)
 
     make_preview(entries, os.path.join(SCRATCH, "longneck_preview.png"), zoom=1, cols=6, cell_w_base=240, cell_h_base=130)
+    entry_map = {k: e for k, *rest in entries for e in [(k, *rest)]}
+    run_vomit_keys = ["walk_1", "walk_2", "walk_3", "walk_4", "kick_1", "kick_2", "kick_vomit", "kick_4"]
+    make_preview(
+        [entry_map[k] for k in run_vomit_keys],
+        os.path.join(SCRATCH, "longneck_run_vomit_preview.png"),
+        zoom=3,
+        cols=5,
+        cell_w_base=140,
+        cell_h_base=120,
+    )
     special_keys = (
         [f"sp1_{i}" for i in range(4)]
         + [f"sp2_{i}" for i in range(3)]
@@ -349,12 +386,11 @@ def build():
         + [f"walk_{i}" for i in range(1, 5)]
         + [f"dash_{i}" for i in range(5)]
     )
-    entry_map = {k: e for k, *rest in entries for e in [(k, *rest)]}
     special_entries = [entry_map[k] for k in special_keys]
     make_preview(special_entries, os.path.join(SCRATCH, "longneck_specials_preview.png"), zoom=2, cols=5, cell_w_base=240, cell_h_base=130)
 
     print(f"Built {OUT_PNG}: {atlas_img.size} ({len(entries)} frames, {os.path.getsize(OUT_PNG)} bytes)")
-    for k in ("idle_0", "crouch_3", "walk_2", "dash_2", "sp1_2", "sp2_2", "super_3"):
+    for k in ("idle_0", "crouch_3", "walk_2", "kick_1", "kick_vomit", "kick_4", "sp1_2", "sp2_2", "super_3"):
         fm = frames_meta[k]
         print(f"  {k}: {fm['w']}x{fm['h']} ax={fm['ax']} ay={fm['ay']}")
 
