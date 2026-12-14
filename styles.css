@@ -2010,4 +2010,30 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
   }
 }
 
+/* PWA INSTALL UI */
+.ios-install-dialog {
+  width: min(420px, 92vw);
+}
+
+.ios-install-steps {
+  margin: 4px 0 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.ios-install-steps b {
+  color: var(--gold);
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  #btn-install {
+    display: none !important;
+  }
+}
+
+
 

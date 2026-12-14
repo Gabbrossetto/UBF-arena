@@ -7,10 +7,14 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="UBF 98" />
   <title>ULTIMATE BERADEIROS FIGHTERS — Jogo de Luta Arcade</title>
   <meta name="description" content="Jogo de luta 2D leve estilo King of Fighters com sprites customizados, especiais, super ataques e modos 1P vs CPU e 1P vs 2P." />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230f131b'/><text x='16' y='23' font-family='sans-serif' font-weight='900' font-size='18' text-anchor='middle' fill='%23f5b922'>KO</text></svg>" />
-  <link rel="stylesheet" href="styles.css?v=41" />
+  <link rel="manifest" href="manifest.webmanifest?v=42" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css?v=42" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
@@ -32,6 +36,7 @@
         </label>
         <button id="btn-touch-toggle" class="arcade-btn ghost" type="button" title="Mostrar/ocultar controles virtuais na tela">Touch: Auto</button>
         <button id="btn-fullscreen" class="arcade-btn ghost" type="button" title="Tela cheia" aria-label="Tela cheia">⛶</button>
+        <button id="btn-install" class="arcade-btn primary hidden" type="button" title="Instalar UBF 98 como aplicativo">⬇ Instalar</button>
         <button id="btn-back" class="arcade-btn danger hidden" type="button">Seleção</button>
       </div>
     </header>
@@ -258,6 +263,18 @@
     <div id="moves-content" class="moves-grid"></div>
   </dialog>
 
-  <script type="module" src="src/main.js?v=40"></script>
+  <!-- iOS SAFARI INSTALL GUIDE DIALOG -->
+  <dialog id="ios-install-dialog" class="moves-dialog ios-install-dialog">
+    <div class="dialog-head">
+      <h2>Instalar UBF 98 no iPhone / iPad</h2>
+      <button id="btn-close-ios-install" class="arcade-btn ghost" type="button">Fechar</button>
+    </div>
+    <ol class="ios-install-steps">
+      <li>No Safari, toque no botão <b>Compartilhar</b> (ícone de quadrado com seta para cima na barra do navegador).</li>
+      <li>Role as opções e toque em <b>Adicionar à Tela de Início</b>, depois confirme em <b>Adicionar</b>.</li>
+    </ol>
+  </dialog>
+
+  <script type="module" src="src/main.js?v=42"></script>
 </body>
 </html>

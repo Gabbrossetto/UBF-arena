@@ -5,6 +5,7 @@ import { ChiptuneBGM } from './bgm.js?v=36';
 import { GameEngine } from './engine.js?v=38';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=38';
+import { initPWA } from './pwa.js?v=42';
 
 const STORY_COMICS = [
   'comic_01', 'comic_02', 'comic_03', 'comic_04',
@@ -1320,6 +1321,12 @@ function bindUI() {
 }
 
 async function boot() {
+  initPWA({
+    installBtnEl: document.getElementById('btn-install'),
+    iosDialogEl: document.getElementById('ios-install-dialog'),
+    iosCloseBtnEl: document.getElementById('btn-close-ios-install'),
+    onInteract: () => { audio.init(); audio.menuSelect(); },
+  });
   initOnlineClient();
   bindUI();
   buildMovesDialog();

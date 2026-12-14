@@ -92,13 +92,21 @@ def build():
     with open(os.path.join(ROOT, "styles.css")) as f:
         css = f.read()
 
-    js_order = ["audio.js", "bgm.js", "roster.js", "stage.js", "fighter.js", "ai.js", "engine.js", "net.js", "touch.js", "main.js"]
+    js_order = ["audio.js", "bgm.js", "roster.js", "stage.js", "fighter.js", "ai.js", "engine.js", "net.js", "touch.js", "pwa.js", "main.js"]
     bundled_js_parts = [f"window.__EMBEDDED_ASSETS__ = {json.dumps(embedded)};"]
     for jf in js_order:
         with open(os.path.join(ROOT, "src", jf)) as f:
             bundled_js_parts.append(f"// --- {jf} ---\n" + strip_esm(f.read()))
 
     bundled_js = "(function(){\n" + "\n".join(bundled_js_parts) + "\n})();"
+
+    favicon_path = os.path.join(ROOT, "assets", "icons", "favicon-32.png")
+    favicon_tag = f'<link rel="icon" type="image/png" sizes="32x32" href="{b64_file(favicon_path, "image/png")}" />' if os.path.isfile(favicon_path) else ""
+
+    html = re.sub(r'\s*<link rel="manifest"[^>]*>\s*', "\n", html)
+    html = re.sub(r'\s*<link rel="apple-touch-icon"[^>]*>\s*', "\n", html)
+    html = re.sub(r'<link rel="icon"[^>]*>', lambda m: favicon_tag if "32x32" in m.group(0) else "", html)
+    html = re.sub(r'\n{3,}', "\n", html)
 
     html = re.sub(r'<link rel="stylesheet" href="styles\.css[^"]*"\s*/>', lambda _: f"<style>\n{css}\n</style>", html)
     html = re.sub(r'<script type="module" src="src/main\.js[^"]*"></script>', lambda _: f"<script>\n{bundled_js}\n</script>", html)

@@ -1,0 +1,243 @@
+// Service Worker for Ultimate Beradeiros Fighters (UBF 98) PWA
+const CORE_CACHE = 'ubf98-core-v1';
+const AUDIO_CACHE = 'ubf98-audio-v1';
+
+const CHAR_IDS = [
+  'jobson',
+  'kadu',
+  'kazan',
+  'longneck',
+  'ratmaster',
+  'stinky',
+  'superautista',
+];
+
+const STAGE_IDS = [
+  'dojo',
+  'garage',
+  'gym',
+  'market',
+  'sewer',
+  'soybean',
+  'tratores',
+];
+
+const SHELL_ASSETS = [
+  './',
+  './index.html',
+  './styles.css',
+  './manifest.webmanifest',
+  './src/main.js',
+  './src/engine.js',
+  './src/fighter.js',
+  './src/roster.js',
+  './src/stage.js',
+  './src/ai.js',
+  './src/audio.js',
+  './src/bgm.js',
+  './src/net.js',
+  './src/touch.js',
+  './src/pwa.js',
+];
+
+const GAME_ASSETS = [
+  './assets/icons/favicon-32.png',
+  './assets/icons/apple-touch-icon.png',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './assets/icons/icon-maskable-192.png',
+  './assets/icons/icon-maskable-512.png',
+  './assets/fx/hit_fx.json',
+  './assets/fx/hit_fx.png',
+  './assets/fx/gore_fx.json',
+  './assets/fx/gore_fx.png',
+  './assets/sfx/super_ko.mp3',
+  './assets/story/arcade_tower.jpg',
+  './assets/story/comic_01.jpg',
+  './assets/story/comic_02.jpg',
+  './assets/story/comic_03.jpg',
+  './assets/story/comic_04.jpg',
+  './assets/story/comic_05.jpg',
+  './assets/story/comic_06.jpg',
+  './assets/story/comic_07.jpg',
+  './assets/story/comic_08.jpg',
+  ...CHAR_IDS.map((id) => `./assets/portraits/${id}.png`),
+  ...CHAR_IDS.flatMap((id) => [`./assets/sprites/${id}.json`, `./assets/sprites/${id}.png`]),
+  ...STAGE_IDS.map((id) => `./assets/stages/${id}.jpg`),
+];
+
+async function buildRangeResponse(cached, rangeHeader) {
+  const buf = await cached.arrayBuffer();
+  const total = buf.byteLength;
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader || '');
+  if (!match) return cached;
+
+  let start = match[1] ? parseInt(match[1], 10) : 0;
+  let end = match[2] ? parseInt(match[2], 10) : total - 1;
+  if (!match[1] && match[2]) {
+    start = Math.max(0, total - parseInt(match[2], 10));
+    end = total - 1;
+  }
+
+  if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || end >= total || start > end) {
+    return new Response(null, {
+      status: 416,
+      statusText: 'Range Not Satisfiable',
+      headers: { 'Content-Range': `bytes */${total}` },
+    });
+  }
+
+  const sliced = buf.slice(start, end + 1);
+  const headers = new Headers(cached.headers);
+  headers.set('Content-Range', `bytes ${start}-${end}/${total}`);
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Content-Length', String(sliced.byteLength));
+  if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'audio/mpeg');
+  }
+
+  return new Response(sliced, {
+    status: 206,
+    statusText: 'Partial Content',
+    headers,
+  });
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CORE_CACHE);
+    await cache.addAll(SHELL_ASSETS);
+    await Promise.allSettled(GAME_ASSETS.map((url) => cache.add(url)));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(
+      keys
+        .filter((k) => k !== CORE_CACHE && k !== AUDIO_CACHE)
+        .map((k) => caches.delete(k))
+    );
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  const url = new URL(req.url);
+
+  // Ignore cross-origin (PeerJS CDN, WebRTC/STUN, etc.)
+  if (url.origin !== self.location.origin) return;
+
+  // Never cache standalone offline bundle or sw.js update checks
+  if (url.pathname.includes('/dist/') || url.pathname.endsWith('/sw.js')) return;
+
+  const isAudioPath = url.pathname.includes('/assets/music/') || url.pathname.includes('/assets/sfx/');
+
+  // Support HEAD probes for custom music/SFX tracks when offline
+  if (req.method === 'HEAD' && isAudioPath) {
+    event.respondWith((async () => {
+      try {
+        return await fetch(req);
+      } catch (_) {
+        const cached = await caches.match(url.pathname, { ignoreSearch: true });
+        if (cached) {
+          return new Response(null, { status: 200, headers: cached.headers });
+        }
+        return new Response(null, { status: 404 });
+      }
+    })());
+    return;
+  }
+
+  if (req.method !== 'GET') return;
+
+  // Navigation requests: Network-First with offline shell fallback
+  if (req.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const netRes = await fetch(req);
+        if (netRes && netRes.ok) {
+          const cache = await caches.open(CORE_CACHE);
+          await cache.put('./index.html', netRes.clone());
+          return netRes;
+        }
+      } catch (_) {
+        // Offline fallback below
+      }
+      return (await caches.match('./index.html')) || (await caches.match('./'));
+    })());
+    return;
+  }
+
+  // Audio files: Cache on demand, handle Range requests cleanly without caching 206 partials
+  if (isAudioPath) {
+    event.respondWith((async () => {
+      const cached = await caches.match(url.pathname, { ignoreSearch: true });
+      if (cached) {
+        if (req.headers.has('range')) {
+          return buildRangeResponse(cached, req.headers.get('range'));
+        }
+        return cached;
+      }
+
+      const netRes = await fetch(req);
+      if (req.headers.has('range') || netRes.status === 206) {
+        event.waitUntil(
+          fetch(url.pathname)
+            .then(async (fullRes) => {
+              if (fullRes && fullRes.status === 200) {
+                const cache = await caches.open(AUDIO_CACHE);
+                await cache.put(url.pathname, fullRes);
+              }
+            })
+            .catch(() => {})
+        );
+      } else if (netRes && netRes.status === 200) {
+        const cache = await caches.open(AUDIO_CACHE);
+        await cache.put(url.pathname, netRes.clone());
+      }
+      return netRes;
+    })());
+    return;
+  }
+
+  // Code and manifest files: Network-First, store under canonical pathname
+  const isCodeOrManifest = url.pathname.endsWith('.js')
+    || url.pathname.endsWith('.css')
+    || url.pathname.endsWith('.webmanifest');
+
+  if (isCodeOrManifest) {
+    event.respondWith((async () => {
+      try {
+        const netRes = await fetch(req);
+        if (netRes && netRes.status === 200) {
+          const cache = await caches.open(CORE_CACHE);
+          await cache.put(url.pathname, netRes.clone());
+        }
+        return netRes;
+      } catch (_) {
+        const cached = await caches.match(req, { ignoreSearch: true });
+        if (cached) return cached;
+        throw new Error('Offline and not cached: ' + url.pathname);
+      }
+    })());
+    return;
+  }
+
+  // Static game assets (images, sprite atlases, JSON): Cache-First with ignoreSearch
+  if (url.pathname.includes('/assets/')) {
+    event.respondWith((async () => {
+      const cached = await caches.match(req, { ignoreSearch: true });
+      if (cached) return cached;
+      const netRes = await fetch(req);
+      if (netRes && netRes.status === 200) {
+        const cache = await caches.open(CORE_CACHE);
+        await cache.put(url.pathname, netRes.clone());
+      }
+      return netRes;
+    })());
+  }
+});
