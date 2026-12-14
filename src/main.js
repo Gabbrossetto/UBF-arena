@@ -164,9 +164,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=47`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=47`),
-        loadImage(`assets/portraits/${char.id}.png?v=47`),
+        fetch(`assets/sprites/${char.id}.json?v=48`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=48`),
+        loadImage(`assets/portraits/${char.id}.png?v=48`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
