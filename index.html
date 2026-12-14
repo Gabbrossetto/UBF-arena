@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0d12" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=54" />
+  <link rel="stylesheet" href="styles.css?v=55" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
@@ -264,11 +264,13 @@
           </div>
 
           <div class="touch-right" id="touch-buttons">
+            <div class="touch-btn-row util">
+              <button class="touch-btn max" data-touch-btn="maxMode" data-layout-id="maxMode" data-layout-label="MAX" type="button" aria-label="MAX Mode e Guard Cancel"><span>MAX</span><small>Q</small></button>
+            </div>
             <div class="touch-btn-row top">
               <button class="touch-btn sp1" data-touch-btn="special1" data-layout-id="special1" data-layout-label="E1" type="button" aria-label="Especial 1"><span>E1</span><small>U</small></button>
               <button class="touch-btn sp2" data-touch-btn="special2" data-layout-id="special2" data-layout-label="E2" type="button" aria-label="Especial 2"><span>E2</span><small>I</small></button>
               <button class="touch-btn sup" data-touch-btn="super" data-layout-id="super" data-layout-label="SUP" type="button" aria-label="Super Ataque"><span>SUP</span><small>O</small></button>
-              <button class="touch-btn max" data-touch-btn="maxMode" data-layout-id="maxMode" data-layout-label="MAX" type="button" aria-label="MAX Mode e Guard Cancel"><span>MAX</span><small>Q</small></button>
             </div>
             <div class="touch-btn-row bottom">
               <button class="touch-btn lgt" data-touch-btn="light" data-layout-id="light" data-layout-label="LEVE" type="button" aria-label="Golpe Leve"><span>LEVE</span><small>J</small></button>
@@ -316,6 +318,6 @@
     </ol>
   </dialog>
 
-  <script type="module" src="src/main.js?v=54"></script>
+  <script type="module" src="src/main.js?v=55"></script>
 </body>
 </html>

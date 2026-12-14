@@ -20,6 +20,14 @@
   padding: 0;
 }
 
+html,
+body {
+  touch-action: pan-y;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   background: radial-gradient(circle at 50% 0%, #1c2230 0%, var(--bg-deep) 72%);
   color: var(--text-main);
@@ -1271,7 +1279,7 @@ body {
   font-size: 16px;
   font-weight: 800;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: none;
 }
 
 .touch-mini-btn:active {
@@ -1282,13 +1290,22 @@ body {
 .touch-right {
   flex-direction: column;
   align-items: flex-end;
-  gap: 7px;
+  gap: 8px;
 }
 
 .touch-btn-row {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
+}
+
+.touch-btn-row.util {
+  margin-bottom: 2px;
+  margin-right: 3px;
+}
+
+.touch-btn-row.bottom {
+  margin-right: 14px;
 }
 
 .touch-btn {
@@ -1351,6 +1368,23 @@ body {
 /* Global touch/target polish */
 button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
   touch-action: manipulation;
+}
+
+body.in-arena,
+body.editing-touch-layout,
+.arena-screen,
+.arena-canvas-wrap,
+.touch-controls,
+.touch-controls *,
+.touch-editor-bar {
+  touch-action: none;
+}
+
+body.in-arena,
+body.editing-touch-layout {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 @media (pointer: coarse) {
@@ -1599,7 +1633,11 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
   .touch-controls {
     flex: 1 1 auto;
     align-items: center;
-    padding: 46px max(10px, env(safe-area-inset-right, 0px)) max(22px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+    padding: 50px max(10px, env(safe-area-inset-right, 0px)) max(22px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  }
+
+  .touch-btn-row.bottom {
+    margin-right: 10px;
   }
 
   .touch-center {
@@ -1633,6 +1671,9 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
   }
   .touch-btn-row {
     gap: 5px;
+  }
+  .touch-btn-row.bottom {
+    margin-right: 4px;
   }
   .touch-dpad {
     width: clamp(124px, 34vw, 140px);
@@ -1972,54 +2013,87 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
     object-fit: contain;
   }
 
-  body.in-arena .touch-controls {
+  body.in-arena .touch-controls,
+  body.editing-touch-layout .touch-controls {
     flex: none;
     position: absolute;
     inset: auto 0 0 0;
+    align-items: flex-end;
     background: transparent;
     border-top: none;
-    padding: 0 max(14px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+    padding: 0 max(16px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
     pointer-events: none;
     z-index: 8;
   }
 
+  body.editing-touch-layout .touch-controls {
+    inset: 0;
+  }
+
   body.in-arena .touch-left,
   body.in-arena .touch-center,
-  body.in-arena .touch-right {
+  body.in-arena .touch-right,
+  body.editing-touch-layout .touch-left,
+  body.editing-touch-layout .touch-center,
+  body.editing-touch-layout .touch-right {
     pointer-events: auto;
   }
 
-  body.in-arena .touch-dpad {
-    width: clamp(138px, 36dvh, 168px);
-    height: clamp(138px, 36dvh, 168px);
+  body.in-arena .touch-dpad,
+  body.editing-touch-layout .touch-dpad {
+    width: clamp(144px, 38dvh, 174px);
+    height: clamp(144px, 38dvh, 174px);
     opacity: 0.78;
   }
 
-  body.in-arena .touch-right {
-    gap: 8px;
+  body.in-arena .touch-right,
+  body.editing-touch-layout .touch-right {
+    gap: clamp(9px, 2.8dvh, 14px);
   }
 
-  body.in-arena .touch-btn-row {
-    gap: 8px;
+  body.in-arena .touch-btn-row,
+  body.editing-touch-layout .touch-btn-row {
+    gap: clamp(10px, 3.2dvh, 18px);
   }
 
-  body.in-arena .touch-btn {
-    width: clamp(54px, 14.5dvh, 68px);
-    height: clamp(54px, 14.5dvh, 68px);
+  body.in-arena .touch-btn-row.util,
+  body.editing-touch-layout .touch-btn-row.util {
+    margin-bottom: clamp(4px, 1.4dvh, 10px);
+    margin-right: 3px;
+  }
+
+  body.in-arena .touch-btn-row.bottom,
+  body.editing-touch-layout .touch-btn-row.bottom {
+    margin-right: clamp(24px, 7.6dvh, 36px);
+  }
+
+  body.in-arena .touch-btn,
+  body.editing-touch-layout .touch-btn {
+    width: clamp(54px, 14.2dvh, 66px);
+    height: clamp(54px, 14.2dvh, 66px);
     opacity: 0.82;
   }
 
-  body.in-arena .touch-btn.max {
-    width: clamp(48px, 13dvh, 60px);
-    height: clamp(48px, 13dvh, 60px);
+  body.in-arena .touch-btn.max,
+  body.editing-touch-layout .touch-btn.max {
+    width: clamp(48px, 12.6dvh, 58px);
+    height: clamp(48px, 12.6dvh, 58px);
   }
 
-  body.in-arena .touch-center {
+  body.in-arena .touch-center,
+  body.editing-touch-layout .touch-center {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    margin-inline: auto;
+    width: fit-content;
     flex-direction: row;
     gap: 8px;
   }
 
-  body.in-arena .touch-mini-btn {
+  body.in-arena .touch-mini-btn,
+  body.editing-touch-layout .touch-mini-btn {
     opacity: 0.78;
   }
 
@@ -2033,20 +2107,45 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
   .touch-controls {
     position: absolute;
     inset: auto 0 0 0;
+    align-items: flex-end;
     background: transparent;
     border-top: none;
     padding: 0 18px 14px;
     pointer-events: none;
     z-index: 8;
   }
+  body.editing-touch-layout .touch-controls {
+    inset: 0;
+  }
   .touch-left,
   .touch-center,
   .touch-right {
     pointer-events: auto;
   }
+  .touch-center {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    margin-inline: auto;
+    width: fit-content;
+  }
   .touch-dpad {
-    width: 156px;
-    height: 156px;
+    width: 162px;
+    height: 162px;
+  }
+  .touch-right {
+    gap: 12px;
+  }
+  .touch-btn-row {
+    gap: 14px;
+  }
+  .touch-btn-row.util {
+    margin-bottom: 6px;
+    margin-right: 4px;
+  }
+  .touch-btn-row.bottom {
+    margin-right: 32px;
   }
   .touch-btn {
     width: 62px;

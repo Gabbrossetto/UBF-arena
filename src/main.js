@@ -1,10 +1,10 @@
 import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=54';
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=36';
-import { ChiptuneBGM } from './bgm.js?v=36';
+import { ChiptuneBGM } from './bgm.js?v=55';
 import { GameEngine } from './engine.js?v=54';
 import { OnlineClient } from './net.js?v=36';
-import { createTouchController } from './touch.js?v=52';
+import { createTouchController } from './touch.js?v=55';
 import { initPWA } from './pwa.js?v=45';
 
 const STORY_COMICS = [
@@ -1223,8 +1223,24 @@ function bindUI() {
     } else if (state.screen === 'story') {
       bgm.play('story');
     }
+    bgm.unlock();
   };
   document.addEventListener('pointerdown', unlockSelectBgm, { once: true });
+  document.addEventListener('keydown', unlockSelectBgm, { once: true });
+
+  // Prevent accidental browser pinch-zoom, double-tap zoom, and Ctrl+wheel zoom
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+    document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+  });
+  const blockMultiTouchZoom = (e) => {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  };
+  document.addEventListener('touchstart', blockMultiTouchZoom, { passive: false });
+  document.addEventListener('touchmove', blockMultiTouchZoom, { passive: false });
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+  window.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) e.preventDefault();
+  }, { passive: false });
 
   // Initial Main Menu 4 mode cards
   document.querySelectorAll('[data-menu-mode]').forEach((card) => {
@@ -1288,7 +1304,10 @@ function bindUI() {
       cancel: btnTeCancel,
       save: btnTeSave,
     },
-    onFirstTouch: () => audio.init(),
+    onFirstTouch: () => {
+      audio.init();
+      bgm.unlock();
+    },
     onInputChange: (nextInput) => {
       if (engine) engine.setTouchInput(nextInput);
     },

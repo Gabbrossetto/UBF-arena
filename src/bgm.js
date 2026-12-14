@@ -306,6 +306,18 @@ const TRACKS = {
 };
 
 const CUSTOM_AUDIO_EXTS = ['m4a', 'mp3', 'ogg', 'wav'];
+const CUSTOM_AUDIO_VERSION = '55';
+const KNOWN_CUSTOM_TRACKS = {
+  select:   `assets/music/select.m4a?v=${CUSTOM_AUDIO_VERSION}`,
+  story:    `assets/music/story.ogg?v=${CUSTOM_AUDIO_VERSION}`,
+  garage:   `assets/music/garage.m4a?v=${CUSTOM_AUDIO_VERSION}`,
+  dojo:     `assets/music/dojo.m4a?v=${CUSTOM_AUDIO_VERSION}`,
+  sewer:    `assets/music/sewer.m4a?v=${CUSTOM_AUDIO_VERSION}`,
+  soybean:  `assets/music/soybean.m4a?v=${CUSTOM_AUDIO_VERSION}`,
+  gym:      `assets/music/gym.m4a?v=${CUSTOM_AUDIO_VERSION}`,
+  market:   `assets/music/market.m4a?v=${CUSTOM_AUDIO_VERSION}`,
+  tratores: `assets/music/tratores.m4a?v=${CUSTOM_AUDIO_VERSION}`,
+};
 
 export class ChiptuneBGM {
   constructor(audio) {
@@ -317,9 +329,38 @@ export class ChiptuneBGM {
     this.ducked = false;
     this._customCache = {}; // trackId -> url string | false
     this._audioEl = null;
+    this._sharedAudio = null;
     this._playToken = 0;
     this._fadeTimer = null;
     this._pausedForSfx = false;
+    this._pendingUnlock = false;
+    this._unlockArmed = false;
+    this._boundUnlockRetry = () => this.unlock();
+  }
+
+  _getAudioEl() {
+    if (!this._sharedAudio) {
+      this._sharedAudio = new Audio();
+      this._sharedAudio.loop = true;
+      this._sharedAudio.preload = 'auto';
+    }
+    return this._sharedAudio;
+  }
+
+  _armUnlockRetry() {
+    if (this._unlockArmed || typeof document === 'undefined') return;
+    this._unlockArmed = true;
+    document.addEventListener('pointerdown', this._boundUnlockRetry, true);
+    document.addEventListener('keydown', this._boundUnlockRetry, true);
+    document.addEventListener('touchstart', this._boundUnlockRetry, true);
+  }
+
+  _clearUnlockRetry() {
+    if (!this._unlockArmed || typeof document === 'undefined') return;
+    this._unlockArmed = false;
+    document.removeEventListener('pointerdown', this._boundUnlockRetry, true);
+    document.removeEventListener('keydown', this._boundUnlockRetry, true);
+    document.removeEventListener('touchstart', this._boundUnlockRetry, true);
   }
 
   _clearFade() {
@@ -372,8 +413,18 @@ export class ChiptuneBGM {
 
     if (this._audioEl) {
       const el = this._audioEl;
+      const token = this._playToken;
+      const trackId = this.currentTrackId;
       el.volume = 0;
-      el.play().catch(() => {});
+      const p = el.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch((err) => {
+          if (token !== this._playToken || !this.enabled || this.currentTrackId !== trackId) return;
+          if (err && err.name === 'AbortError') return;
+          this._pendingUnlock = true;
+          this._armUnlockRetry();
+        });
+      }
       const steps = 20;
       const stepMs = Math.max(15, durationMs / steps);
       let i = 0;
@@ -386,6 +437,8 @@ export class ChiptuneBGM {
           el.volume = this._targetVol();
         }
       }, stepMs);
+    } else if (this._getSyncCustomUrl(this.currentTrackId)) {
+      this._startTrack(this.currentTrackId);
     } else {
       this._startLoop();
     }
@@ -409,11 +462,62 @@ export class ChiptuneBGM {
 
   play(trackId) {
     if (!TRACKS[trackId]) return;
-    if (this.currentTrackId === trackId && !this._pausedForSfx && (this._timer || (this._audioEl && !this._audioEl.paused))) return;
+    const hasCustom = Boolean(this._getSyncCustomUrl(trackId));
+    const playingCustom = Boolean(this._audioEl && !this._audioEl.paused && !this._timer);
+    const playingSynth = Boolean(!hasCustom && this._timer);
+    if (this.currentTrackId === trackId && !this._pausedForSfx && (playingCustom || playingSynth)) {
+      return;
+    }
     this.currentTrackId = trackId;
     this.step = 0;
     this._stopAll();
     if (this.enabled) this._startTrack(trackId);
+  }
+
+  unlock() {
+    if (!this.enabled || !this.currentTrackId || this._pausedForSfx) return;
+    const syncUrl = this._getSyncCustomUrl(this.currentTrackId);
+    if (this._audioEl) {
+      if (!this._audioEl.paused && !this._pendingUnlock) {
+        this._clearUnlockRetry();
+        return;
+      }
+      const trackId = this.currentTrackId;
+      const token = this._playToken;
+      this._pendingUnlock = false;
+      this._audioEl.volume = this._targetVol();
+      this._audioEl.muted = Boolean(this.audio && this.audio.muted);
+      const p = this._audioEl.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          if (token === this._playToken && this.currentTrackId === trackId) {
+            this._pendingUnlock = false;
+            this._clearUnlockRetry();
+            if (this._timer) {
+              clearInterval(this._timer);
+              this._timer = null;
+            }
+          }
+        }).catch((err) => {
+          if (token !== this._playToken || !this.enabled || this.currentTrackId !== trackId) return;
+          if (err && err.name === 'AbortError') return;
+          if (err && err.name === 'NotSupportedError' && !syncUrl) {
+            this._audioEl = null;
+            this._startLoop();
+            return;
+          }
+          this._pendingUnlock = true;
+          this._armUnlockRetry();
+        });
+      } else {
+        this._clearUnlockRetry();
+      }
+      return;
+    }
+    if (syncUrl || this._pendingUnlock) {
+      this._pendingUnlock = false;
+      this._startTrack(this.currentTrackId);
+    }
   }
 
   stop() {
@@ -431,30 +535,56 @@ export class ChiptuneBGM {
   _stopAll() {
     this._playToken += 1;
     this._pausedForSfx = false;
+    this._pendingUnlock = false;
+    this._clearUnlockRetry();
     this._clearFade();
     if (this._timer) {
       clearInterval(this._timer);
       this._timer = null;
     }
     if (this._audioEl) {
-      this._audioEl.pause();
-      this._audioEl.currentTime = 0;
+      try {
+        this._audioEl.pause();
+        this._audioEl.currentTime = 0;
+      } catch (_) {}
       this._audioEl = null;
     }
   }
 
-  async _resolveCustomUrl(trackId) {
+  _getSyncCustomUrl(trackId) {
     // Embedded standalone audio support
-    const embedded = window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__.music;
+    const embedded = typeof window !== 'undefined' && window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__.music;
     if (embedded && embedded[trackId]) return embedded[trackId];
 
     // On file:// without embedded music, skip fetch probes and use 16-bit synth
-    if (window.location.protocol === 'file:') return false;
+    if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
+      return null;
+    }
 
-    if (trackId in this._customCache) return this._customCache[trackId];
+    const known = KNOWN_CUSTOM_TRACKS[trackId];
+    if (known) {
+      if (known.includes('.ogg')) {
+        const el = this._getAudioEl();
+        if (typeof el.canPlayType === 'function' && el.canPlayType('audio/ogg') === '') {
+          return undefined;
+        }
+      }
+      return known;
+    }
 
+    const cached = this._customCache[trackId];
+    if (typeof cached === 'string' && cached) return cached;
+    if (cached === false) return null;
+    return undefined;
+  }
+
+  async _resolveCustomUrl(trackId) {
+    const syncUrl = this._getSyncCustomUrl(trackId);
+    if (syncUrl !== undefined) return syncUrl;
+
+    let hadNetworkError = false;
     for (const ext of CUSTOM_AUDIO_EXTS) {
-      const url = `assets/music/${trackId}.${ext}`;
+      const url = `assets/music/${trackId}.${ext}?v=${CUSTOM_AUDIO_VERSION}`;
       try {
         const res = await fetch(url, { method: 'HEAD' });
         if (res.ok) {
@@ -462,31 +592,88 @@ export class ChiptuneBGM {
           return url;
         }
       } catch (_) {
-        // ignore and try next extension
+        hadNetworkError = true;
       }
     }
-    this._customCache[trackId] = false;
+    if (!hadNetworkError) {
+      this._customCache[trackId] = false;
+    }
     return false;
   }
 
-  async _startTrack(trackId) {
-    const token = ++this._playToken;
-    const customUrl = await this._resolveCustomUrl(trackId);
+  _playCustomAudio(trackId, customUrl, token, isKnownCustom) {
     if (token !== this._playToken || !this.enabled || this.currentTrackId !== trackId) return;
+    if (this._timer) {
+      clearInterval(this._timer);
+      this._timer = null;
+    }
 
-    if (customUrl) {
-      const el = new Audio(customUrl);
-      el.loop = true;
-      el.volume = this._targetVol();
-      el.muted = Boolean(this.audio.muted);
-      this._audioEl = el;
-      el.play().catch(() => {
-        // If browser blocks or format fails, fallback to 16-bit synth
+    const el = this._getAudioEl();
+    el.loop = true;
+    el.volume = this._targetVol();
+    el.muted = Boolean(this.audio && this.audio.muted);
+    const sameSrc = typeof el.getAttribute === 'function'
+      ? el.getAttribute('src') === customUrl
+      : el.src === customUrl;
+    if (!sameSrc) {
+      el.src = customUrl;
+    }
+    try {
+      el.currentTime = 0;
+    } catch (_) {}
+    this._audioEl = el;
+    this._pendingUnlock = false;
+
+    const p = el.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
         if (token === this._playToken && this.enabled && this.currentTrackId === trackId) {
+          this._pendingUnlock = false;
+          this._clearUnlockRetry();
+          if (this._timer) {
+            clearInterval(this._timer);
+            this._timer = null;
+          }
+        }
+      }).catch((err) => {
+        if (token !== this._playToken || !this.enabled || this.currentTrackId !== trackId) return;
+        if (err && err.name === 'AbortError') return;
+        if (err && err.name === 'NotSupportedError') {
+          this._audioEl = null;
+          this._clearUnlockRetry();
+          this._startLoop();
+          return;
+        }
+        if (isKnownCustom || !err || err.name === 'NotAllowedError') {
+          this._pendingUnlock = true;
+          this._armUnlockRetry();
+        } else {
           this._audioEl = null;
           this._startLoop();
         }
       });
+    } else {
+      this._clearUnlockRetry();
+    }
+  }
+
+  async _startTrack(trackId) {
+    const token = ++this._playToken;
+    const syncUrl = this._getSyncCustomUrl(trackId);
+    if (syncUrl) {
+      this._playCustomAudio(trackId, syncUrl, token, Boolean(KNOWN_CUSTOM_TRACKS[trackId]));
+      return;
+    }
+    if (syncUrl === null) {
+      this._startLoop();
+      return;
+    }
+
+    const customUrl = await this._resolveCustomUrl(trackId);
+    if (token !== this._playToken || !this.enabled || this.currentTrackId !== trackId) return;
+
+    if (customUrl) {
+      this._playCustomAudio(trackId, customUrl, token, false);
       return;
     }
 

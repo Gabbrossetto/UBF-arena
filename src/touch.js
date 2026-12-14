@@ -2,7 +2,7 @@
 
 const DIR_KEYS = ['left', 'right', 'up', 'down'];
 const BTN_KEYS = ['light', 'heavy', 'kick', 'special1', 'special2', 'super', 'maxMode'];
-const LAYOUT_STORAGE_KEY = 'kof_touch_layout_v1';
+const LAYOUT_STORAGE_KEY = 'kof_touch_layout_v2';
 const MIN_SCALE = 0.6;
 const MAX_SCALE = 2.0;
 

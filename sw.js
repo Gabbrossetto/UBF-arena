@@ -1,6 +1,6 @@
 // Service Worker for Ultimate Beradeiros Fighters (UBF 98) PWA
-const CORE_CACHE = 'ubf98-core-v13';
-const AUDIO_CACHE = 'ubf98-audio-v1';
+const CORE_CACHE = 'ubf98-core-v14';
+const AUDIO_CACHE = 'ubf98-audio-v2';
 
 const CHAR_IDS = [
   'jobson',
@@ -66,7 +66,7 @@ const GAME_ASSETS = [
   ...STAGE_IDS.map((id) => `./assets/stages/${id}.jpg`),
 ];
 
-async function buildRangeResponse(cached, rangeHeader) {
+async function buildRangeResponse(cached, rangeHeader, pathname = '') {
   const buf = await cached.arrayBuffer();
   const total = buf.byteLength;
   const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader || '');
@@ -93,7 +93,12 @@ async function buildRangeResponse(cached, rangeHeader) {
   headers.set('Accept-Ranges', 'bytes');
   headers.set('Content-Length', String(sliced.byteLength));
   if (!headers.has('Content-Type')) {
-    headers.set('Content-Type', 'audio/mpeg');
+    const lower = pathname.toLowerCase();
+    const ct = lower.endsWith('.m4a') ? 'audio/mp4'
+      : lower.endsWith('.ogg') ? 'audio/ogg'
+      : lower.endsWith('.wav') ? 'audio/wav'
+      : 'audio/mpeg';
+    headers.set('Content-Type', ct);
   }
 
   return new Response(sliced, {
@@ -172,34 +177,48 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Audio files: Cache on demand, handle Range requests cleanly without caching 206 partials
+  // Audio files: Cache on demand by exact URL (so ?v= bumps refresh cleanly), handle Range requests without caching 206 partials
   if (isAudioPath) {
     event.respondWith((async () => {
-      const cached = await caches.match(url.pathname, { ignoreSearch: true });
-      if (cached) {
+      const exact = await caches.match(req);
+      if (exact) {
         if (req.headers.has('range')) {
-          return buildRangeResponse(cached, req.headers.get('range'));
+          return buildRangeResponse(exact, req.headers.get('range'), url.pathname);
         }
-        return cached;
+        return exact;
       }
 
-      const netRes = await fetch(req);
-      if (req.headers.has('range') || netRes.status === 206) {
-        event.waitUntil(
-          fetch(url.pathname)
-            .then(async (fullRes) => {
-              if (fullRes && fullRes.status === 200) {
-                const cache = await caches.open(AUDIO_CACHE);
-                await cache.put(url.pathname, fullRes);
-              }
-            })
-            .catch(() => {})
-        );
-      } else if (netRes && netRes.status === 200) {
-        const cache = await caches.open(AUDIO_CACHE);
-        await cache.put(url.pathname, netRes.clone());
+      try {
+        const netRes = await fetch(req);
+        if (req.headers.has('range') || netRes.status === 206) {
+          const fullUrl = req.url;
+          event.waitUntil(
+            fetch(fullUrl)
+              .then(async (fullRes) => {
+                if (fullRes && fullRes.status === 200) {
+                  const cache = await caches.open(AUDIO_CACHE);
+                  await cache.put(new Request(fullUrl), fullRes.clone());
+                  await cache.put(url.pathname, fullRes);
+                }
+              })
+              .catch(() => {})
+          );
+        } else if (netRes && netRes.status === 200) {
+          const cache = await caches.open(AUDIO_CACHE);
+          await cache.put(new Request(req.url), netRes.clone());
+          await cache.put(url.pathname, netRes.clone());
+        }
+        return netRes;
+      } catch (_) {
+        const fallback = await caches.match(url.pathname, { ignoreSearch: true });
+        if (fallback) {
+          if (req.headers.has('range')) {
+            return buildRangeResponse(fallback, req.headers.get('range'), url.pathname);
+          }
+          return fallback;
+        }
+        throw new Error('Offline and audio not cached: ' + url.pathname);
       }
-      return netRes;
     })());
     return;
   }
