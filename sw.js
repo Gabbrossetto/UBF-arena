@@ -1,5 +1,5 @@
 // Service Worker for Ultimate Beradeiros Fighters (UBF 98) PWA
-const CORE_CACHE = 'ubf98-core-v3';
+const CORE_CACHE = 'ubf98-core-v4';
 const AUDIO_CACHE = 'ubf98-audio-v1';
 
 const CHAR_IDS = [
@@ -106,8 +106,8 @@ async function buildRangeResponse(cached, rangeHeader) {
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CORE_CACHE);
-    await cache.addAll(SHELL_ASSETS);
-    await Promise.allSettled(GAME_ASSETS.map((url) => cache.add(url)));
+    await cache.addAll(SHELL_ASSETS.map((url) => new Request(url, { cache: 'reload' })));
+    await Promise.allSettled(GAME_ASSETS.map((url) => cache.add(new Request(url, { cache: 'reload' }))));
     await self.skipWaiting();
   })());
 });
@@ -227,17 +227,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static game assets (images, sprite atlases, JSON): Cache-First with ignoreSearch
+  // Static game assets (images, sprite atlases, JSON): exact URL first so ?v= updates bypass stale cache
   if (url.pathname.includes('/assets/')) {
     event.respondWith((async () => {
-      const cached = await caches.match(req, { ignoreSearch: true });
-      if (cached) return cached;
-      const netRes = await fetch(req);
-      if (netRes && netRes.status === 200) {
-        const cache = await caches.open(CORE_CACHE);
-        await cache.put(url.pathname, netRes.clone());
+      const exact = await caches.match(req);
+      if (exact) return exact;
+      try {
+        const netRes = await fetch(req);
+        if (netRes && netRes.status === 200) {
+          const cache = await caches.open(CORE_CACHE);
+          await cache.put(req, netRes.clone());
+          await cache.put(url.pathname, netRes.clone());
+        }
+        return netRes;
+      } catch (_) {
+        const fallback = await caches.match(req, { ignoreSearch: true });
+        if (fallback) return fallback;
+        throw new Error('Offline and asset not cached: ' + url.pathname);
       }
-      return netRes;
     })());
   }
 });

@@ -7136,7 +7136,15 @@ function initPWA({
       || location.hostname === '127.0.0.1');
 
   if (canUseSw) {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloading && !document.body.classList.contains('in-arena')) {
+        reloading = true;
+        window.location.reload();
+      }
+    });
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch((err) => {
       console.warn('Falha ao registrar Service Worker:', err);
     });
   }
@@ -7361,8 +7369,8 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=44`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=44`),
+        fetch(`assets/sprites/${char.id}.json?v=45`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=45`),
         loadImage(`assets/portraits/${char.id}.png?v=33`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };

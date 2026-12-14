@@ -28,7 +28,15 @@ export function initPWA({
       || location.hostname === '127.0.0.1');
 
   if (canUseSw) {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloading && !document.body.classList.contains('in-arena')) {
+        reloading = true;
+        window.location.reload();
+      }
+    });
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch((err) => {
       console.warn('Falha ao registrar Service Worker:', err);
     });
   }

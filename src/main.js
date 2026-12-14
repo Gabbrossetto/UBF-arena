@@ -5,7 +5,7 @@ import { ChiptuneBGM } from './bgm.js?v=36';
 import { GameEngine } from './engine.js?v=38';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=38';
-import { initPWA } from './pwa.js?v=42';
+import { initPWA } from './pwa.js?v=45';
 
 const STORY_COMICS = [
   'comic_01', 'comic_02', 'comic_03', 'comic_04',
@@ -164,8 +164,8 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=44`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=44`),
+        fetch(`assets/sprites/${char.id}.json?v=45`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=45`),
         loadImage(`assets/portraits/${char.id}.png?v=33`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
