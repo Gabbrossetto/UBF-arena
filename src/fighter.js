@@ -68,6 +68,8 @@ export class Fighter {
     this.antiAirInvulnTimer = 0;
     this.throwInvulnTimer = 0;
     this.recentThrowInputTimer = 0;
+    this.rollCooldown = 0;
+    this.rollDir = 1;
     this.throwPending = null;
     this._holdingBack = false;
     this._holdingDown = false;
@@ -85,14 +87,27 @@ export class Fighter {
   }
 
   get hurtbox() {
+    const standH = this.config.hurtboxH ?? 156;
+    const standW = this.config.hurtboxW ?? 68;
+    if (!this.grounded && this.state !== 'hit' && this.state !== 'ko') {
+      const isJumpKicking = this.state === 'attack' && this.currentMoveKey === 'jump_kick';
+      const bottomTrim = isJumpKicking ? 18 : 30;
+      const airH = Math.round(standH * (isJumpKicking ? 0.78 : 0.70));
+      const airW = Math.round(standW * (isJumpKicking ? 0.94 : 0.88));
+      return {
+        x: this.x - airW / 2,
+        y: this.y - bottomTrim - airH,
+        w: airW,
+        h: airH,
+      };
+    }
     const h = this.state === 'crouch'
-      ? (this.config.crouchHurtboxH ?? 108)
-      : (this.config.hurtboxH ?? 156);
-    const w = this.config.hurtboxW ?? 68;
+      ? (this.config.crouchHurtboxH ?? 92)
+      : standH;
     return {
-      x: this.x - w / 2,
+      x: this.x - standW / 2,
       y: this.y - h,
-      w,
+      w: standW,
       h,
     };
   }
@@ -414,6 +429,7 @@ export class Fighter {
 
   takeHit(move, attacker, engine) {
     if (this.state === 'ko' || this.state === 'grabbed' || this.invulnTimer > 0) return false;
+    if (this.state === 'roll' && this.stateTimer > 0.08 && move.type !== 'throw') return false;
     const isAirAttack = move.type === 'high' || (attacker && !attacker.grounded && move.type !== 'super');
     if (this.antiAirInvulnTimer > 0 && isAirAttack) return false;
     this.sinceHitTimer = 0;
@@ -597,6 +613,7 @@ export class Fighter {
     if (this.antiAirInvulnTimer > 0) this.antiAirInvulnTimer = Math.max(0, this.antiAirInvulnTimer - dt);
     if (this.throwInvulnTimer > 0) this.throwInvulnTimer = Math.max(0, this.throwInvulnTimer - dt);
     if (this.recentThrowInputTimer > 0) this.recentThrowInputTimer = Math.max(0, this.recentThrowInputTimer - dt);
+    if (this.rollCooldown > 0) this.rollCooldown = Math.max(0, this.rollCooldown - dt);
     if (this.flashTimer > 0) this.flashTimer -= dt;
     if (this.special1Cooldown > 0) this.special1Cooldown = Math.max(0, this.special1Cooldown - dt);
     if (this.parryGraceTimer > 0) this.parryGraceTimer -= dt;
@@ -628,6 +645,15 @@ export class Fighter {
     }
     // Also allow Light + Heavy pressed together to trigger MAX Mode (classic KOF BC!)
     const maxModeTrig = pressed.maxMode || (input.light && input.heavy && (pressed.light || pressed.heavy));
+    // Light + Kick pressed together triggers Emergency Dodge Roll (classic KOF A+B!)
+    const rollTrig = canAct && this.grounded && this.rollCooldown <= 0
+      && input.light && input.kick && (pressed.light || pressed.kick);
+
+    // Auto-face opponent BEFORE guard direction check so cross-ups update on the exact crossover frame
+    if (this.grounded && (this.state === 'idle' || this.state === 'walk' || this.state === 'retreat' || this.state === 'crouch')) {
+      if (opponent.x > this.x + 8) this.facing = 1;
+      else if (opponent.x < this.x - 8) this.facing = -1;
+    }
 
     // Holding back / down detection (relative to opponent)
     const movingBack = (this.facing === 1 && input.left) || (this.facing === -1 && input.right);
@@ -636,12 +662,6 @@ export class Fighter {
     this._holdingDown = Boolean(input.down);
     if (canAct && this.grounded && (pressed.throw || (movingFwd && pressed.heavy))) {
       this.recentThrowInputTimer = 0.12;
-    }
-
-    // Auto-face opponent when neutral on ground
-    if (this.grounded && (this.state === 'idle' || this.state === 'walk' || this.state === 'retreat' || this.state === 'crouch')) {
-      if (opponent.x > this.x + 8) this.facing = 1;
-      else if (opponent.x < this.x - 8) this.facing = -1;
     }
 
     // Double-tap dash detection
@@ -751,11 +771,43 @@ export class Fighter {
         this.currentMoveKey = null;
         this.setAnim(this.grounded ? 'idle' : 'jump');
       }
+    } else if (this.state === 'roll') {
+      this.stateTimer -= dt;
+      if (this.stateTimer > 0.08) {
+        this.vx = this.rollDir * Math.max(this.config.dashSpeed * 1.15, 520);
+        if (Math.random() < 0.65) this._pushAfterimage('#38bdf8');
+      } else {
+        this.vx *= Math.pow(0.02, dt);
+      }
+      if (this.stateTimer <= 0) {
+        this.state = 'idle';
+        this.vx = 0;
+        this.setAnim('idle');
+      }
+    } else if (this.state === 'landing') {
+      this.stateTimer -= dt;
+      this.vx *= Math.pow(0.02, dt);
+      if (this.stateTimer <= 0) {
+        this.state = 'idle';
+        this.vx = 0;
+        this.setAnim('idle');
+      }
     } else if (this.state === 'dash') {
       this.dashTimer -= dt;
       if (Math.random() < 0.5) this._pushAfterimage(this.maxModeTimer > 0 ? '#f97316' : '#ffffff');
       if (canAct) {
-        if (maxModeTrig && this.power >= 100 && this.maxModeTimer <= 0) this.activateMaxMode(engine);
+        if (rollTrig) {
+          this.rollDir = movingBack ? -this.facing : this.facing;
+          this.state = 'roll';
+          this.stateTimer = 0.34;
+          this.rollCooldown = 0.45;
+          this.vx = this.rollDir * Math.max(this.config.dashSpeed * 1.15, 520);
+          this.setAnim(this.rollDir === this.facing ? 'dash' : 'retreat', true);
+          engine.audio.dash();
+          engine.spawnDust(this.x, 0, -this.rollDir);
+          engine.spawnFloatingText(this.x, this.y - 148, 'ESQUIVA!', '#38bdf8');
+        }
+        else if (maxModeTrig && this.power >= 100 && this.maxModeTimer <= 0) this.activateMaxMode(engine);
         else if (pressed.super && this.power >= 100) this.startAttack('super', engine);
         else if (pressed.special1) this.startAttack('special1', engine);
         else if (pressed.special2) this.startAttack('special2', engine);
@@ -766,7 +818,7 @@ export class Fighter {
         else if (pressed.kick) this.startAttack('kick', engine);
         else if (pressed.light) this.startAttack('light', engine);
       }
-      if (this.dashTimer <= 0) {
+      if (this.state === 'dash' && this.dashTimer <= 0) {
         this.state = 'idle';
         this.vx = 0;
         this.parryGraceTimer = 0.08;
@@ -825,7 +877,17 @@ export class Fighter {
         }
       } else {
         // Attack & mechanic inputs take priority
-        if (maxModeTrig && this.power >= 100 && this.maxModeTimer <= 0) {
+        if (rollTrig) {
+          this.rollDir = movingBack ? -this.facing : this.facing;
+          this.state = 'roll';
+          this.stateTimer = 0.34;
+          this.rollCooldown = 0.45;
+          this.vx = this.rollDir * Math.max(this.config.dashSpeed * 1.15, 520);
+          this.setAnim(this.rollDir === this.facing ? 'dash' : 'retreat', true);
+          engine.audio.dash();
+          engine.spawnDust(this.x, 0, -this.rollDir);
+          engine.spawnFloatingText(this.x, this.y - 148, 'ESQUIVA!', '#38bdf8');
+        } else if (maxModeTrig && this.power >= 100 && this.maxModeTimer <= 0) {
           this.activateMaxMode(engine);
         } else if (pressed.super && this.power >= 100) {
           this.startAttack('super', engine);
@@ -893,17 +955,30 @@ export class Fighter {
         if (this.state !== 'hit') {
           this.wallBounced = false;
           this.canWallBounce = false;
+        } else {
+          // Clean wakeup grace upon knockdown landing
+          this.invulnTimer = Math.max(this.invulnTimer, 0.10);
+          this.throwInvulnTimer = Math.max(this.throwInvulnTimer, 0.14);
+          this.stateTimer = Math.min(this.stateTimer, 0.16);
         }
         if (this.state === 'attack' && this.currentMove && this.currentMove.slamOnLand && !this.moveHasSlammed) {
           this.moveHasSlammed = true;
           engine.spawnGroundSlam(this.x + this.facing * 16, this.currentMove.type === 'super');
         }
         if (this.state === 'jump' || (this.state === 'attack' && this.currentMoveKey === 'jump_kick')) {
-          this.state = 'idle';
+          const whiffedJumpKick = this.state === 'attack' && this.currentMoveKey === 'jump_kick' && !this.moveHasHit;
           this.currentMove = null;
           this.currentMoveKey = null;
-          this.setAnim('idle');
           engine.spawnDust(this.x, 0, 0);
+          if (whiffedJumpKick) {
+            this.state = 'landing';
+            this.stateTimer = 0.065;
+            this.vx *= 0.25;
+            this.setAnim('crouch', true);
+          } else {
+            this.state = 'idle';
+            this.setAnim('idle');
+          }
         }
       }
     }

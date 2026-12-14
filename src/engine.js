@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=57';
-import { getFighterClass } from './roster.js?v=57';
+import { Fighter } from './fighter.js?v=59';
+import { getFighterClass } from './roster.js?v=59';
 import { FighterAI } from './ai.js?v=57';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -864,8 +864,8 @@ export class GameEngine {
     this.p1.update(simDt, in1, this.p2, this, canAct);
     this.p2.update(simDt, in2, this.p1, this, canAct);
 
-    // Body pushbox separation so fighters don't overlap awkwardly
-    if (this.p1.state !== 'ko' && this.p2.state !== 'ko') {
+    // Body pushbox separation so fighters don't overlap awkwardly (skipped during Emergency Dodge Roll)
+    if (this.p1.state !== 'ko' && this.p2.state !== 'ko' && this.p1.state !== 'roll' && this.p2.state !== 'roll') {
       const dx = this.p2.x - this.p1.x;
       const minSep = Math.round(((this.p1.config.hurtboxW ?? 68) + (this.p2.config.hurtboxW ?? 68)) * 0.48);
       if (Math.abs(dx) < minSep && Math.abs(this.p1.y - this.p2.y) < 95) {
