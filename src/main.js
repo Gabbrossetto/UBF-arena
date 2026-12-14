@@ -1,8 +1,8 @@
-import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=54';
+import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=57';
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=36';
 import { ChiptuneBGM } from './bgm.js?v=55';
-import { GameEngine } from './engine.js?v=56';
+import { GameEngine } from './engine.js?v=57';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=56';
 import { initPWA } from './pwa.js?v=45';
@@ -941,12 +941,13 @@ function buildMovesDialog() {
       <h3 style="color:#fb923c">🔥 SISTEMAS DE COMBATE KOF</h3>
       <ul>
         <li><b>Pulo / Short Hop (W / ↑):</b> Toque rápido = <b>Short Hop</b> baixo estilo KOF; segure = pulo completo. Startup por classe: <b>3f</b> (Light), <b>4f</b> (Medium), <b>5f</b> (Heavy).</li>
+        <li><b>Defesa Alta / Baixa (Segurar Trás / ↓+Trás):</b> Defender em pé bloqueia <b>Overhead (Aéreo)</b> mas sofre golpes <b>Baixos</b>; defender agachado bloqueia <b>Baixos</b> mas sofre <b>Overhead!</b> Golpes normais não tiram vida na defesa.</li>
         <li><b>MAX Mode (Q ou J+K / 7 ou 1+2 — 1 Barra):</b> 8s de aura flamejante, +20% de dano e permite <b>Super Cancel</b> (cancelar Especial direto em SUPER!).</li>
-        <li><b>Agarrão (E ou Frente + K / 8 ou Frente + 2 · Botão AGAR no touch):</b> Quebra a defesa do oponente e arremessa com possibilidade de Wall Bounce.</li>
-        <li><b>Guard Crush (Barra abaixo da vida):</b> Defender golpes seguidos enche a barra; ao estourar, o defensor fica atordoado por 1.1s!</li>
-        <li><b>Guard Cancel (Q, U ou I / 7, 4 ou 5 defendendo — 1 Barra):</b> Onda de choque que empurra o rival para longe e alivia pressão.</li>
+        <li><b>Agarrão &amp; Throw Tech (E ou Frente + K / 8 ou Frente + 2 · Botão AGAR):</b> Quebra defesa e pode causar Wall Bounce; aperte Agarrão na janela inicial (~7f) para executar <b>★ TECH! ★</b> e anular.</li>
+        <li><b>Anti-Aéreo &amp; Dash Parry (Esp.2 / Dash):</b> Esp.2 tem invencibilidade anti-aérea no início; dar Dash atravessando projétil ativa <b>PARRY (+18% dano / +12% vel. por 5s)</b>.</li>
+        <li><b>Guard Crush &amp; Guard Cancel:</b> Defender golpes seguidos enche a barra de guarda (1.1s atordoado); defendendo com 1 Barra aperte Q/U/I (7/4/5) para repelir!</li>
         <li><b>SUPER CLASH:</b> Quando dois SUPERs se chocam, aperte o botão de SUPER sem parar na barra em chamas — quem perder toma SUPER +50% de dano!</li>
-        <li><b>Air Juggle / Wall Bounce / Counter Hit / Clash:</b> Continue combos no ar após Uppercuts, quique o rival na parede, puna startups com <b>COUNTER! (+25%)</b> e choque ataques simultâneos com <b>CLASH!</b></li>
+        <li><b>Combo Scaling / Air Juggle / Counter Hit:</b> Combos reduzem dano gradualmente (piso 50% / 60% SUPER), <b>COUNTER!</b> dá +25% em startups e há Clash em ataques simultâneos.</li>
       </ul>
     </div>
   `;

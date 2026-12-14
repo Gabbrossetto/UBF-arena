@@ -4330,6 +4330,10 @@ function resolveFighter(raw) {
         : Math.round(projBaseDmg * d.damageMult);
       const projChip = mv.projectile.chip ? Math.round(mv.projectile.chip * d.damageMult) : chip;
       const projResolved = { ...mv.projectile, damage: projDamage, chip: projChip };
+      if (mv.projectile.returnBaseDamage !== undefined) {
+        projResolved.returnDamage = Math.round(mv.projectile.returnBaseDamage * d.damageMult);
+        delete projResolved.returnBaseDamage;
+      }
       delete projResolved.baseDamage;
       delete projResolved.fixedDamage;
       resolved.projectile = projResolved;
@@ -4375,8 +4379,8 @@ const RAW_ROSTER = [
       kick:     { name: 'Chute de Botina',         chip: 3,  startup: 0.09, active: 0.13, recovery: 0.18, range: 112, height: 85, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid' },
       jump_kick:{ name: 'Voadora Mecânica',        chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 96,  height: 75, knockback: 165, hitstun: 0.26, powerGain: 12, type: 'high' },
       special1: { name: 'Arremesso de Ferramenta', baseDamage: 105, chip: 16, startup: 0.14, active: 0.14, recovery: 0.30, range: 95, height: 80, knockback: 250, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'tools', randomFrame: true, spin: 14, speed: 560, w: 54, h: 54, scale: 1.85, chip: 16, knockback: 250, color: '#f97316' } },
-      special2: { name: 'Gancho de Fuligem',       baseDamage: 115, chip: 15, startup: 0.09, active: 0.20, recovery: 0.29, range: 115, height: 155, knockback: 220, launchY: -470, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#f97316', dashX: 140, dashY: -360 },
-      super:    { name: 'CHUVA DE FERRAMENTAS',    baseDamage: 245, chip: 38, startup: 0.20, active: 0.32, recovery: 0.30, range: 180, height: 130, knockback: 340, launchY: -320, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#fb923c', projectile: { anim: 'tools', randomFrame: true, spin: 18, volley: 5, speed: 630, w: 54, h: 54, scale: 1.9, baseDamage: 62, chip: 10, knockback: 210, launchY: -220, color: '#fb923c', isSuper: true } },
+      special2: { name: 'Gancho de Fuligem',       baseDamage: 115, chip: 15, startup: 0.09, active: 0.20, recovery: 0.36, range: 115, height: 155, knockback: 220, launchY: -470, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#f97316', dashX: 140, dashY: -360 },
+      super:    { name: 'CHUVA DE FERRAMENTAS',    baseDamage: 245, chip: 38, startup: 0.20, active: 0.32, recovery: 0.36, range: 180, height: 130, knockback: 340, launchY: -320, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#fb923c', projectile: { anim: 'tools', randomFrame: true, spin: 18, volley: 5, speed: 630, w: 54, h: 54, scale: 1.9, baseDamage: 62, chip: 10, knockback: 210, launchY: -220, color: '#fb923c', isSuper: true } },
     }
   },
   {
@@ -4393,9 +4397,9 @@ const RAW_ROSTER = [
       heavy:    { name: 'Gancho Brutal',         fixedDamage: 75, chip: 7,  startup: 0.12, active: 0.16, recovery: 0.22, range: 158, height: 138, hitboxOffsetX: 16,  hitboxOffsetY: 20, knockback: 260, launchY: -220, hitstun: 0.36, powerGain: 18, type: 'mid', dashX: 170, fxColor: '#fbbf24', swingArc: true },
       kick:     { name: 'Pisão Esmagador',       fixedDamage: 80, chip: 5,  startup: 0.11, active: 0.16, recovery: 0.21, range: 102, height: 82,  hitboxOffsetX: 4,   hitboxOffsetY: 4,  knockback: 235, hitstun: 0.32, powerGain: 16, type: 'low', fxColor: '#f59e0b', groundWave: true },
       jump_kick:{ name: 'Mergulho Pesado',       chip: 0,  startup: 0.08, active: 0.24, recovery: 0.14, range: 130, height: 100, hitboxOffsetX: -28, hitboxOffsetY: 16, knockback: 195, hitstun: 0.30, powerGain: 14, type: 'high', fxColor: '#fbbf24' },
-      special1: { name: 'Bola Giratória',        baseDamage: 112, chip: 20, startup: 0.09, active: 0.54, recovery: 0.22, range: 156, height: 126, hitboxOffsetX: -62, hitboxOffsetY: 12, knockback: 340, launchY: -240, hitstun: 0.44, powerGain: 24, type: 'special', fxColor: '#fbbf24', sustainDashX: 620, bounceOnHit: true },
-      special2: { name: 'Salto Sísmico',         baseDamage: 115, chip: 20, startup: 0.14, active: 0.26, recovery: 0.28, range: 146, height: 130, hitboxOffsetX: -42, hitboxOffsetY: 8,  knockback: 270, launchY: -440, hitstun: 0.44, powerGain: 22, type: 'special', fxColor: '#f59e0b', dashX: 220, dashY: -420, groundWave: true, slamOnLand: true },
-      super:    { name: 'BARRIGADA SUPREMA',     baseDamage: 245, chip: 40, startup: 0.18, active: 0.48, recovery: 0.32, range: 176, height: 118, hitboxOffsetX: -56, hitboxOffsetY: 8,  knockback: 440, launchY: -420, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#f97316', sustainDashX: 560, dashY: -310, groundWave: true, slamOnLand: true },
+      special1: { name: 'Bola Giratória',        baseDamage: 112, chip: 20, startup: 0.13, active: 0.54, recovery: 0.31, hasCooldown: true, cooldown: 1.1, range: 156, height: 126, hitboxOffsetX: -62, hitboxOffsetY: 12, knockback: 340, launchY: -240, hitstun: 0.44, powerGain: 24, type: 'special', fxColor: '#fbbf24', sustainDashX: 620, bounceOnHit: true },
+      special2: { name: 'Salto Sísmico',         baseDamage: 115, chip: 20, startup: 0.14, active: 0.26, recovery: 0.36, range: 146, height: 130, hitboxOffsetX: -42, hitboxOffsetY: 8,  knockback: 270, launchY: -440, hitstun: 0.44, powerGain: 22, type: 'special', fxColor: '#f59e0b', dashX: 220, dashY: -420, groundWave: true, slamOnLand: true },
+      super:    { name: 'BARRIGADA SUPREMA',     baseDamage: 245, chip: 40, startup: 0.18, active: 0.48, recovery: 0.38, range: 176, height: 118, hitboxOffsetX: -56, hitboxOffsetY: 8,  knockback: 440, launchY: -420, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#f97316', sustainDashX: 560, dashY: -310, groundWave: true, slamOnLand: true },
     }
   },
   {
@@ -4413,8 +4417,8 @@ const RAW_ROSTER = [
       kick:     { name: 'Chute Relâmpago',  chip: 3,  startup: 0.09, active: 0.13, recovery: 0.17, range: 114, height: 85, knockback: 180, hitstun: 0.27, powerGain: 13, type: 'mid' },
       jump_kick:{ name: 'Chute Aéreo',      chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 98,  height: 75, knockback: 160, hitstun: 0.25, powerGain: 12, type: 'high' },
       special1: { name: 'Rato Espiritual',  baseDamage: 102, chip: 16, startup: 0.15, active: 0.12, recovery: 0.30, range: 80,  height: 70, knockback: 220, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#22d3ee', projectile: { anim: 'projectile', speed: 560, w: 95, h: 52, chip: 16, knockback: 230, scale: 1.55, color: '#22d3ee' } },
-      special2: { name: 'Gancho Espiritual',baseDamage: 115, chip: 15, startup: 0.08, active: 0.20, recovery: 0.28, range: 112, height: 160, knockback: 205, launchY: -490, hitstun: 0.40, powerGain: 20, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -390 },
-      super:    { name: 'FERA RATO GIGANTE',baseDamage: 245, chip: 38, startup: 0.20, active: 0.18, recovery: 0.30, range: 120, height: 120, knockback: 380, launchY: -380, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#67e8f9', projectile: { anim: 'super_proj', speed: 620, w: 220, h: 145, chip: 38, knockback: 400, launchY: -360, scale: 1.45, color: '#22d3ee', piercing: true } },
+      special2: { name: 'Gancho Espiritual',baseDamage: 115, chip: 15, startup: 0.08, active: 0.20, recovery: 0.36, range: 112, height: 160, knockback: 205, launchY: -490, hitstun: 0.40, powerGain: 20, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -390 },
+      super:    { name: 'FERA RATO GIGANTE',baseDamage: 245, chip: 38, startup: 0.20, active: 0.18, recovery: 0.36, range: 120, height: 120, knockback: 380, launchY: -380, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#67e8f9', projectile: { anim: 'super_proj', speed: 620, w: 220, h: 145, chip: 38, knockback: 400, launchY: -360, scale: 1.45, color: '#22d3ee', piercing: true } },
     }
   },
   {
@@ -4427,13 +4431,13 @@ const RAW_ROSTER = [
     scale: 2.25,
     archetype: 'footsie',
     moves: {
-      light:    { name: 'Jab Veloz',        chip: 0,  startup: 0.06, active: 0.10, recovery: 0.12, range: 84,  height: 68,  hitboxOffsetX: 10,  hitboxOffsetY: 82, knockback: 125, hitstun: 0.21, powerGain: 10, type: 'mid' },
+      light:    { name: 'Jab Veloz',        chip: 0,  startup: 0.06, active: 0.10, recovery: 0.12, range: 92,  height: 68,  hitboxOffsetX: 10,  hitboxOffsetY: 82, knockback: 125, hitstun: 0.21, powerGain: 10, type: 'mid' },
       heavy:    { name: 'Direto Longo',     chip: 4,  startup: 0.12, active: 0.14, recovery: 0.20, range: 102, height: 88,  hitboxOffsetX: 10,  hitboxOffsetY: 84, knockback: 225, hitstun: 0.31, powerGain: 15, type: 'mid' },
       kick:     { name: 'Vômito Vaginal',   baseDamage: 66, chip: 4, startup: 0.09, active: 0.18, recovery: 0.18, range: 110, height: 112, hitboxOffsetX: 12,  hitboxOffsetY: 6,  knockback: 210, hitstun: 0.30, powerGain: 15, type: 'low', fxColor: '#bef264' },
       jump_kick:{ name: 'Voadora Seca',     chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 80,  height: 72,  hitboxOffsetX: 0,   hitboxOffsetY: 36, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Pescoçada Elástica',baseDamage: 108, chip: 18, startup: 0.14, active: 0.24, recovery: 0.30, range: 380, height: 85,  hitboxOffsetX: 16,  hitboxOffsetY: 95, knockback: 270, hitstun: 0.28, powerGain: 20, type: 'special', fxColor: '#38bdf8' },
-      special2: { name: 'Cabeçada Celeste', baseDamage: 115, chip: 15, startup: 0.08, active: 0.24, recovery: 0.26, range: 104, height: 205, hitboxOffsetX: -36, hitboxOffsetY: 30, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#7dd3fc', dashX: 135, dashY: -400 },
-      super:    { name: 'FÚRIA DO PESCOÇO', baseDamage: 245, chip: 38, startup: 0.24, active: 0.44, recovery: 0.26, range: 170, height: 135, hitboxOffsetX: -10, hitboxOffsetY: 45, knockback: 410, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#fde047' },
+      special1: { name: 'Pescoçada Elástica',baseDamage: 108, chip: 18, startup: 0.14, active: 0.24, recovery: 0.38, range: 380, height: 85,  hitboxOffsetX: 16,  hitboxOffsetY: 95, knockback: 270, hitstun: 0.28, powerGain: 20, type: 'special', fxColor: '#38bdf8' },
+      special2: { name: 'Cabeçada Celeste', baseDamage: 115, chip: 15, startup: 0.08, active: 0.24, recovery: 0.36, range: 104, height: 205, hitboxOffsetX: -36, hitboxOffsetY: 30, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#7dd3fc', dashX: 135, dashY: -400 },
+      super:    { name: 'FÚRIA DO PESCOÇO', baseDamage: 245, chip: 38, startup: 0.24, active: 0.44, recovery: 0.38, range: 170, height: 135, hitboxOffsetX: -10, hitboxOffsetY: 45, knockback: 410, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#fde047' },
     }
   },
   {
@@ -4450,9 +4454,9 @@ const RAW_ROSTER = [
       heavy:    { name: 'Direto de Craque',       chip: 6,  startup: 0.12, active: 0.14, recovery: 0.21, range: 120, height: 75, knockback: 225, hitstun: 0.31, powerGain: 15, type: 'mid' },
       kick:     { name: 'Chute do Imortal',       chip: 5,  startup: 0.09, active: 0.14, recovery: 0.18, range: 112, height: 85, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid' },
       jump_kick:{ name: 'Voadora Tricolor',       chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 98,  height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Arremesso de Basquete',  baseDamage: 100, chip: 18, startup: 0.16, active: 0.14, recovery: 0.30, range: 90,  height: 75, knockback: 245, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'projectile', speed: 580, w: 96, h: 50, scale: 1.75, chip: 18, knockback: 245, color: '#f97316' } },
-      special2: { name: 'Enterrada Ascendente',   baseDamage: 115, chip: 18, startup: 0.08, active: 0.20, recovery: 0.28, range: 114, height: 160, knockback: 215, launchY: -490, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#38bdf8', dashX: 145, dashY: -390 },
-      super:    { name: 'ESTRELA DE DAVI GIGANTE',baseDamage: 245, chip: 40, startup: 0.22, active: 0.20, recovery: 0.30, range: 120, height: 130, knockback: 400, launchY: -380, hitstun: 0.58, powerCost: 100, type: 'super', fxColor: '#fde047', projectile: { anim: 'super_proj', speed: 540, w: 160, h: 155, scale: 1.6, chip: 40, knockback: 400, launchY: -380, color: '#fde047', piercing: true, spin: 3.5 } },
+      special1: { name: 'Arremesso de Basquete',  baseDamage: 100, chip: 18, startup: 0.16, active: 0.14, recovery: 0.32, cooldown: 1.55, range: 90,  height: 75, knockback: 245, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'projectile', boomerang: true, singleHit: true, reboundOnHit: true, decel: 1020, spin: 14, speed: 580, w: 96, h: 50, scale: 1.75, chip: 18, knockback: 245, color: '#f97316' } },
+      special2: { name: 'Enterrada Ascendente',   baseDamage: 115, chip: 18, startup: 0.08, active: 0.20, recovery: 0.36, range: 114, height: 160, knockback: 215, launchY: -490, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#38bdf8', dashX: 145, dashY: -390 },
+      super:    { name: 'ESTRELA DE DAVI GIGANTE',baseDamage: 245, chip: 34, startup: 0.25, active: 0.20, recovery: 0.36, range: 120, height: 130, knockback: 400, launchY: -380, hitstun: 0.58, powerCost: 100, type: 'super', fxColor: '#fde047', projectile: { anim: 'super_proj', speed: 540, w: 160, h: 155, scale: 1.6, chip: 34, knockback: 400, launchY: -380, color: '#fde047', piercing: true, spin: 3.5 } },
     }
   },
   {
@@ -4469,9 +4473,9 @@ const RAW_ROSTER = [
       heavy:    { name: 'Soco Forte',         chip: 5,  startup: 0.12, active: 0.15, recovery: 0.21, range: 124, height: 78, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 110 },
       kick:     { name: 'Chute do Espectro',  chip: 4,  startup: 0.09, active: 0.14, recovery: 0.18, range: 118, height: 86, knockback: 190, hitstun: 0.28, powerGain: 14, type: 'mid' },
       jump_kick:{ name: 'Voadora Foco Total', chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 100, height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Cordão Bumerangue',  baseDamage: 65,  chip: 15, startup: 0.15, active: 0.14, recovery: 0.30, range: 90,  height: 75, knockback: 185, hitstun: 0.28, powerGain: 16, type: 'special', fxColor: '#facc15', projectile: { anim: 'projectile', boomerang: true, decel: 1180, spin: 18, speed: 620, w: 72, h: 52, scale: 1.75, chip: 15, knockback: 185, color: '#facc15' } },
-      special2: { name: 'Uppercut Sensorial', baseDamage: 115, chip: 16, startup: 0.08, active: 0.20, recovery: 0.28, range: 116, height: 165, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -400 },
-      super:    { name: 'IMPULSO SENSORIAL',  baseDamage: 245, chip: 40, startup: 0.26, active: 0.46, recovery: 0.28, range: 155, height: 125, knockback: 430, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#facc15', sustainDashX: 760 },
+      special1: { name: 'Cordão Bumerangue',  baseDamage: 72,  chip: 15, startup: 0.15, active: 0.14, recovery: 0.30, range: 90,  height: 75, knockback: 185, hitstun: 0.28, powerGain: 16, type: 'special', fxColor: '#facc15', projectile: { anim: 'projectile', boomerang: true, decel: 1180, spin: 18, speed: 620, w: 72, h: 52, scale: 1.75, returnBaseDamage: 48, chip: 15, knockback: 185, color: '#facc15' } },
+      special2: { name: 'Uppercut Sensorial', baseDamage: 115, chip: 16, startup: 0.08, active: 0.20, recovery: 0.36, range: 116, height: 165, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -400 },
+      super:    { name: 'IMPULSO SENSORIAL',  baseDamage: 245, chip: 40, startup: 0.26, active: 0.46, recovery: 0.38, range: 155, height: 125, knockback: 430, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#facc15', sustainDashX: 760 },
     }
   },
   {
@@ -4489,8 +4493,8 @@ const RAW_ROSTER = [
       kick:     { name: 'Cruzado Nervoso',     baseDamage: 66, chip: 4, startup: 0.09, active: 0.14, recovery: 0.18, range: 120, height: 84, knockback: 195, hitstun: 0.28, powerGain: 14, type: 'mid', fxColor: '#ef4444' },
       jump_kick:{ name: 'Voadora do Surto',    chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 100, height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
       special1: { name: 'Xingo Explosivo',     baseDamage: 105, chip: 18, startup: 0.17, active: 0.18, recovery: 0.30, range: 90,  height: 75, knockback: 255, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#ef4444', projectile: { anim: 'projectile', speed: 590, w: 112, h: 72, scale: 1.35, chip: 18, knockback: 255, color: '#ef4444' } },
-      special2: { name: 'Uppercut Preocupado', baseDamage: 115, chip: 16, startup: 0.08, active: 0.22, recovery: 0.27, range: 118, height: 170, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#f87171', dashX: 140, dashY: -400 },
-      super:    { name: 'SURTO TOTAL',         baseDamage: 245, chip: 40, startup: 0.18, active: 0.46, recovery: 0.30, range: 230, height: 135, knockback: 440, launchY: -410, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#ef4444', sustainDashX: 400, dashY: -360, groundWave: true, slamOnLand: true },
+      special2: { name: 'Uppercut Preocupado', baseDamage: 115, chip: 16, startup: 0.08, active: 0.22, recovery: 0.36, range: 118, height: 170, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#f87171', dashX: 140, dashY: -400 },
+      super:    { name: 'SURTO TOTAL',         baseDamage: 245, chip: 40, startup: 0.18, active: 0.46, recovery: 0.38, range: 230, height: 135, knockback: 440, launchY: -410, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#ef4444', sustainDashX: 400, dashY: -360, groundWave: true, slamOnLand: true },
     }
   }
 ];
@@ -4659,6 +4663,12 @@ class Fighter {
     this.canWallBounce = false;
     this.exploded = false;
     this.afterimages = [];
+    this.antiAirInvulnTimer = 0;
+    this.throwInvulnTimer = 0;
+    this.recentThrowInputTimer = 0;
+    this.throwPending = null;
+    this._holdingBack = false;
+    this._holdingDown = false;
 
     // Double-tap dash tracking
     this._lastDirTap = 0;
@@ -4717,13 +4727,13 @@ class Fighter {
     if (!move) return false;
     if (move.powerCost && this.power < move.powerCost) return false;
 
-    const isRangedSpecial = moveKey === 'special1' && (Boolean(move.projectile) || move.range >= 250);
+    const isRangedSpecial = moveKey === 'special1' && (Boolean(move.projectile) || move.range >= 250 || Boolean(move.hasCooldown));
     if (isRangedSpecial) {
       if (this.special1Cooldown > 0) return false;
       if (move.projectile && engine.projectiles.some((p) => p.owner === this && !p.spec.isSuper && !p.spec.piercing)) {
         return false;
       }
-      this.special1Cooldown = 1.25;
+      this.special1Cooldown = move.cooldown ?? 1.25;
     }
 
     if (move.powerCost) {
@@ -4744,6 +4754,11 @@ class Fighter {
     this.moveSpawnedProj = false;
     this.moveHasSlammed = false;
     this.setAnim(moveKey, true);
+    if (moveKey === 'special2') {
+      this.antiAirInvulnTimer = Math.max((move.startup || 0.08) + 0.05, 0.14);
+    } else {
+      this.antiAirInvulnTimer = 0;
+    }
 
     if (move.dashX) this.vx = this.facing * move.dashX;
     else if (this.grounded) this.vx *= 0.25;
@@ -4761,14 +4776,20 @@ class Fighter {
   triggerParry(engine) {
     this.invulnTimer = 0.24;
     this.flashTimer = 0.16;
-    this.powerUpTimer = 8.0;
-    this.addPower(45);
+    this.powerUpTimer = 5.0;
+    this.addPower(35);
     engine.hitStop = 0.11;
     engine.shake = 6;
     engine.audio.parry();
     engine.spawnSparks(this.x + this.facing * 24, this.y - 88, '#fde047', 22, false);
     engine.spawnSparks(this.x + this.facing * 24, this.y - 88, '#38bdf8', 12, true);
-    engine.spawnFloatingText(this.x, this.y - 158, '★ PARRY! POWER UP! ★', '#fde047');
+    engine.spawnFloatingText(this.x, this.y - 158, '★ PARRY! +18% DMG ★', '#fde047');
+  }
+
+  _getBuffDmgMult() {
+    const parryMult = this.powerUpTimer > 0 ? 1.18 : 1.0;
+    const maxMult = this.maxModeTimer > 0 ? 1.20 : 1.0;
+    return Math.min(1.35, parryMult * maxMult);
   }
 
   activateMaxMode(engine) {
@@ -4839,7 +4860,9 @@ class Fighter {
       opponent
       && opponent.grounded
       && opponent.state !== 'ko'
+      && opponent.state !== 'grabbed'
       && opponent.invulnTimer <= 0
+      && opponent.throwInvulnTimer <= 0
       && Math.abs(opponent.x - this.x) <= throwRange
     );
     if (!canGrab) {
@@ -4866,90 +4889,180 @@ class Fighter {
       return false;
     }
 
-    const dmgMult = (this.dmgMult || 1.0) * (this.powerUpTimer > 0 ? 1.3 : 1.0) * (this.maxModeTimer > 0 ? 1.2 : 1.0);
-    const baseThrow = this.config.throwDamage ?? 95;
-    const dmg = Math.round(baseThrow * dmgMult);
+    if (opponent.recentThrowInputTimer > 0) {
+      return this._resolveThrowTech(opponent, engine);
+    }
 
     this.state = 'attack';
     this.currentMove = {
       name: 'Agarrão',
-      damage: dmg,
-      startup: 0.04,
-      active: 0.08,
-      recovery: 0.44,
+      damage: 0,
+      startup: 0.14,
+      active: 0.06,
+      recovery: 0.34,
       range: 0,
       height: 0,
       type: 'throw',
+      isGrabHold: true,
     };
     this.currentMoveKey = 'throw';
     this.stateTimer = 0;
     this.moveHasHit = true;
     this.vx = 0;
     this.setAnim('throw', true);
+    engine.audio.whoosh();
 
-    opponent.hp = Math.max(0, opponent.hp - dmg);
-    opponent.sinceHitTimer = 0;
-    opponent.flashTimer = 0.16;
-    opponent.vx = this.facing * 620;
-    opponent.vy = -440;
-    opponent.canWallBounce = true;
-    opponent.wallBounced = false;
-    opponent.guardCrushStun = false;
-    this.comboCount += 1;
-    this.comboTimer = 1.15;
-    this.addPower(14);
-    opponent.addPower(12);
+    opponent.state = 'grabbed';
+    opponent.vx = 0;
+    opponent.vy = 0;
+    opponent.currentMove = null;
+    opponent.currentMoveKey = null;
+    opponent.throwPending = { attacker: this, engine, timer: 0.12 };
+    opponent.setAnim('hit');
+    return true;
+  }
 
-    engine.hitStop = 0.09;
-    engine.shake = Math.max(engine.shake, 11);
-    engine.audio.throwImpact();
-    engine.spawnSparks(opponent.x, opponent.y - 96, '#facc15', 20, false);
-    engine.spawnHitSplashes(opponent.x, opponent.y - 110, this.facing, dmg);
-    engine.spawnFloatingText(opponent.x, opponent.y - 155, 'AGARRÃO!', '#facc15');
-
-    if (opponent.hp <= 0) {
-      opponent.state = 'ko';
-      opponent.vy = -450;
-      opponent.vx = this.facing * 560;
-      opponent.setAnim('ko', true);
-      engine.onKO(this, opponent, false);
-    } else {
-      opponent.state = 'hit';
-      opponent.stateTimer = 0.62;
-      opponent.setAnim('hit', true);
+  _resolveThrowTech(defender, engine) {
+    const midX = defender ? (this.x + defender.x) * 0.5 : this.x;
+    const baseY = defender ? Math.min(this.y, defender.y) : this.y;
+    const pushPair = [this, defender].filter(Boolean);
+    for (const f of pushPair) {
+      f.state = 'hit';
+      f.stateTimer = 0.20;
+      f.currentMove = null;
+      f.currentMoveKey = null;
+      f.throwPending = null;
+      f.recentThrowInputTimer = 0;
+      f.invulnTimer = 0.22;
+      f.throwInvulnTimer = 0.24;
+      f.flashTimer = 0.12;
+      f.guardCrushStun = false;
+      f.vx = -f.facing * 420;
+      f.vy = 0;
+      f.setAnim('retreat', true);
+    }
+    if (engine) {
+      engine.hitStop = 0.08;
+      engine.shake = Math.max(engine.shake || 0, 7);
+      engine.audio?.parry?.();
+      engine.spawnSparks?.(midX, baseY - 96, '#38bdf8', 18, false);
+      engine.spawnFloatingText?.(midX, baseY - 155, '★ TECH! ★', '#38bdf8');
     }
     return true;
   }
 
+  _completeThrow(attacker, engine) {
+    this.throwPending = null;
+    this.recentThrowInputTimer = 0;
+    attacker.recentThrowInputTimer = 0;
+    const buffMult = typeof attacker._getBuffDmgMult === 'function' ? attacker._getBuffDmgMult() : 1.0;
+    const dmgMult = (attacker.dmgMult || 1.0) * buffMult;
+    const baseThrow = attacker.config.throwDamage ?? 95;
+    const dmg = Math.round(baseThrow * dmgMult);
+
+    attacker.state = 'attack';
+    attacker.currentMove = {
+      name: 'Agarrão',
+      damage: dmg,
+      startup: 0.04,
+      active: 0.08,
+      recovery: 0.36,
+      range: 0,
+      height: 0,
+      type: 'throw',
+    };
+    attacker.currentMoveKey = 'throw';
+    attacker.stateTimer = 0.04;
+    attacker.moveHasHit = true;
+    attacker.vx = 0;
+    attacker.setAnim('throw', true);
+
+    this.hp = Math.max(0, this.hp - dmg);
+    this.sinceHitTimer = 0;
+    this.flashTimer = 0.16;
+    this.vx = attacker.facing * 620;
+    this.vy = -440;
+    this.canWallBounce = true;
+    this.wallBounced = false;
+    this.guardCrushStun = false;
+    attacker.comboCount += 1;
+    attacker.comboTimer = 1.15;
+    attacker.addPower(14);
+    this.addPower(12);
+
+    engine.hitStop = 0.09;
+    engine.shake = Math.max(engine.shake, 11);
+    engine.audio.throwImpact();
+    engine.spawnSparks(this.x, this.y - 96, '#facc15', 20, false);
+    engine.spawnHitSplashes(this.x, this.y - 110, attacker.facing, dmg);
+    engine.spawnFloatingText(this.x, this.y - 155, 'AGARRÃO!', '#facc15');
+
+    if (this.hp <= 0) {
+      this.state = 'ko';
+      this.vy = -450;
+      this.vx = attacker.facing * 560;
+      this.setAnim('ko', true);
+      engine.onKO(attacker, this, false);
+    } else {
+      this.state = 'hit';
+      this.stateTimer = 0.62;
+      this.setAnim('hit', true);
+    }
+  }
+
   takeHit(move, attacker, engine) {
-    if (this.state === 'ko' || this.invulnTimer > 0) return false;
+    if (this.state === 'ko' || this.state === 'grabbed' || this.invulnTimer > 0) return false;
+    const isAirAttack = move.type === 'high' || (attacker && !attacker.grounded && move.type !== 'super');
+    if (this.antiAirInvulnTimer > 0 && isAirAttack) return false;
     this.sinceHitTimer = 0;
 
-    const baseDmgMult = attacker.dmgMult || 1.0;
-    const parryMult = attacker.powerUpTimer > 0 ? 1.3 : 1.0;
-    const maxMult = attacker.maxModeTimer > 0 ? 1.2 : 1.0;
-    const isHeavyNormal = (attacker && attacker.currentMove === move && attacker.currentMoveKey === 'heavy') || move.damage >= 70;
+    const atkFacing = attacker ? attacker.facing : -this.facing;
+    const baseDmgMult = attacker ? (attacker.dmgMult || 1.0) : 1.0;
+    const buffMult = attacker && typeof attacker._getBuffDmgMult === 'function'
+      ? attacker._getBuffDmgMult()
+      : ((attacker?.powerUpTimer > 0 ? 1.18 : 1.0) * (attacker?.maxModeTimer > 0 ? 1.20 : 1.0));
+    const isHeavyNormal = Boolean(attacker && attacker.currentMove === move && attacker.currentMoveKey === 'heavy') || move.damage >= 70;
 
     // Check guard: holding back while grounded and not attacking/hit/guard-crushed
     const canGuard = this.grounded && !this.guardCrushStun &&
       (this.state === 'idle' || this.state === 'walk' || this.state === 'retreat' || this.state === 'crouch' || this.state === 'block') &&
       this._holdingBack;
 
+    let guardBrokenReason = null;
+    let guardBlocked = false;
+    const isCrouching = Boolean(this._holdingDown || this.state === 'crouch');
     if (canGuard) {
-      const scaledDamage = Math.round(move.damage * baseDmgMult * parryMult * maxMult);
-      const ratio = move.type === 'super' ? 0.25 : move.type === 'special' ? 0.22 : 0.15;
-      const chip = Math.max(move.chip || 0, Math.max(8, Math.round(scaledDamage * ratio)));
-      const canChipKO = move.type === 'special' || move.type === 'super';
-      this.hp = canChipKO ? Math.max(0, this.hp - chip) : Math.max(1, this.hp - chip);
+      if (move.type === 'high' && isCrouching) {
+        guardBrokenReason = 'OVERHEAD';
+      } else if (move.type === 'low' && !isCrouching) {
+        guardBrokenReason = 'BAIXO';
+      } else {
+        guardBlocked = true;
+      }
+    }
+
+    if (guardBlocked) {
+      const scaledDamage = Math.round(move.damage * baseDmgMult * buffMult);
+      const isChipMove = move.type === 'special' || move.type === 'super';
+      const chip = isChipMove
+        ? Math.max(move.chip || 0, Math.max(6, Math.round(scaledDamage * (move.type === 'super' ? 0.24 : 0.20))))
+        : 0;
+      if (chip > 0) {
+        this.hp = Math.max(0, this.hp - chip);
+      }
+      const blockstun = move.type === 'super' ? 0.23
+        : move.type === 'special' ? 0.21
+        : (isHeavyNormal || move.type === 'low' || move.type === 'high') ? 0.18
+        : 0.12;
       this.state = 'block';
-      this.stateTimer = 0.20;
+      this.stateTimer = blockstun;
       this.vx = -this.facing * (move.knockback * 0.55);
-      this.setAnim('crouch');
+      this.setAnim(isCrouching ? 'crouch' : 'retreat');
       this.addPower(6);
-      attacker.addPower((move.powerGain || 10) * 0.4);
+      if (attacker) attacker.addPower((move.powerGain || 10) * 0.4);
       engine.audio.block();
       engine.spawnSparks(this.x + this.facing * 26, this.y - 95, '#93c5fd', 10, true);
-      engine.spawnFloatingText(this.x, this.y - 145, `DEFESA -${chip}`, '#93c5fd');
+      engine.spawnFloatingText(this.x, this.y - 145, chip > 0 ? `DEFESA -${chip}` : 'DEFESA!', '#93c5fd');
       engine.hitStop = 0.04;
 
       // Guard Crush meter buildup
@@ -4959,7 +5072,7 @@ class Fighter {
       if (this.hp <= 0) {
         this.state = 'ko';
         this.vy = -300;
-        this.vx = attacker.facing * 220;
+        this.vx = atkFacing * 220;
         this.setAnim('ko', true);
         engine.onKO(attacker, this, move.type === 'super');
       } else if (this.guardMeter >= this.maxGuard) {
@@ -4984,20 +5097,23 @@ class Fighter {
       this.stateTimer < this.currentMove.startup + (this.currentMove.active || 0.1) * 0.55;
     const counterMult = isCounter ? 1.25 : 1.0;
 
-    // Air Combo / Juggle scaling & pop-up
+    // Unified Combo Scaling (ground + air juggle)
     const isJuggle = !this.grounded;
     if (isJuggle) {
       this.juggleCount += 1;
     }
-    const juggleMult = isJuggle ? Math.max(0.55, 1 - (this.juggleCount - 1) * 0.12) : 1.0;
+    const comboFloor = move.type === 'super' ? 0.60 : 0.50;
+    const comboSteps = attacker ? attacker.comboCount : 0;
+    const rawScale = 1 - comboSteps * 0.10 - (isJuggle ? Math.max(0, this.juggleCount - 1) * 0.05 : 0);
+    const comboScale = move.ignoreComboScaling ? 1.0 : Math.max(comboFloor, rawScale);
 
-    const scaledDamage = Math.round(move.damage * baseDmgMult * parryMult * maxMult * counterMult * juggleMult);
+    const scaledDamage = Math.round(move.damage * baseDmgMult * buffMult * counterMult * comboScale);
 
     // Direct hit!
     this.hp = Math.max(0, this.hp - scaledDamage);
     this.guardCrushStun = false;
     this.flashTimer = 0.14;
-    this.vx = attacker.facing * move.knockback;
+    this.vx = atkFacing * move.knockback;
     if (move.launchY) {
       this.vy = move.launchY;
     } else if (isJuggle) {
@@ -5011,9 +5127,11 @@ class Fighter {
       this.canWallBounce = true;
     }
 
-    attacker.comboCount += 1;
-    attacker.comboTimer = 1.25;
-    attacker.addPower(move.powerGain || 12);
+    if (attacker) {
+      attacker.comboCount += 1;
+      attacker.comboTimer = 1.25;
+      attacker.addPower(move.powerGain || 12);
+    }
     this.addPower(Math.round(scaledDamage * 0.14));
 
     const isHeavy = isHeavyNormal || scaledDamage >= 80 || move.type === 'special' || move.type === 'super' || isCounter;
@@ -5022,7 +5140,7 @@ class Fighter {
       engine.shake = Math.max(engine.shake, move.type === 'super' ? 18 : 12);
       engine.hitStop = Math.max(engine.hitStop, (move.type === 'super' ? 0.15 : 0.11));
       engine.counterFlash = 0.20;
-      engine.spawnSparks(this.x - attacker.facing * 18, this.y - 98, '#ef4444', 22, false);
+      engine.spawnSparks(this.x - atkFacing * 18, this.y - 98, '#ef4444', 22, false);
       engine.spawnFloatingText(this.x, this.y - 166, 'COUNTER! +25%', '#ef4444');
     } else if (isHeavy) {
       engine.audio.hitHeavy();
@@ -5034,18 +5152,22 @@ class Fighter {
       engine.hitStop = Math.max(engine.hitStop, 0.045);
     }
 
-    if (isJuggle && attacker.comboCount >= 2 && !isCounter) {
+    if (guardBrokenReason === 'OVERHEAD') {
+      engine.spawnFloatingText(this.x, this.y - 162, 'OVERHEAD!', '#fb923c');
+    } else if (guardBrokenReason === 'BAIXO') {
+      engine.spawnFloatingText(this.x, this.y - 162, 'BAIXO!', '#facc15');
+    } else if (isJuggle && attacker && attacker.comboCount >= 2 && !isCounter) {
       engine.spawnFloatingText(this.x, this.y - 156, `JUGGLE x${this.juggleCount}!`, '#38bdf8');
     }
 
     const sparkColor = move.fxColor || (isHeavy ? '#fbbf24' : '#ffffff');
-    engine.spawnSparks(this.x - attacker.facing * 18, this.y - 95, sparkColor, isHeavy ? 18 : 10, false);
-    engine.spawnHitSplashes(this.x - attacker.facing * 10, this.y - 114, attacker.facing, scaledDamage);
+    engine.spawnSparks(this.x - atkFacing * 18, this.y - 95, sparkColor, isHeavy ? 18 : 10, false);
+    engine.spawnHitSplashes(this.x - atkFacing * 10, this.y - 114, atkFacing, scaledDamage);
 
     if (this.hp <= 0) {
       this.state = 'ko';
       this.vy = -340;
-      this.vx = attacker.facing * 260;
+      this.vx = atkFacing * 260;
       this.setAnim('ko', true);
       engine.onKO(attacker, this, move.type === 'super');
     } else {
@@ -5069,7 +5191,10 @@ class Fighter {
     }
 
     this.sinceHitTimer += dt;
-    if (this.invulnTimer > 0) this.invulnTimer -= dt;
+    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    if (this.antiAirInvulnTimer > 0) this.antiAirInvulnTimer = Math.max(0, this.antiAirInvulnTimer - dt);
+    if (this.throwInvulnTimer > 0) this.throwInvulnTimer = Math.max(0, this.throwInvulnTimer - dt);
+    if (this.recentThrowInputTimer > 0) this.recentThrowInputTimer = Math.max(0, this.recentThrowInputTimer - dt);
     if (this.flashTimer > 0) this.flashTimer -= dt;
     if (this.special1Cooldown > 0) this.special1Cooldown = Math.max(0, this.special1Cooldown - dt);
     if (this.parryGraceTimer > 0) this.parryGraceTimer -= dt;
@@ -5078,7 +5203,7 @@ class Fighter {
     if (this.state !== 'block' && this.guardMeter > 0) {
       this.guardMeter = Math.max(0, this.guardMeter - 12 * dt);
     }
-    const spdMult = (this.powerUpTimer > 0 ? 1.18 : 1.0) * (this.maxModeTimer > 0 ? 1.08 : 1.0);
+    const spdMult = (this.powerUpTimer > 0 ? 1.12 : 1.0) * (this.maxModeTimer > 0 ? 1.08 : 1.0);
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) this.comboCount = 0;
@@ -5102,10 +5227,14 @@ class Fighter {
     // Also allow Light + Heavy pressed together to trigger MAX Mode (classic KOF BC!)
     const maxModeTrig = pressed.maxMode || (input.light && input.heavy && (pressed.light || pressed.heavy));
 
-    // Holding back detection (relative to opponent)
+    // Holding back / down detection (relative to opponent)
     const movingBack = (this.facing === 1 && input.left) || (this.facing === -1 && input.right);
     const movingFwd = (this.facing === 1 && input.right) || (this.facing === -1 && input.left);
     this._holdingBack = movingBack;
+    this._holdingDown = Boolean(input.down);
+    if (canAct && this.grounded && (pressed.throw || (movingFwd && pressed.heavy))) {
+      this.recentThrowInputTimer = 0.12;
+    }
 
     // Auto-face opponent when neutral on ground
     if (this.grounded && (this.state === 'idle' || this.state === 'walk' || this.state === 'retreat' || this.state === 'crouch')) {
@@ -5151,7 +5280,25 @@ class Fighter {
           this.guardCrushStun = false;
           this.wallBounced = false;
           this.canWallBounce = false;
+          this.throwInvulnTimer = 0.12;
           this.setAnim('idle');
+        }
+      }
+    } else if (this.state === 'grabbed') {
+      const pending = this.throwPending;
+      const attacker = pending?.attacker;
+      const grabEngine = pending?.engine || engine;
+      if (!canAct || !pending || !attacker || attacker.state !== 'attack' || attacker.currentMoveKey !== 'throw') {
+        this.state = 'idle';
+        this.throwPending = null;
+        this.setAnim('idle');
+      } else if (pressed.throw || (movingFwd && pressed.heavy)) {
+        attacker._resolveThrowTech(this, grabEngine);
+      } else {
+        pending.timer -= dt;
+        this.vx = 0;
+        if (pending.timer <= 0) {
+          this._completeThrow(attacker, grabEngine);
         }
       }
     } else if (this.state === 'attack') {
@@ -5189,7 +5336,7 @@ class Fighter {
         if (m.type === 'special' && this.maxModeTimer > 0 && pressed.super && this.power >= 100) {
           engine.spawnFloatingText(this.x, this.y - 165, '★ SUPER CANCEL! ★', '#facc15');
           this.startAttack('super', engine);
-        } else if (m.type === 'mid') {
+        } else if (m.type === 'mid' || m.type === 'low') {
           if (pressed.super && this.power >= 100) this.startAttack('super', engine);
           else if (pressed.special1) this.startAttack('special1', engine);
           else if (pressed.special2) this.startAttack('special2', engine);
@@ -5568,6 +5715,7 @@ class FighterAI {
     this.decisionTimer = 0;
     this.currentAction = null;
     this.actionHold = 0;
+    this._techRolled = false;
   }
 
   getInput(dt, self, opp) {
@@ -5575,6 +5723,7 @@ class FighterAI {
       left: false, right: false, up: false, down: false,
       light: false, heavy: false, kick: false,
       special1: false, special2: false, super: false,
+      throw: false,
     };
 
     const dist = Math.abs(opp.x - self.x);
@@ -5585,6 +5734,19 @@ class FighterAI {
       normal: { react: 0.20, blockChance: 0.48, aggro: 0.62, superChance: 0.55 },
       snk:    { react: 0.11, blockChance: 0.72, aggro: 0.82, superChance: 0.85 },
     }[this.difficulty] || { react: 0.20, blockChance: 0.48, aggro: 0.62, superChance: 0.55 };
+
+    if (self.state === 'grabbed') {
+      this.actionHold = 0;
+      if (!this._techRolled) {
+        this._techRolled = true;
+        const techProb = this.difficulty === 'snk' ? 0.28 : (this.difficulty === 'normal' ? 0.12 : 0);
+        if (Math.random() < techProb) {
+          input.throw = true;
+        }
+      }
+      return input;
+    }
+    this._techRolled = false;
 
     // Hold ongoing movement/guard action
     if (this.actionHold > 0) {
@@ -5607,9 +5769,16 @@ class FighterAI {
     if (this.decisionTimer > 0) return input;
     this.decisionTimer = cfg.react * (0.7 + Math.random() * 0.6);
 
-    // Defensive reaction if opponent is attacking nearby
+    // Defensive reaction if opponent is attacking nearby (Overhead / Low aware)
     if (opp.state === 'attack' && dist < 210 && Math.random() < cfg.blockChance) {
-      this.currentAction = Math.random() < 0.4 ? 'crouch_block' : 'block';
+      if (!opp.grounded) {
+        this.currentAction = 'block';
+      } else if (opp.currentMove && opp.currentMove.type === 'low') {
+        const lowReact = this.difficulty === 'snk' ? 0.88 : (this.difficulty === 'normal' ? 0.65 : 0.35);
+        this.currentAction = Math.random() < lowReact ? 'crouch_block' : 'block';
+      } else {
+        this.currentAction = Math.random() < 0.35 ? 'crouch_block' : 'block';
+      }
       this.actionHold = 0.28;
       return input;
     }
@@ -6017,7 +6186,9 @@ class GameEngine {
         facing: owner.facing,
         frameKey,
         spec,
-        life: 2.2,
+        life: spec.boomerang ? 3.0 : 2.2,
+        returning: false,
+        hasConnected: false,
         hitDone: false,
       });
     }
@@ -6914,6 +7085,7 @@ class GameEngine {
       hitstun: 1.35,
       powerGain: 0,
       type: 'super',
+      ignoreComboScaling: true,
     };
 
     loser.takeHit(clashSuperMove, winner, this);
@@ -6983,7 +7155,7 @@ class GameEngine {
       }
       if (defender.takeHit(attacker.currentMove, attacker, this)) {
         attacker.moveHasHit = true;
-        if (attacker.currentMove.bounceOnHit) {
+        if (attacker.currentMove.bounceOnHit && defender.state !== 'block') {
           attacker.vx = -attacker.facing * 210;
           attacker.vy = -250;
         }
@@ -7045,7 +7217,9 @@ class GameEngine {
           p.vx -= p.facing * decel * dt;
           if (p.vx * p.facing <= 0) {
             p.returning = true;
-            p.hitDone = false; // can hit again on the return trip!
+            if (!p.spec.singleHit) {
+              p.hitDone = false; // multi-hit boomerangs can hit again on the return trip
+            }
           }
         } else {
           // Home smoothly back toward owner
@@ -7100,15 +7274,16 @@ class GameEngine {
         }
       }
 
-      if (!p.hitDone && this.phase === 'fight' && this._rectsOverlap(pBox, target.hurtbox)) {
+      if (!p.hitDone && (!p.spec.singleHit || !p.hasConnected) && this.phase === 'fight' && this._rectsOverlap(pBox, target.hurtbox)) {
         // Dash Parry against opponent's Special 1 projectile (non-super)!
         if (!p.spec.piercing && !p.spec.isSuper && target.canDashParry) {
           target.triggerParry(this);
           this.projectiles.splice(i, 1);
           continue;
         }
+        const projDamage = (p.returning && p.spec.returnDamage != null) ? p.spec.returnDamage : p.spec.damage;
         const hitMove = {
-          damage: p.spec.damage,
+          damage: projDamage,
           chip: p.spec.chip || 18,
           knockback: p.spec.knockback || 240,
           launchY: p.spec.launchY || 0,
@@ -7119,6 +7294,12 @@ class GameEngine {
         };
         if (target.takeHit(hitMove, p.owner, this)) {
           p.hitDone = true;
+          p.hasConnected = true;
+          if (p.spec.reboundOnHit && !p.returning) {
+            p.returning = true;
+            p.vx = -p.facing * ((p.spec.speed || 540) * 0.7);
+            p.vy = -120;
+          }
           if (!p.spec.piercing && !p.spec.boomerang) {
             this.projectiles.splice(i, 1);
             continue;
@@ -10020,12 +10201,13 @@ function buildMovesDialog() {
       <h3 style="color:#fb923c">🔥 SISTEMAS DE COMBATE KOF</h3>
       <ul>
         <li><b>Pulo / Short Hop (W / ↑):</b> Toque rápido = <b>Short Hop</b> baixo estilo KOF; segure = pulo completo. Startup por classe: <b>3f</b> (Light), <b>4f</b> (Medium), <b>5f</b> (Heavy).</li>
+        <li><b>Defesa Alta / Baixa (Segurar Trás / ↓+Trás):</b> Defender em pé bloqueia <b>Overhead (Aéreo)</b> mas sofre golpes <b>Baixos</b>; defender agachado bloqueia <b>Baixos</b> mas sofre <b>Overhead!</b> Golpes normais não tiram vida na defesa.</li>
         <li><b>MAX Mode (Q ou J+K / 7 ou 1+2 — 1 Barra):</b> 8s de aura flamejante, +20% de dano e permite <b>Super Cancel</b> (cancelar Especial direto em SUPER!).</li>
-        <li><b>Agarrão (E ou Frente + K / 8 ou Frente + 2 · Botão AGAR no touch):</b> Quebra a defesa do oponente e arremessa com possibilidade de Wall Bounce.</li>
-        <li><b>Guard Crush (Barra abaixo da vida):</b> Defender golpes seguidos enche a barra; ao estourar, o defensor fica atordoado por 1.1s!</li>
-        <li><b>Guard Cancel (Q, U ou I / 7, 4 ou 5 defendendo — 1 Barra):</b> Onda de choque que empurra o rival para longe e alivia pressão.</li>
+        <li><b>Agarrão &amp; Throw Tech (E ou Frente + K / 8 ou Frente + 2 · Botão AGAR):</b> Quebra defesa e pode causar Wall Bounce; aperte Agarrão na janela inicial (~7f) para executar <b>★ TECH! ★</b> e anular.</li>
+        <li><b>Anti-Aéreo &amp; Dash Parry (Esp.2 / Dash):</b> Esp.2 tem invencibilidade anti-aérea no início; dar Dash atravessando projétil ativa <b>PARRY (+18% dano / +12% vel. por 5s)</b>.</li>
+        <li><b>Guard Crush &amp; Guard Cancel:</b> Defender golpes seguidos enche a barra de guarda (1.1s atordoado); defendendo com 1 Barra aperte Q/U/I (7/4/5) para repelir!</li>
         <li><b>SUPER CLASH:</b> Quando dois SUPERs se chocam, aperte o botão de SUPER sem parar na barra em chamas — quem perder toma SUPER +50% de dano!</li>
-        <li><b>Air Juggle / Wall Bounce / Counter Hit / Clash:</b> Continue combos no ar após Uppercuts, quique o rival na parede, puna startups com <b>COUNTER! (+25%)</b> e choque ataques simultâneos com <b>CLASH!</b></li>
+        <li><b>Combo Scaling / Air Juggle / Counter Hit:</b> Combos reduzem dano gradualmente (piso 50% / 60% SUPER), <b>COUNTER!</b> dá +25% em startups e há Clash em ataques simultâneos.</li>
       </ul>
     </div>
   `;

@@ -1,7 +1,7 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=56';
-import { getFighterClass } from './roster.js?v=54';
-import { FighterAI } from './ai.js?v=54';
+import { Fighter } from './fighter.js?v=57';
+import { getFighterClass } from './roster.js?v=57';
+import { FighterAI } from './ai.js?v=57';
 import { STAGES, drawStageBackground } from './stage.js';
 
 export class GameEngine {
@@ -337,7 +337,9 @@ export class GameEngine {
         facing: owner.facing,
         frameKey,
         spec,
-        life: 2.2,
+        life: spec.boomerang ? 3.0 : 2.2,
+        returning: false,
+        hasConnected: false,
         hitDone: false,
       });
     }
@@ -1234,6 +1236,7 @@ export class GameEngine {
       hitstun: 1.35,
       powerGain: 0,
       type: 'super',
+      ignoreComboScaling: true,
     };
 
     loser.takeHit(clashSuperMove, winner, this);
@@ -1303,7 +1306,7 @@ export class GameEngine {
       }
       if (defender.takeHit(attacker.currentMove, attacker, this)) {
         attacker.moveHasHit = true;
-        if (attacker.currentMove.bounceOnHit) {
+        if (attacker.currentMove.bounceOnHit && defender.state !== 'block') {
           attacker.vx = -attacker.facing * 210;
           attacker.vy = -250;
         }
@@ -1365,7 +1368,9 @@ export class GameEngine {
           p.vx -= p.facing * decel * dt;
           if (p.vx * p.facing <= 0) {
             p.returning = true;
-            p.hitDone = false; // can hit again on the return trip!
+            if (!p.spec.singleHit) {
+              p.hitDone = false; // multi-hit boomerangs can hit again on the return trip
+            }
           }
         } else {
           // Home smoothly back toward owner
@@ -1420,15 +1425,16 @@ export class GameEngine {
         }
       }
 
-      if (!p.hitDone && this.phase === 'fight' && this._rectsOverlap(pBox, target.hurtbox)) {
+      if (!p.hitDone && (!p.spec.singleHit || !p.hasConnected) && this.phase === 'fight' && this._rectsOverlap(pBox, target.hurtbox)) {
         // Dash Parry against opponent's Special 1 projectile (non-super)!
         if (!p.spec.piercing && !p.spec.isSuper && target.canDashParry) {
           target.triggerParry(this);
           this.projectiles.splice(i, 1);
           continue;
         }
+        const projDamage = (p.returning && p.spec.returnDamage != null) ? p.spec.returnDamage : p.spec.damage;
         const hitMove = {
-          damage: p.spec.damage,
+          damage: projDamage,
           chip: p.spec.chip || 18,
           knockback: p.spec.knockback || 240,
           launchY: p.spec.launchY || 0,
@@ -1439,6 +1445,12 @@ export class GameEngine {
         };
         if (target.takeHit(hitMove, p.owner, this)) {
           p.hitDone = true;
+          p.hasConnected = true;
+          if (p.spec.reboundOnHit && !p.returning) {
+            p.returning = true;
+            p.vx = -p.facing * ((p.spec.speed || 540) * 0.7);
+            p.vy = -120;
+          }
           if (!p.spec.piercing && !p.spec.boomerang) {
             this.projectiles.splice(i, 1);
             continue;

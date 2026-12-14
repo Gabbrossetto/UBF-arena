@@ -65,6 +65,12 @@ export class Fighter {
     this.canWallBounce = false;
     this.exploded = false;
     this.afterimages = [];
+    this.antiAirInvulnTimer = 0;
+    this.throwInvulnTimer = 0;
+    this.recentThrowInputTimer = 0;
+    this.throwPending = null;
+    this._holdingBack = false;
+    this._holdingDown = false;
 
     // Double-tap dash tracking
     this._lastDirTap = 0;
@@ -123,13 +129,13 @@ export class Fighter {
     if (!move) return false;
     if (move.powerCost && this.power < move.powerCost) return false;
 
-    const isRangedSpecial = moveKey === 'special1' && (Boolean(move.projectile) || move.range >= 250);
+    const isRangedSpecial = moveKey === 'special1' && (Boolean(move.projectile) || move.range >= 250 || Boolean(move.hasCooldown));
     if (isRangedSpecial) {
       if (this.special1Cooldown > 0) return false;
       if (move.projectile && engine.projectiles.some((p) => p.owner === this && !p.spec.isSuper && !p.spec.piercing)) {
         return false;
       }
-      this.special1Cooldown = 1.25;
+      this.special1Cooldown = move.cooldown ?? 1.25;
     }
 
     if (move.powerCost) {
@@ -150,6 +156,11 @@ export class Fighter {
     this.moveSpawnedProj = false;
     this.moveHasSlammed = false;
     this.setAnim(moveKey, true);
+    if (moveKey === 'special2') {
+      this.antiAirInvulnTimer = Math.max((move.startup || 0.08) + 0.05, 0.14);
+    } else {
+      this.antiAirInvulnTimer = 0;
+    }
 
     if (move.dashX) this.vx = this.facing * move.dashX;
     else if (this.grounded) this.vx *= 0.25;
@@ -167,14 +178,20 @@ export class Fighter {
   triggerParry(engine) {
     this.invulnTimer = 0.24;
     this.flashTimer = 0.16;
-    this.powerUpTimer = 8.0;
-    this.addPower(45);
+    this.powerUpTimer = 5.0;
+    this.addPower(35);
     engine.hitStop = 0.11;
     engine.shake = 6;
     engine.audio.parry();
     engine.spawnSparks(this.x + this.facing * 24, this.y - 88, '#fde047', 22, false);
     engine.spawnSparks(this.x + this.facing * 24, this.y - 88, '#38bdf8', 12, true);
-    engine.spawnFloatingText(this.x, this.y - 158, '★ PARRY! POWER UP! ★', '#fde047');
+    engine.spawnFloatingText(this.x, this.y - 158, '★ PARRY! +18% DMG ★', '#fde047');
+  }
+
+  _getBuffDmgMult() {
+    const parryMult = this.powerUpTimer > 0 ? 1.18 : 1.0;
+    const maxMult = this.maxModeTimer > 0 ? 1.20 : 1.0;
+    return Math.min(1.35, parryMult * maxMult);
   }
 
   activateMaxMode(engine) {
@@ -245,7 +262,9 @@ export class Fighter {
       opponent
       && opponent.grounded
       && opponent.state !== 'ko'
+      && opponent.state !== 'grabbed'
       && opponent.invulnTimer <= 0
+      && opponent.throwInvulnTimer <= 0
       && Math.abs(opponent.x - this.x) <= throwRange
     );
     if (!canGrab) {
@@ -272,90 +291,180 @@ export class Fighter {
       return false;
     }
 
-    const dmgMult = (this.dmgMult || 1.0) * (this.powerUpTimer > 0 ? 1.3 : 1.0) * (this.maxModeTimer > 0 ? 1.2 : 1.0);
-    const baseThrow = this.config.throwDamage ?? 95;
-    const dmg = Math.round(baseThrow * dmgMult);
+    if (opponent.recentThrowInputTimer > 0) {
+      return this._resolveThrowTech(opponent, engine);
+    }
 
     this.state = 'attack';
     this.currentMove = {
       name: 'Agarrão',
-      damage: dmg,
-      startup: 0.04,
-      active: 0.08,
-      recovery: 0.44,
+      damage: 0,
+      startup: 0.14,
+      active: 0.06,
+      recovery: 0.34,
       range: 0,
       height: 0,
       type: 'throw',
+      isGrabHold: true,
     };
     this.currentMoveKey = 'throw';
     this.stateTimer = 0;
     this.moveHasHit = true;
     this.vx = 0;
     this.setAnim('throw', true);
+    engine.audio.whoosh();
 
-    opponent.hp = Math.max(0, opponent.hp - dmg);
-    opponent.sinceHitTimer = 0;
-    opponent.flashTimer = 0.16;
-    opponent.vx = this.facing * 620;
-    opponent.vy = -440;
-    opponent.canWallBounce = true;
-    opponent.wallBounced = false;
-    opponent.guardCrushStun = false;
-    this.comboCount += 1;
-    this.comboTimer = 1.15;
-    this.addPower(14);
-    opponent.addPower(12);
+    opponent.state = 'grabbed';
+    opponent.vx = 0;
+    opponent.vy = 0;
+    opponent.currentMove = null;
+    opponent.currentMoveKey = null;
+    opponent.throwPending = { attacker: this, engine, timer: 0.12 };
+    opponent.setAnim('hit');
+    return true;
+  }
 
-    engine.hitStop = 0.09;
-    engine.shake = Math.max(engine.shake, 11);
-    engine.audio.throwImpact();
-    engine.spawnSparks(opponent.x, opponent.y - 96, '#facc15', 20, false);
-    engine.spawnHitSplashes(opponent.x, opponent.y - 110, this.facing, dmg);
-    engine.spawnFloatingText(opponent.x, opponent.y - 155, 'AGARRÃO!', '#facc15');
-
-    if (opponent.hp <= 0) {
-      opponent.state = 'ko';
-      opponent.vy = -450;
-      opponent.vx = this.facing * 560;
-      opponent.setAnim('ko', true);
-      engine.onKO(this, opponent, false);
-    } else {
-      opponent.state = 'hit';
-      opponent.stateTimer = 0.62;
-      opponent.setAnim('hit', true);
+  _resolveThrowTech(defender, engine) {
+    const midX = defender ? (this.x + defender.x) * 0.5 : this.x;
+    const baseY = defender ? Math.min(this.y, defender.y) : this.y;
+    const pushPair = [this, defender].filter(Boolean);
+    for (const f of pushPair) {
+      f.state = 'hit';
+      f.stateTimer = 0.20;
+      f.currentMove = null;
+      f.currentMoveKey = null;
+      f.throwPending = null;
+      f.recentThrowInputTimer = 0;
+      f.invulnTimer = 0.22;
+      f.throwInvulnTimer = 0.24;
+      f.flashTimer = 0.12;
+      f.guardCrushStun = false;
+      f.vx = -f.facing * 420;
+      f.vy = 0;
+      f.setAnim('retreat', true);
+    }
+    if (engine) {
+      engine.hitStop = 0.08;
+      engine.shake = Math.max(engine.shake || 0, 7);
+      engine.audio?.parry?.();
+      engine.spawnSparks?.(midX, baseY - 96, '#38bdf8', 18, false);
+      engine.spawnFloatingText?.(midX, baseY - 155, '★ TECH! ★', '#38bdf8');
     }
     return true;
   }
 
+  _completeThrow(attacker, engine) {
+    this.throwPending = null;
+    this.recentThrowInputTimer = 0;
+    attacker.recentThrowInputTimer = 0;
+    const buffMult = typeof attacker._getBuffDmgMult === 'function' ? attacker._getBuffDmgMult() : 1.0;
+    const dmgMult = (attacker.dmgMult || 1.0) * buffMult;
+    const baseThrow = attacker.config.throwDamage ?? 95;
+    const dmg = Math.round(baseThrow * dmgMult);
+
+    attacker.state = 'attack';
+    attacker.currentMove = {
+      name: 'Agarrão',
+      damage: dmg,
+      startup: 0.04,
+      active: 0.08,
+      recovery: 0.36,
+      range: 0,
+      height: 0,
+      type: 'throw',
+    };
+    attacker.currentMoveKey = 'throw';
+    attacker.stateTimer = 0.04;
+    attacker.moveHasHit = true;
+    attacker.vx = 0;
+    attacker.setAnim('throw', true);
+
+    this.hp = Math.max(0, this.hp - dmg);
+    this.sinceHitTimer = 0;
+    this.flashTimer = 0.16;
+    this.vx = attacker.facing * 620;
+    this.vy = -440;
+    this.canWallBounce = true;
+    this.wallBounced = false;
+    this.guardCrushStun = false;
+    attacker.comboCount += 1;
+    attacker.comboTimer = 1.15;
+    attacker.addPower(14);
+    this.addPower(12);
+
+    engine.hitStop = 0.09;
+    engine.shake = Math.max(engine.shake, 11);
+    engine.audio.throwImpact();
+    engine.spawnSparks(this.x, this.y - 96, '#facc15', 20, false);
+    engine.spawnHitSplashes(this.x, this.y - 110, attacker.facing, dmg);
+    engine.spawnFloatingText(this.x, this.y - 155, 'AGARRÃO!', '#facc15');
+
+    if (this.hp <= 0) {
+      this.state = 'ko';
+      this.vy = -450;
+      this.vx = attacker.facing * 560;
+      this.setAnim('ko', true);
+      engine.onKO(attacker, this, false);
+    } else {
+      this.state = 'hit';
+      this.stateTimer = 0.62;
+      this.setAnim('hit', true);
+    }
+  }
+
   takeHit(move, attacker, engine) {
-    if (this.state === 'ko' || this.invulnTimer > 0) return false;
+    if (this.state === 'ko' || this.state === 'grabbed' || this.invulnTimer > 0) return false;
+    const isAirAttack = move.type === 'high' || (attacker && !attacker.grounded && move.type !== 'super');
+    if (this.antiAirInvulnTimer > 0 && isAirAttack) return false;
     this.sinceHitTimer = 0;
 
-    const baseDmgMult = attacker.dmgMult || 1.0;
-    const parryMult = attacker.powerUpTimer > 0 ? 1.3 : 1.0;
-    const maxMult = attacker.maxModeTimer > 0 ? 1.2 : 1.0;
-    const isHeavyNormal = (attacker && attacker.currentMove === move && attacker.currentMoveKey === 'heavy') || move.damage >= 70;
+    const atkFacing = attacker ? attacker.facing : -this.facing;
+    const baseDmgMult = attacker ? (attacker.dmgMult || 1.0) : 1.0;
+    const buffMult = attacker && typeof attacker._getBuffDmgMult === 'function'
+      ? attacker._getBuffDmgMult()
+      : ((attacker?.powerUpTimer > 0 ? 1.18 : 1.0) * (attacker?.maxModeTimer > 0 ? 1.20 : 1.0));
+    const isHeavyNormal = Boolean(attacker && attacker.currentMove === move && attacker.currentMoveKey === 'heavy') || move.damage >= 70;
 
     // Check guard: holding back while grounded and not attacking/hit/guard-crushed
     const canGuard = this.grounded && !this.guardCrushStun &&
       (this.state === 'idle' || this.state === 'walk' || this.state === 'retreat' || this.state === 'crouch' || this.state === 'block') &&
       this._holdingBack;
 
+    let guardBrokenReason = null;
+    let guardBlocked = false;
+    const isCrouching = Boolean(this._holdingDown || this.state === 'crouch');
     if (canGuard) {
-      const scaledDamage = Math.round(move.damage * baseDmgMult * parryMult * maxMult);
-      const ratio = move.type === 'super' ? 0.25 : move.type === 'special' ? 0.22 : 0.15;
-      const chip = Math.max(move.chip || 0, Math.max(8, Math.round(scaledDamage * ratio)));
-      const canChipKO = move.type === 'special' || move.type === 'super';
-      this.hp = canChipKO ? Math.max(0, this.hp - chip) : Math.max(1, this.hp - chip);
+      if (move.type === 'high' && isCrouching) {
+        guardBrokenReason = 'OVERHEAD';
+      } else if (move.type === 'low' && !isCrouching) {
+        guardBrokenReason = 'BAIXO';
+      } else {
+        guardBlocked = true;
+      }
+    }
+
+    if (guardBlocked) {
+      const scaledDamage = Math.round(move.damage * baseDmgMult * buffMult);
+      const isChipMove = move.type === 'special' || move.type === 'super';
+      const chip = isChipMove
+        ? Math.max(move.chip || 0, Math.max(6, Math.round(scaledDamage * (move.type === 'super' ? 0.24 : 0.20))))
+        : 0;
+      if (chip > 0) {
+        this.hp = Math.max(0, this.hp - chip);
+      }
+      const blockstun = move.type === 'super' ? 0.23
+        : move.type === 'special' ? 0.21
+        : (isHeavyNormal || move.type === 'low' || move.type === 'high') ? 0.18
+        : 0.12;
       this.state = 'block';
-      this.stateTimer = 0.20;
+      this.stateTimer = blockstun;
       this.vx = -this.facing * (move.knockback * 0.55);
-      this.setAnim('crouch');
+      this.setAnim(isCrouching ? 'crouch' : 'retreat');
       this.addPower(6);
-      attacker.addPower((move.powerGain || 10) * 0.4);
+      if (attacker) attacker.addPower((move.powerGain || 10) * 0.4);
       engine.audio.block();
       engine.spawnSparks(this.x + this.facing * 26, this.y - 95, '#93c5fd', 10, true);
-      engine.spawnFloatingText(this.x, this.y - 145, `DEFESA -${chip}`, '#93c5fd');
+      engine.spawnFloatingText(this.x, this.y - 145, chip > 0 ? `DEFESA -${chip}` : 'DEFESA!', '#93c5fd');
       engine.hitStop = 0.04;
 
       // Guard Crush meter buildup
@@ -365,7 +474,7 @@ export class Fighter {
       if (this.hp <= 0) {
         this.state = 'ko';
         this.vy = -300;
-        this.vx = attacker.facing * 220;
+        this.vx = atkFacing * 220;
         this.setAnim('ko', true);
         engine.onKO(attacker, this, move.type === 'super');
       } else if (this.guardMeter >= this.maxGuard) {
@@ -390,20 +499,23 @@ export class Fighter {
       this.stateTimer < this.currentMove.startup + (this.currentMove.active || 0.1) * 0.55;
     const counterMult = isCounter ? 1.25 : 1.0;
 
-    // Air Combo / Juggle scaling & pop-up
+    // Unified Combo Scaling (ground + air juggle)
     const isJuggle = !this.grounded;
     if (isJuggle) {
       this.juggleCount += 1;
     }
-    const juggleMult = isJuggle ? Math.max(0.55, 1 - (this.juggleCount - 1) * 0.12) : 1.0;
+    const comboFloor = move.type === 'super' ? 0.60 : 0.50;
+    const comboSteps = attacker ? attacker.comboCount : 0;
+    const rawScale = 1 - comboSteps * 0.10 - (isJuggle ? Math.max(0, this.juggleCount - 1) * 0.05 : 0);
+    const comboScale = move.ignoreComboScaling ? 1.0 : Math.max(comboFloor, rawScale);
 
-    const scaledDamage = Math.round(move.damage * baseDmgMult * parryMult * maxMult * counterMult * juggleMult);
+    const scaledDamage = Math.round(move.damage * baseDmgMult * buffMult * counterMult * comboScale);
 
     // Direct hit!
     this.hp = Math.max(0, this.hp - scaledDamage);
     this.guardCrushStun = false;
     this.flashTimer = 0.14;
-    this.vx = attacker.facing * move.knockback;
+    this.vx = atkFacing * move.knockback;
     if (move.launchY) {
       this.vy = move.launchY;
     } else if (isJuggle) {
@@ -417,9 +529,11 @@ export class Fighter {
       this.canWallBounce = true;
     }
 
-    attacker.comboCount += 1;
-    attacker.comboTimer = 1.25;
-    attacker.addPower(move.powerGain || 12);
+    if (attacker) {
+      attacker.comboCount += 1;
+      attacker.comboTimer = 1.25;
+      attacker.addPower(move.powerGain || 12);
+    }
     this.addPower(Math.round(scaledDamage * 0.14));
 
     const isHeavy = isHeavyNormal || scaledDamage >= 80 || move.type === 'special' || move.type === 'super' || isCounter;
@@ -428,7 +542,7 @@ export class Fighter {
       engine.shake = Math.max(engine.shake, move.type === 'super' ? 18 : 12);
       engine.hitStop = Math.max(engine.hitStop, (move.type === 'super' ? 0.15 : 0.11));
       engine.counterFlash = 0.20;
-      engine.spawnSparks(this.x - attacker.facing * 18, this.y - 98, '#ef4444', 22, false);
+      engine.spawnSparks(this.x - atkFacing * 18, this.y - 98, '#ef4444', 22, false);
       engine.spawnFloatingText(this.x, this.y - 166, 'COUNTER! +25%', '#ef4444');
     } else if (isHeavy) {
       engine.audio.hitHeavy();
@@ -440,18 +554,22 @@ export class Fighter {
       engine.hitStop = Math.max(engine.hitStop, 0.045);
     }
 
-    if (isJuggle && attacker.comboCount >= 2 && !isCounter) {
+    if (guardBrokenReason === 'OVERHEAD') {
+      engine.spawnFloatingText(this.x, this.y - 162, 'OVERHEAD!', '#fb923c');
+    } else if (guardBrokenReason === 'BAIXO') {
+      engine.spawnFloatingText(this.x, this.y - 162, 'BAIXO!', '#facc15');
+    } else if (isJuggle && attacker && attacker.comboCount >= 2 && !isCounter) {
       engine.spawnFloatingText(this.x, this.y - 156, `JUGGLE x${this.juggleCount}!`, '#38bdf8');
     }
 
     const sparkColor = move.fxColor || (isHeavy ? '#fbbf24' : '#ffffff');
-    engine.spawnSparks(this.x - attacker.facing * 18, this.y - 95, sparkColor, isHeavy ? 18 : 10, false);
-    engine.spawnHitSplashes(this.x - attacker.facing * 10, this.y - 114, attacker.facing, scaledDamage);
+    engine.spawnSparks(this.x - atkFacing * 18, this.y - 95, sparkColor, isHeavy ? 18 : 10, false);
+    engine.spawnHitSplashes(this.x - atkFacing * 10, this.y - 114, atkFacing, scaledDamage);
 
     if (this.hp <= 0) {
       this.state = 'ko';
       this.vy = -340;
-      this.vx = attacker.facing * 260;
+      this.vx = atkFacing * 260;
       this.setAnim('ko', true);
       engine.onKO(attacker, this, move.type === 'super');
     } else {
@@ -475,7 +593,10 @@ export class Fighter {
     }
 
     this.sinceHitTimer += dt;
-    if (this.invulnTimer > 0) this.invulnTimer -= dt;
+    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    if (this.antiAirInvulnTimer > 0) this.antiAirInvulnTimer = Math.max(0, this.antiAirInvulnTimer - dt);
+    if (this.throwInvulnTimer > 0) this.throwInvulnTimer = Math.max(0, this.throwInvulnTimer - dt);
+    if (this.recentThrowInputTimer > 0) this.recentThrowInputTimer = Math.max(0, this.recentThrowInputTimer - dt);
     if (this.flashTimer > 0) this.flashTimer -= dt;
     if (this.special1Cooldown > 0) this.special1Cooldown = Math.max(0, this.special1Cooldown - dt);
     if (this.parryGraceTimer > 0) this.parryGraceTimer -= dt;
@@ -484,7 +605,7 @@ export class Fighter {
     if (this.state !== 'block' && this.guardMeter > 0) {
       this.guardMeter = Math.max(0, this.guardMeter - 12 * dt);
     }
-    const spdMult = (this.powerUpTimer > 0 ? 1.18 : 1.0) * (this.maxModeTimer > 0 ? 1.08 : 1.0);
+    const spdMult = (this.powerUpTimer > 0 ? 1.12 : 1.0) * (this.maxModeTimer > 0 ? 1.08 : 1.0);
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) this.comboCount = 0;
@@ -508,10 +629,14 @@ export class Fighter {
     // Also allow Light + Heavy pressed together to trigger MAX Mode (classic KOF BC!)
     const maxModeTrig = pressed.maxMode || (input.light && input.heavy && (pressed.light || pressed.heavy));
 
-    // Holding back detection (relative to opponent)
+    // Holding back / down detection (relative to opponent)
     const movingBack = (this.facing === 1 && input.left) || (this.facing === -1 && input.right);
     const movingFwd = (this.facing === 1 && input.right) || (this.facing === -1 && input.left);
     this._holdingBack = movingBack;
+    this._holdingDown = Boolean(input.down);
+    if (canAct && this.grounded && (pressed.throw || (movingFwd && pressed.heavy))) {
+      this.recentThrowInputTimer = 0.12;
+    }
 
     // Auto-face opponent when neutral on ground
     if (this.grounded && (this.state === 'idle' || this.state === 'walk' || this.state === 'retreat' || this.state === 'crouch')) {
@@ -557,7 +682,25 @@ export class Fighter {
           this.guardCrushStun = false;
           this.wallBounced = false;
           this.canWallBounce = false;
+          this.throwInvulnTimer = 0.12;
           this.setAnim('idle');
+        }
+      }
+    } else if (this.state === 'grabbed') {
+      const pending = this.throwPending;
+      const attacker = pending?.attacker;
+      const grabEngine = pending?.engine || engine;
+      if (!canAct || !pending || !attacker || attacker.state !== 'attack' || attacker.currentMoveKey !== 'throw') {
+        this.state = 'idle';
+        this.throwPending = null;
+        this.setAnim('idle');
+      } else if (pressed.throw || (movingFwd && pressed.heavy)) {
+        attacker._resolveThrowTech(this, grabEngine);
+      } else {
+        pending.timer -= dt;
+        this.vx = 0;
+        if (pending.timer <= 0) {
+          this._completeThrow(attacker, grabEngine);
         }
       }
     } else if (this.state === 'attack') {
@@ -595,7 +738,7 @@ export class Fighter {
         if (m.type === 'special' && this.maxModeTimer > 0 && pressed.super && this.power >= 100) {
           engine.spawnFloatingText(this.x, this.y - 165, '★ SUPER CANCEL! ★', '#facc15');
           this.startAttack('super', engine);
-        } else if (m.type === 'mid') {
+        } else if (m.type === 'mid' || m.type === 'low') {
           if (pressed.super && this.power >= 100) this.startAttack('super', engine);
           else if (pressed.special1) this.startAttack('special1', engine);
           else if (pressed.special2) this.startAttack('special2', engine);

@@ -5,6 +5,7 @@ export class FighterAI {
     this.decisionTimer = 0;
     this.currentAction = null;
     this.actionHold = 0;
+    this._techRolled = false;
   }
 
   getInput(dt, self, opp) {
@@ -12,6 +13,7 @@ export class FighterAI {
       left: false, right: false, up: false, down: false,
       light: false, heavy: false, kick: false,
       special1: false, special2: false, super: false,
+      throw: false,
     };
 
     const dist = Math.abs(opp.x - self.x);
@@ -22,6 +24,19 @@ export class FighterAI {
       normal: { react: 0.20, blockChance: 0.48, aggro: 0.62, superChance: 0.55 },
       snk:    { react: 0.11, blockChance: 0.72, aggro: 0.82, superChance: 0.85 },
     }[this.difficulty] || { react: 0.20, blockChance: 0.48, aggro: 0.62, superChance: 0.55 };
+
+    if (self.state === 'grabbed') {
+      this.actionHold = 0;
+      if (!this._techRolled) {
+        this._techRolled = true;
+        const techProb = this.difficulty === 'snk' ? 0.28 : (this.difficulty === 'normal' ? 0.12 : 0);
+        if (Math.random() < techProb) {
+          input.throw = true;
+        }
+      }
+      return input;
+    }
+    this._techRolled = false;
 
     // Hold ongoing movement/guard action
     if (this.actionHold > 0) {
@@ -44,9 +59,16 @@ export class FighterAI {
     if (this.decisionTimer > 0) return input;
     this.decisionTimer = cfg.react * (0.7 + Math.random() * 0.6);
 
-    // Defensive reaction if opponent is attacking nearby
+    // Defensive reaction if opponent is attacking nearby (Overhead / Low aware)
     if (opp.state === 'attack' && dist < 210 && Math.random() < cfg.blockChance) {
-      this.currentAction = Math.random() < 0.4 ? 'crouch_block' : 'block';
+      if (!opp.grounded) {
+        this.currentAction = 'block';
+      } else if (opp.currentMove && opp.currentMove.type === 'low') {
+        const lowReact = this.difficulty === 'snk' ? 0.88 : (this.difficulty === 'normal' ? 0.65 : 0.35);
+        this.currentAction = Math.random() < lowReact ? 'crouch_block' : 'block';
+      } else {
+        this.currentAction = Math.random() < 0.35 ? 'crouch_block' : 'block';
+      }
       this.actionHold = 0.28;
       return input;
     }
