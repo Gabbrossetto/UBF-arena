@@ -75,8 +75,10 @@ export class Fighter {
   }
 
   get hurtbox() {
-    const h = this.state === 'crouch' ? 105 : 155;
-    const w = 66;
+    const h = this.state === 'crouch'
+      ? (this.config.crouchHurtboxH ?? 105)
+      : (this.config.hurtboxH ?? 155);
+    const w = this.config.hurtboxW ?? 66;
     return {
       x: this.x - w / 2,
       y: this.y - h,
@@ -92,9 +94,10 @@ export class Fighter {
     if (this.stateTimer < m.startup || this.stateTimer > m.startup + m.active) return null;
     const hbW = m.range;
     const hbH = m.height;
-    const offsetX = m.range >= 180 ? -16 : 6;
+    const offsetX = m.hitboxOffsetX !== undefined ? m.hitboxOffsetX : (m.range >= 180 ? -16 : 6);
+    const offsetY = m.hitboxOffsetY !== undefined ? m.hitboxOffsetY : (m.type === 'super' ? 12 : 30);
     const x = this.facing === 1 ? this.x + offsetX : this.x - offsetX - hbW;
-    const y = this.y - (m.type === 'super' ? 12 : 30) - hbH;
+    const y = this.y - offsetY - hbH;
     return { x, y, w: hbW, h: hbH };
   }
 

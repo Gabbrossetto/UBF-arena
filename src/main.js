@@ -1,8 +1,8 @@
-import { ROSTER } from './roster.js?v=36';
+import { ROSTER } from './roster.js?v=50';
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=36';
 import { ChiptuneBGM } from './bgm.js?v=36';
-import { GameEngine } from './engine.js?v=38';
+import { GameEngine } from './engine.js?v=50';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=38';
 import { initPWA } from './pwa.js?v=45';
