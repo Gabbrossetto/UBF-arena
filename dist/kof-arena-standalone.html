@@ -1190,15 +1190,16 @@ body {
 
 /* VIRTUAL TOUCH GAMEPAD */
 .touch-controls {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   padding: 10px max(10px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
   background: linear-gradient(180deg, #0c1018 0%, #07090f 100%);
   border-top: 1px solid rgba(148, 163, 184, 0.2);
-  user-select: none;
   -webkit-user-select: none;
+  user-select: none;
   touch-action: none;
   max-width: 100%;
   box-sizing: border-box;
@@ -1213,14 +1214,16 @@ body {
 
 .touch-dpad {
   position: relative;
-  width: clamp(96px, 26vw, 138px);
-  height: clamp(96px, 26vw, 138px);
+  width: clamp(132px, 35vw, 168px);
+  height: clamp(132px, 35vw, 168px);
   flex-shrink: 0;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 50%, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.95));
   border: 2px solid rgba(148, 163, 184, 0.35);
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7), 0 6px 20px rgba(0, 0, 0, 0.45);
   touch-action: none;
+  transform-origin: center center;
+  transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0) scale(var(--sc, 1));
 }
 
 .touch-dpad.active {
@@ -1229,7 +1232,7 @@ body {
 
 .dpad-arrow {
   position: absolute;
-  font-size: 13px;
+  font-size: 16px;
   color: rgba(148, 163, 184, 0.55);
   pointer-events: none;
   transition: color 0.08s ease, transform 0.08s ease;
@@ -1263,19 +1266,21 @@ body {
 }
 
 .touch-center {
-  flex-direction: column;
+  flex-direction: row;
   justify-content: center;
   gap: 8px;
+  transform-origin: center center;
+  transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0) scale(var(--sc, 1));
 }
 
 .touch-mini-btn {
-  min-width: 38px;
-  min-height: 38px;
+  min-width: 40px;
+  min-height: 40px;
   border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  background: rgba(15, 23, 42, 0.88);
   color: #e2e8f0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
   cursor: pointer;
   touch-action: manipulation;
@@ -1289,18 +1294,19 @@ body {
 .touch-right {
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 7px;
 }
 
 .touch-btn-row {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
 }
 
 .touch-btn {
-  width: clamp(40px, 10.5vw, 54px);
-  height: clamp(40px, 10.5vw, 54px);
+  --press-sc: 1;
+  width: clamp(50px, 13.4vw, 64px);
+  height: clamp(50px, 13.4vw, 64px);
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.28);
   background: radial-gradient(circle at 30% 30%, rgba(51, 65, 85, 0.92), rgba(15, 23, 42, 0.95));
@@ -1315,18 +1321,20 @@ body {
   cursor: pointer;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
   touch-action: none;
-  user-select: none;
   -webkit-user-select: none;
+  user-select: none;
+  transform-origin: center center;
+  transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0) scale(calc(var(--sc, 1) * var(--press-sc, 1)));
   transition: transform 0.06s ease, filter 0.06s ease;
 }
 
 .touch-btn span {
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.02em;
 }
 
 .touch-btn small {
-  font-size: 8.5px;
+  font-size: 9px;
   opacity: 0.65;
   font-weight: 700;
 }
@@ -1341,13 +1349,13 @@ body {
   background: radial-gradient(circle at 30% 30%, rgba(234, 88, 12, 0.9), rgba(124, 45, 18, 0.95));
 }
 .touch-btn.max {
-  width: clamp(36px, 9.5vw, 48px);
-  height: clamp(36px, 9.5vw, 48px);
+  width: clamp(46px, 12vw, 56px);
+  height: clamp(46px, 12vw, 56px);
   border-color: #fb923c;
 }
 
 .touch-btn.pressed {
-  transform: scale(0.9);
+  --press-sc: 0.9;
   filter: brightness(1.35);
   box-shadow: 0 0 14px rgba(250, 204, 21, 0.65);
 }
@@ -1603,7 +1611,18 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
   .touch-controls {
     flex: 1 1 auto;
     align-items: center;
-    padding: 14px max(10px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+    padding: 46px max(10px, env(safe-area-inset-right, 0px)) max(22px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  }
+
+  .touch-center {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    width: fit-content;
+    flex-direction: row;
+    gap: 10px;
   }
 
   .controls-strip {
@@ -1621,17 +1640,23 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
   .roster-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .touch-controls {
+    padding-inline: 8px;
+  }
+  .touch-btn-row {
+    gap: 5px;
+  }
   .touch-dpad {
-    width: 108px;
-    height: 108px;
+    width: clamp(124px, 34vw, 140px);
+    height: clamp(124px, 34vw, 140px);
   }
   .touch-btn {
-    width: 42px;
-    height: 42px;
+    width: clamp(47px, 13vw, 56px);
+    height: clamp(47px, 13vw, 56px);
   }
   .touch-btn.max {
-    width: 38px;
-    height: 38px;
+    width: clamp(44px, 11.8vw, 50px);
+    height: clamp(44px, 11.8vw, 50px);
   }
 }
 
@@ -1977,24 +2002,37 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
   }
 
   body.in-arena .touch-dpad {
-    width: 112px;
-    height: 112px;
-    opacity: 0.72;
-  }
-
-  body.in-arena .touch-btn {
-    width: 44px;
-    height: 44px;
+    width: clamp(138px, 36dvh, 168px);
+    height: clamp(138px, 36dvh, 168px);
     opacity: 0.78;
   }
 
+  body.in-arena .touch-right {
+    gap: 8px;
+  }
+
+  body.in-arena .touch-btn-row {
+    gap: 8px;
+  }
+
+  body.in-arena .touch-btn {
+    width: clamp(54px, 14.5dvh, 68px);
+    height: clamp(54px, 14.5dvh, 68px);
+    opacity: 0.82;
+  }
+
   body.in-arena .touch-btn.max {
-    width: 40px;
-    height: 40px;
+    width: clamp(48px, 13dvh, 60px);
+    height: clamp(48px, 13dvh, 60px);
+  }
+
+  body.in-arena .touch-center {
+    flex-direction: row;
+    gap: 8px;
   }
 
   body.in-arena .touch-mini-btn {
-    opacity: 0.72;
+    opacity: 0.78;
   }
 
   body.in-arena .match-over-bar {
@@ -2009,7 +2047,7 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
     inset: auto 0 0 0;
     background: transparent;
     border-top: none;
-    padding: 0 16px 12px;
+    padding: 0 18px 14px;
     pointer-events: none;
     z-index: 8;
   }
@@ -2018,10 +2056,22 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
   .touch-right {
     pointer-events: auto;
   }
+  .touch-dpad {
+    width: 156px;
+    height: 156px;
+  }
+  .touch-btn {
+    width: 62px;
+    height: 62px;
+  }
+  .touch-btn.max {
+    width: 54px;
+    height: 54px;
+  }
   .touch-dpad,
   .touch-btn,
   .touch-mini-btn {
-    opacity: 0.78;
+    opacity: 0.82;
   }
 }
 
@@ -2080,9 +2130,254 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
   min-height: 30px;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 
+/* SUPER CLASH GIANT MOBILE MASH BUTTON */
+body.super-clash-active .touch-controls {
+  opacity: 0.12 !important;
+  pointer-events: none !important;
+  transition: opacity 0.12s ease;
+}
 
+body.super-clash-active .training-bar {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
 
+.clash-mash-overlay {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  transform: translate(-50%, -50%);
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+.clash-mash-soca {
+  display: none;
+  font-family: "Arial Black", Impact, sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: clamp(24px, 7.5vw, 34px);
+  letter-spacing: 0.04em;
+  color: #fde047;
+  text-shadow: 0 3px 0 #090d16, 0 0 18px rgba(249, 115, 22, 0.95);
+  animation: clashSocaPulse 0.24s ease-in-out infinite alternate;
+}
+
+.clash-mash-btn {
+  pointer-events: auto;
+  width: clamp(192px, 32vw, 256px);
+  height: clamp(86px, 23dvh, 118px);
+  border-radius: 999px;
+  border: 4px solid #fef08a;
+  background: radial-gradient(circle at 50% 28%, #fde047 0%, #f97316 48%, #dc2626 95%);
+  color: #1c0802;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+  box-shadow:
+    0 8px 0 #7c2d12,
+    0 12px 28px rgba(0, 0, 0, 0.72),
+    0 0 30px rgba(249, 115, 22, 0.85);
+  transition: transform 0.04s ease, filter 0.04s ease, box-shadow 0.04s ease;
+  animation: clashBtnPulse 0.45s ease-in-out infinite alternate;
+}
+
+.clash-mash-main {
+  font-family: "Arial Black", Impact, sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: clamp(24px, 4.5vw, 34px);
+  line-height: 1.05;
+  color: #ffffff;
+  text-shadow: 0 3px 0 #7c2d12, 0 0 12px rgba(254, 240, 138, 0.9);
+}
+
+.clash-mash-sub {
+  font-family: "Arial Black", sans-serif;
+  font-size: clamp(10px, 1.8vw, 13px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fef9c3;
+  text-shadow: 0 2px 0 #7c2d12;
+}
+
+.clash-mash-btn:active,
+.clash-mash-btn.hit-pop {
+  transform: translateY(5px) scale(0.92);
+  filter: brightness(1.32);
+  box-shadow:
+    0 3px 0 #7c2d12,
+    0 6px 18px rgba(0, 0, 0, 0.7),
+    0 0 42px rgba(254, 240, 138, 1);
+}
+
+@keyframes clashBtnPulse {
+  from { box-shadow: 0 8px 0 #7c2d12, 0 12px 26px rgba(0, 0, 0, 0.72), 0 0 22px rgba(249, 115, 22, 0.78); }
+  to   { box-shadow: 0 8px 0 #7c2d12, 0 12px 32px rgba(0, 0, 0, 0.75), 0 0 42px rgba(254, 240, 138, 0.96); }
+}
+
+@keyframes clashSocaPulse {
+  from { transform: scale(0.96) rotate(-1.5deg); }
+  to   { transform: scale(1.07) rotate(1.5deg); }
+}
+
+@media (max-width: 780px) and (min-height: 561px) {
+  .clash-mash-overlay {
+    inset: 56.25vw 0 0 0;
+    left: 0;
+    top: 56.25vw;
+    transform: none;
+    padding: 12px 16px max(18px, env(safe-area-inset-bottom, 0px));
+    background: radial-gradient(circle at 50% 50%, rgba(124, 45, 18, 0.32), rgba(7, 9, 15, 0.75));
+  }
+  .clash-mash-soca {
+    display: block;
+  }
+  .clash-mash-btn {
+    width: clamp(240px, 80vw, 330px);
+    height: clamp(128px, 22dvh, 168px);
+  }
+  .clash-mash-main {
+    font-size: clamp(32px, 9.5vw, 44px);
+  }
+  .clash-mash-sub {
+    font-size: clamp(12px, 3.6vw, 15px);
+  }
+}
+
+/* INTERACTIVE TOUCH CONTROLS LAYOUT EDITOR */
+.touch-editor-bar {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  width: min(680px, calc(100vw - 16px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(9, 13, 22, 0.94);
+  border: 1.5px solid rgba(250, 204, 21, 0.65);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(8px);
+}
+
+.te-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.te-badge {
+  font-size: 12px;
+  font-weight: 900;
+  color: #fde047;
+  background: rgba(249, 115, 22, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.te-hint {
+  font-size: 11px;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.te-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.te-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+  min-height: 34px;
+}
+
+body.editing-touch-layout #arena-screen.layout-preview-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(6, 10, 20, 0.94);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+body.editing-touch-layout #arena-screen.layout-preview-mode .arena-canvas-wrap {
+  background: radial-gradient(circle at 50% 48%, #111827 0%, #05070c 72%);
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.22);
+}
+
+body.editing-touch-layout .touch-controls {
+  display: flex !important;
+  pointer-events: auto !important;
+  z-index: 65 !important;
+  opacity: 1 !important;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+body.editing-touch-layout [data-layout-id] {
+  cursor: grab;
+  opacity: 1 !important;
+  outline: 2px dashed rgba(250, 204, 21, 0.55);
+  outline-offset: 4px;
+}
+
+body.editing-touch-layout [data-layout-id].layout-selected {
+  outline: 3px solid #fde047;
+  outline-offset: 5px;
+  box-shadow: 0 0 24px rgba(250, 204, 21, 0.72);
+  cursor: grabbing;
+}
+
+@media (max-height: 560px) {
+  .touch-editor-bar {
+    padding: 5px 10px;
+    gap: 4px;
+  }
+  .te-hint {
+    font-size: 10px;
+  }
+  .te-btn {
+    padding: 3px 8px;
+    font-size: 11px;
+    min-height: 30px;
+  }
+}
 
 </style>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
@@ -2105,6 +2400,7 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
           <span class="vol-pct" id="vol-pct">60%</span>
         </label>
         <button id="btn-touch-toggle" class="arcade-btn ghost" type="button" title="Mostrar/ocultar controles virtuais na tela">Touch: Auto</button>
+        <button id="btn-touch-config" class="arcade-btn ghost" type="button" title="Mover e redimensionar controles touch (pinça)" aria-label="Configurar posição e tamanho dos controles touch">⚙ Controles</button>
         <button id="btn-orientation" class="arcade-btn ghost hidden" type="button" title="Alternar orientação da tela no celular">Tela: Paisagem</button>
         <button id="btn-fullscreen" class="arcade-btn ghost" type="button" title="Tela cheia" aria-label="Tela cheia">⛶</button>
         <button id="btn-install" class="arcade-btn primary hidden" type="button" title="Instalar UBF 98 como aplicativo">⬇ Instalar</button>
@@ -2286,10 +2582,37 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
           </div>
         </div>
 
+        <!-- SUPER CLASH MOBILE GIANT MASH OVERLAY -->
+        <div id="clash-mash-overlay" class="clash-mash-overlay hidden" role="region" aria-label="Botão rápido de Super Clash">
+          <div class="clash-mash-soca" aria-hidden="true">SOCA! SOCA! SOCA!</div>
+          <button id="btn-clash-mash" class="clash-mash-btn" type="button" aria-label="Aperte sem parar para vencer o Super Clash">
+            <span class="clash-mash-main">⚡ SOCA! ⚡</span>
+            <span class="clash-mash-sub">APERTE SEM PARAR!</span>
+          </button>
+        </div>
+
+        <!-- TOUCH LAYOUT EDITOR TOOLBAR -->
+        <div id="touch-editor-bar" class="touch-editor-bar hidden" role="toolbar" aria-label="Editor de controles touch">
+          <div class="te-info">
+            <span class="te-badge" id="touch-editor-selected">Joystick · 100%</span>
+            <span class="te-hint">Arraste para mover · Pinça com 2 dedos para redimensionar</span>
+          </div>
+          <div class="te-actions">
+            <button id="btn-te-smaller" class="arcade-btn ghost te-btn" type="button" aria-label="Diminuir controle selecionado">−</button>
+            <button id="btn-te-bigger" class="arcade-btn ghost te-btn" type="button" aria-label="Aumentar controle selecionado">+</button>
+            <button id="btn-te-all-smaller" class="arcade-btn ghost te-btn" type="button" title="Diminuir todos os controles">Todos −</button>
+            <button id="btn-te-all-bigger" class="arcade-btn ghost te-btn" type="button" title="Aumentar todos os controles">Todos +</button>
+            <button id="btn-te-reset" class="arcade-btn ghost te-btn" type="button">Resetar</button>
+            <button id="btn-te-cancel" class="arcade-btn ghost te-btn" type="button">Cancelar</button>
+            <button id="btn-te-save" class="arcade-btn primary te-btn" type="button">✓ Salvar</button>
+          </div>
+          <div id="touch-editor-live" class="visually-hidden" aria-live="polite"></div>
+        </div>
+
         <!-- VIRTUAL TOUCH GAMEPAD FOR MOBILE -->
         <div id="touch-controls" class="touch-controls hidden" aria-label="Controles Touch">
           <div class="touch-left">
-            <div id="touch-dpad" class="touch-dpad" role="application" aria-label="Direcional">
+            <div id="touch-dpad" class="touch-dpad" role="application" aria-label="Direcional" data-layout-id="dpad" data-layout-label="Joystick">
               <span class="dpad-arrow up" aria-hidden="true">▲</span>
               <span class="dpad-arrow right" aria-hidden="true">▶</span>
               <span class="dpad-arrow down" aria-hidden="true">▼</span>
@@ -2298,21 +2621,22 @@ button, .arcade-btn, .seg-btn, .target-pill, .roster-card, .menu-card {
             </div>
           </div>
 
-          <div class="touch-center">
+          <div id="touch-center" class="touch-center" data-layout-id="center" data-layout-label="Pausa">
             <button id="touch-pause-btn" class="touch-mini-btn" type="button" aria-label="Pausar">⏸</button>
+            <button id="touch-config-btn" class="touch-mini-btn" type="button" aria-label="Configurar controles" title="Mover e redimensionar controles">⚙</button>
           </div>
 
           <div class="touch-right" id="touch-buttons">
             <div class="touch-btn-row top">
-              <button class="touch-btn sp1" data-touch-btn="special1" type="button" aria-label="Especial 1"><span>E1</span><small>U</small></button>
-              <button class="touch-btn sp2" data-touch-btn="special2" type="button" aria-label="Especial 2"><span>E2</span><small>I</small></button>
-              <button class="touch-btn sup" data-touch-btn="super" type="button" aria-label="Super Ataque"><span>SUP</span><small>O</small></button>
-              <button class="touch-btn max" data-touch-btn="maxMode" type="button" aria-label="MAX Mode e Guard Cancel"><span>MAX</span><small>Q</small></button>
+              <button class="touch-btn sp1" data-touch-btn="special1" data-layout-id="special1" data-layout-label="E1" type="button" aria-label="Especial 1"><span>E1</span><small>U</small></button>
+              <button class="touch-btn sp2" data-touch-btn="special2" data-layout-id="special2" data-layout-label="E2" type="button" aria-label="Especial 2"><span>E2</span><small>I</small></button>
+              <button class="touch-btn sup" data-touch-btn="super" data-layout-id="super" data-layout-label="SUP" type="button" aria-label="Super Ataque"><span>SUP</span><small>O</small></button>
+              <button class="touch-btn max" data-touch-btn="maxMode" data-layout-id="maxMode" data-layout-label="MAX" type="button" aria-label="MAX Mode e Guard Cancel"><span>MAX</span><small>Q</small></button>
             </div>
             <div class="touch-btn-row bottom">
-              <button class="touch-btn lgt" data-touch-btn="light" type="button" aria-label="Golpe Leve"><span>LEVE</span><small>J</small></button>
-              <button class="touch-btn hvy" data-touch-btn="heavy" type="button" aria-label="Golpe Forte"><span>FORTE</span><small>K</small></button>
-              <button class="touch-btn kck" data-touch-btn="kick" type="button" aria-label="Chute"><span>CHUTE</span><small>L</small></button>
+              <button class="touch-btn lgt" data-touch-btn="light" data-layout-id="light" data-layout-label="LEVE" type="button" aria-label="Golpe Leve"><span>LEVE</span><small>J</small></button>
+              <button class="touch-btn hvy" data-touch-btn="heavy" data-layout-id="heavy" data-layout-label="FORTE" type="button" aria-label="Golpe Forte"><span>FORTE</span><small>K</small></button>
+              <button class="touch-btn kck" data-touch-btn="kick" data-layout-id="kick" data-layout-label="CHUTE" type="button" aria-label="Chute"><span>CHUTE</span><small>L</small></button>
             </div>
           </div>
         </div>
@@ -4495,6 +4819,7 @@ class GameEngine {
 
     this.keys = new Set();
     this.touchInput = {};
+    this.touchActive = false;
     this._bindKeyboard();
 
     this.particles = [];
@@ -4515,6 +4840,10 @@ class GameEngine {
     this.arcadeTotal = 0;
     this.isBossMatch = false;
     this.superClash = null;
+    this._queuedTouchClashTaps = 0;
+    this._lastNotifiedSuperClash = false;
+    this._clashGuestReleaseTimer = null;
+    this.onSuperClashChange = null;
   }
 
   _bindKeyboard() {
@@ -4545,6 +4874,8 @@ class GameEngine {
     this.particles = [];
     this.groundRemains = [];
     this.superClash = null;
+    this._queuedTouchClashTaps = 0;
+    this._notifySuperClashState();
     this.spawnFloatingText(640, -140, 'POSIÇÕES RESETADAS', '#38bdf8');
   }
 
@@ -4655,6 +4986,13 @@ class GameEngine {
   stop() {
     this.running = false;
     if (this._raf) cancelAnimationFrame(this._raf);
+    if (this._clashGuestReleaseTimer) {
+      clearTimeout(this._clashGuestReleaseTimer);
+      this._clashGuestReleaseTimer = null;
+    }
+    this.superClash = null;
+    this._queuedTouchClashTaps = 0;
+    this._notifySuperClashState();
   }
 
   _startRound() {
@@ -4690,6 +5028,8 @@ class GameEngine {
     this.groundWaves = [];
     this.groundRemains = [];
     this.superClash = null;
+    this._queuedTouchClashTaps = 0;
+    this._notifySuperClashState();
     this.counterFlash = 0;
     this.dramaticKoTimer = 0;
     this.dramaticZoom = 1;
@@ -5071,6 +5411,34 @@ class GameEngine {
     this.touchInput = nextInput || {};
   }
 
+  setTouchActive(active) {
+    this.touchActive = Boolean(active);
+  }
+
+  _notifySuperClashState() {
+    const active = Boolean(this.superClash);
+    if (active !== this._lastNotifiedSuperClash) {
+      this._lastNotifiedSuperClash = active;
+      if (this.onSuperClashChange) this.onSuperClashChange(active);
+    }
+  }
+
+  triggerSuperClashMash() {
+    if (!this.superClash) return;
+    if (this.netRole === 'guest') {
+      if (this.netSend) {
+        if (this._clashGuestReleaseTimer) clearTimeout(this._clashGuestReleaseTimer);
+        this.netSend({ type: 'input', keys: { ...this._readP1Input(), super: true } });
+        this._clashGuestReleaseTimer = setTimeout(() => {
+          this._clashGuestReleaseTimer = null;
+          if (this.netSend) this.netSend({ type: 'input', keys: { ...this._readP1Input(), super: false } });
+        }, 24);
+      }
+      return;
+    }
+    this._queuedTouchClashTaps += 1;
+  }
+
   _readP1Input() {
     const k = this.keys;
     const t = this.touchInput;
@@ -5255,6 +5623,8 @@ class GameEngine {
         } else if (this.dummyMode === 'block') {
           // Hold back relative to facing so dummy always blocks (great for Guard Crush & Throw practice!)
           in2 = this.p2.facing === -1 ? { right: true } : { left: true };
+        } else {
+          in2 = this._readP2Input();
         }
       } else {
         in2 = this.ai ? this.ai.getInput(simDt, this.p2, this.p1) : this._readP2Input();
@@ -5408,6 +5778,7 @@ class GameEngine {
       p1Pulse: snap.sc.p1,
       p2Pulse: snap.sc.p2,
     } : null;
+    this._notifySuperClashState();
     if (snap.dk > 0 && this.dramaticKoTimer <= 0) {
       this.dramaticKoTimer = snap.dk;
       this.dramaticFocusX = snap.fx;
@@ -5489,6 +5860,7 @@ class GameEngine {
     this.p1.vx = 0;
     this.p2.vx = 0;
 
+    this._queuedTouchClashTaps = 0;
     this.superClash = {
       balance: 0.5,
       timer: 3.8,
@@ -5505,6 +5877,7 @@ class GameEngine {
       p1Pulse: 0,
       p2Pulse: 0,
     };
+    this._notifySuperClashState();
   }
 
   _updateSuperClash(dt) {
@@ -5536,8 +5909,11 @@ class GameEngine {
     }
 
     const tapPower = 0.056;
+    const touchTaps = this._queuedTouchClashTaps;
+    this._queuedTouchClashTaps = 0;
+    const p1Hits = Math.min(4, ((in1.super && !sc.prevP1Super) ? 1 : 0) + touchTaps);
 
-    if (in1.super && !sc.prevP1Super) {
+    for (let h = 0; h < p1Hits; h++) {
       sc.balance = Math.min(1, sc.balance + tapPower);
       sc.p1Taps += 1;
       sc.p1Pulse = 1.0;
@@ -5605,6 +5981,8 @@ class GameEngine {
 
   _resolveSuperClash(winner, loser) {
     this.superClash = null;
+    this._queuedTouchClashTaps = 0;
+    this._notifySuperClashState();
 
     // Clear colliding Super projectiles so winner isn't hit by loser's leftover blast
     this.projectiles = this.projectiles.filter((p) => !(p.spec.isSuper || p.spec.piercing));
@@ -6165,6 +6543,61 @@ class GameEngine {
     }
   }
 
+  _drawClashKeycap(ctx, cx, cy, w, h, label, accent, pressed) {
+    const pushY = pressed ? 5 : 0;
+    const depth = pressed ? 3 : 8;
+    const x = cx - w / 2;
+    const y = cy - h / 2 + pushY;
+
+    ctx.save();
+    // Outer shadow / bevel base
+    ctx.fillStyle = pressed ? '#78350f' : '#090d16';
+    ctx.beginPath();
+    ctx.roundRect(x - 2, y + depth, w + 4, h + 2, 12);
+    ctx.fill();
+
+    // Keycap top surface
+    const g = ctx.createLinearGradient(x, y, x, y + h);
+    if (pressed) {
+      g.addColorStop(0, '#fef08a');
+      g.addColorStop(0.55, '#f59e0b');
+      g.addColorStop(1, '#ea580c');
+    } else {
+      g.addColorStop(0, '#334155');
+      g.addColorStop(0.55, '#1e293b');
+      g.addColorStop(1, '#0f172a');
+    }
+    ctx.shadowColor = pressed ? '#fef08a' : (accent || '#facc15');
+    ctx.shadowBlur = pressed ? 24 : 12;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 11);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = pressed ? 4 : 3;
+    ctx.strokeStyle = pressed ? '#ffffff' : (accent || '#facc15');
+    ctx.stroke();
+
+    // Inner highlight strip
+    ctx.fillStyle = pressed ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.14)';
+    ctx.beginPath();
+    ctx.roundRect(x + 6, y + 4, w - 12, 8, 4);
+    ctx.fill();
+
+    // Key label
+    const fontSize = label.length > 3 ? Math.round(h * 0.36) : Math.round(h * 0.56);
+    ctx.font = `900 ${fontSize}px "Arial Black", Impact, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = pressed ? '#7c2d12' : '#020617';
+    if (!pressed) ctx.strokeText(label, cx, y + h / 2 + 1);
+    ctx.fillStyle = pressed ? '#1e0b02' : '#ffffff';
+    ctx.fillText(label, cx, y + h / 2 + 1);
+    ctx.restore();
+  }
+
   _drawSuperClash(ctx) {
     const sc = this.superClash;
     if (!sc) return;
@@ -6229,7 +6662,6 @@ class GameEngine {
       const accent = fighter.config.accent || (isLeft ? '#38bdf8' : '#ef4444');
 
       ctx.save();
-      // Angled anime cut-in frame path
       ctx.beginPath();
       ctx.moveTo(px + Math.max(0, slant), py);
       ctx.lineTo(px + pw + Math.min(0, slant), py);
@@ -6240,7 +6672,6 @@ class GameEngine {
       ctx.save();
       ctx.clip();
 
-      // Speedline backdrop behind portrait
       const bg = ctx.createLinearGradient(px, py, px, py + ph);
       bg.addColorStop(0, '#0f172a');
       bg.addColorStop(0.55, fighter.config.accentDark || '#1e293b');
@@ -6258,7 +6689,6 @@ class GameEngine {
         ctx.stroke();
       }
 
-      // Draw detailed character select portrait with crisp cover-fit crop
       if (img && img.width && img.height) {
         ctx.imageSmoothingEnabled = false;
         const imgAspect = img.width / img.height;
@@ -6285,7 +6715,6 @@ class GameEngine {
         ctx.restore();
       }
 
-      // Tap pulse / losing heat overlay
       if (pulse > 0.05) {
         ctx.fillStyle = `rgba(255, 255, 255, ${pulse * 0.32})`;
         ctx.fillRect(px - 20, py, pw + 40, ph);
@@ -6294,7 +6723,6 @@ class GameEngine {
         ctx.fillRect(px - 20, py, pw + 40, ph);
       }
 
-      // Bottom nameplate inside frame
       ctx.fillStyle = 'rgba(6, 10, 20, 0.86)';
       ctx.fillRect(px - 20, py + ph - 34, pw + 40, 34);
       ctx.fillStyle = accent;
@@ -6306,7 +6734,6 @@ class GameEngine {
 
       ctx.restore(); // end clip
 
-      // Glowing frame border
       ctx.shadowColor = isLosing ? '#ef4444' : (pulse > 0.1 ? '#fef08a' : accent);
       ctx.shadowBlur = 16 + pulse * 14;
       ctx.strokeStyle = pulse > 0.1 ? '#fef08a' : accent;
@@ -6321,23 +6748,142 @@ class GameEngine {
     // 4. Title + Countdown Banner
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.font = 'italic 900 38px "Arial Black", Impact, sans-serif';
+    ctx.font = 'italic 900 34px "Arial Black", Impact, sans-serif';
     ctx.lineWidth = 7;
     ctx.strokeStyle = '#090d16';
     ctx.shadowColor = '#f97316';
     ctx.shadowBlur = 22;
-    ctx.strokeText('⚡ SUPER CLASH! ⚡', this.width / 2, 136);
+    ctx.strokeText('⚡ SUPER CLASH! ⚡', this.width / 2, 112);
     ctx.fillStyle = '#fde047';
-    ctx.fillText('⚡ SUPER CLASH! ⚡', this.width / 2, 136);
+    ctx.fillText('⚡ SUPER CLASH! ⚡', this.width / 2, 112);
 
     ctx.shadowBlur = 0;
-    ctx.font = 'bold 14px monospace';
+    ctx.font = 'bold 13px monospace';
     ctx.lineWidth = 4;
     const secStr = `${Math.max(0, sc.timer).toFixed(1)}s`;
-    ctx.strokeText(`TEMPO: ${secStr}  •  PERDEDOR TOMA SUPER +50% DANO!`, this.width / 2, 162);
+    ctx.strokeText(`TEMPO: ${secStr}  •  PERDEDOR TOMA SUPER +50% DANO!`, this.width / 2, 136);
     ctx.fillStyle = '#fef3c7';
-    ctx.fillText(`TEMPO: ${secStr}  •  PERDEDOR TOMA SUPER +50% DANO!`, this.width / 2, 162);
+    ctx.fillText(`TEMPO: ${secStr}  •  PERDEDOR TOMA SUPER +50% DANO!`, this.width / 2, 136);
     ctx.restore();
+
+    // 4.5. GIANT ANIMATED "SOCA! SOCA! SOCA!" + KEYCAP / MOBILE PROMPT
+    const pulseBoost = Math.max(sc.p1Pulse, sc.p2Pulse);
+    ctx.save();
+    // Radiating kinetic speedlines around center
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const laneY = 186 + Math.floor(i / 2) * 24 + Math.sin(t * 28 + i) * 3;
+      const len = 36 + ((t * 280 + i * 31) % 44);
+      ctx.beginPath();
+      ctx.moveTo(this.width / 2 + side * 235, laneY);
+      ctx.lineTo(this.width / 2 + side * (235 + len), laneY);
+      ctx.stroke();
+    }
+
+    const words = ['SOCA!', 'SOCA!', 'SOCA!'];
+    const xOffsets = [-156, 0, 156];
+    const socaColors = ['#fef08a', '#ffffff', '#fde047'];
+    for (let i = 0; i < words.length; i++) {
+      const phase = t * 16 + i * 1.15;
+      const bounce = Math.abs(Math.sin(phase));
+      const wy = 212 - bounce * 14;
+      const wScale = 1 + bounce * 0.14 + pulseBoost * 0.10;
+      const tilt = Math.sin(t * 14 + i * 1.7) * 0.08;
+
+      ctx.save();
+      ctx.translate(this.width / 2 + xOffsets[i], wy);
+      ctx.rotate(tilt);
+      ctx.scale(wScale, wScale);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'italic 900 38px "Arial Black", Impact, sans-serif';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#090d16';
+      ctx.shadowColor = i === 1 ? '#ef4444' : '#f97316';
+      ctx.shadowBlur = 24;
+      ctx.strokeText(words[i], 0, 0);
+
+      const tg = ctx.createLinearGradient(0, -22, 0, 20);
+      tg.addColorStop(0, '#ffffff');
+      tg.addColorStop(0.45, socaColors[i]);
+      tg.addColorStop(1, '#f97316');
+      ctx.fillStyle = tg;
+      ctx.fillText(words[i], 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    const isCPU = Boolean(this.ai && !this.netRole && (this.mode !== 'training' || this.dummyMode === 'cpu'));
+    const isDummyStand = this.mode === 'training' && this.dummyMode !== 'cpu';
+    const showDualPC = !this.netRole && !this.ai && this.mode !== 'training';
+
+    if (!this.touchActive) {
+      if (showDualPC) {
+        const p1Hit = sc.p1Pulse > 0.25 || Math.floor(t * 12) % 2 === 0;
+        const p2Hit = sc.p2Pulse > 0.25 || Math.floor(t * 12) % 2 === 1;
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.font = 'italic 900 15px "Arial Black", sans-serif';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#090d16';
+        ctx.strokeText('P1 APERTE', 355, 254);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('P1 APERTE', 355, 254);
+        ctx.strokeText('P2 APERTE', 605, 254);
+        ctx.fillStyle = '#f87171';
+        ctx.fillText('P2 APERTE', 605, 254);
+        ctx.restore();
+
+        this._drawClashKeycap(ctx, 355, 304, 94, 76, 'O', '#38bdf8', p1Hit);
+        this._drawClashKeycap(ctx, 605, 304, 94, 76, '6', '#f87171', p2Hit);
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.font = '900 14px "Arial Black", sans-serif';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#090d16';
+        ctx.strokeText('ou [ ESPAÇO ]', 355, 368);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillText('ou [ ESPAÇO ]', 355, 368);
+        ctx.strokeText('ou [ ENTER ]', 605, 368);
+        ctx.fillStyle = '#fee2e2';
+        ctx.fillText('ou [ ENTER ]', 605, 368);
+        ctx.restore();
+      } else {
+        const p1Hit = sc.p1Pulse > 0.25 || Math.floor(t * 11) % 2 === 0;
+        this._drawClashKeycap(ctx, 382, 304, 108, 84, 'O', '#fde047', p1Hit);
+        this._drawClashKeycap(ctx, 582, 304, 176, 72, 'ESPAÇO', '#38bdf8', p1Hit);
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.font = 'italic 900 18px "Arial Black", sans-serif';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#090d16';
+        ctx.strokeText('OU', 468, 310);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText('OU', 468, 310);
+
+        ctx.font = 'italic 900 20px "Arial Black", sans-serif';
+        ctx.strokeText('APERTE SEM PARAR!', this.width / 2, 374);
+        ctx.fillStyle = p1Hit ? '#fef08a' : '#fb923c';
+        ctx.fillText('APERTE SEM PARAR!', this.width / 2, 374);
+        ctx.restore();
+      }
+    } else {
+      // Subtle pulsing target glow rays behind the HTML giant mash button on mobile/touch
+      const targetR = 76 + Math.sin(t * 18) * 8 + pulseBoost * 16;
+      const tg = ctx.createRadialGradient(this.width / 2, 326, 12, this.width / 2, 326, targetR * 1.4);
+      tg.addColorStop(0, 'rgba(250, 204, 21, 0.34)');
+      tg.addColorStop(0.55, 'rgba(249, 115, 22, 0.16)');
+      tg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.arc(this.width / 2, 326, targetR * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 5. Flaming Tug-of-War Bar at the Bottom of the Screen
     const barW = 680;
@@ -6365,7 +6911,6 @@ class GameEngine {
       const fh = 12 + Math.sin(t * 22 + i * 1.7) * 7 + Math.cos(t * 31 + i * 2.9) * 5 + nearFrontBoost * 28;
       const fw = 15 + nearFrontBoost * 9;
 
-      // Outer red-orange flame tongue
       const flGrad = ctx.createLinearGradient(fx, barY + 4, fx, barY - fh);
       flGrad.addColorStop(0, 'rgba(220, 38, 38, 0.95)');
       flGrad.addColorStop(0.55, 'rgba(249, 115, 22, 0.85)');
@@ -6440,16 +6985,19 @@ class GameEngine {
     ctx.arc(frontX, barY + barH / 2, coreR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Button mash prompts below the bar
+    // Concise bottom labels beneath the bar
     const p1Blink = sc.p1Pulse > 0.1 || Math.floor(t * 10) % 2 === 0;
     const p2Blink = sc.p2Pulse > 0.1 || Math.floor(t * 10) % 2 === 1;
-    const isCPU = Boolean(this.ai && !this.netRole && (this.mode !== 'training' || this.dummyMode === 'cpu'));
-    const p1Prompt = this.netRole === 'guest' ? '1P (HOST) LUTANDO!' : 'APERTE [O] SEM PARAR!';
+    const p1Prompt = this.netRole === 'guest'
+      ? '1P (HOST) LUTANDO!'
+      : (this.touchActive ? 'P1: TOQUE RÁPIDO!' : 'P1: [O] / [ESPAÇO]');
     const p2Prompt = this.netRole === 'guest'
-      ? 'APERTE [O] SEM PARAR!'
-      : (this.netRole === 'host' ? '2P (ONLINE) LUTANDO!' : (isCPU ? 'CPU RESISTINDO!' : 'APERTE [6] SEM PARAR!'));
+      ? (this.touchActive ? 'P2: TOQUE RÁPIDO!' : 'P2: [O] / [ESPAÇO]')
+      : (this.netRole === 'host'
+        ? '2P (ONLINE) LUTANDO!'
+        : (isCPU ? 'CPU RESISTINDO!' : (isDummyStand ? 'P2: BONECO' : 'P2: [6] / [ENTER]')));
 
-    ctx.font = 'italic 900 18px "Arial Black", sans-serif';
+    ctx.font = 'italic 900 17px "Arial Black", sans-serif';
     ctx.lineWidth = 5;
     ctx.strokeStyle = '#090d16';
 
@@ -6927,10 +7475,37 @@ class OnlineClient {
 }
 
 // --- touch.js ---
-// Virtual Touch Gamepad for Mobile / Tablet play (multi-touch Pointer Events)
+// Virtual Touch Gamepad for Mobile / Tablet play + Interactive Drag & Pinch Layout Editor
 
 const DIR_KEYS = ['left', 'right', 'up', 'down'];
 const BTN_KEYS = ['light', 'heavy', 'kick', 'special1', 'special2', 'super', 'maxMode'];
+const LAYOUT_STORAGE_KEY = 'kof_touch_layout_v1';
+const MIN_SCALE = 0.6;
+const MAX_SCALE = 2.0;
+
+function loadLayoutStore() {
+  try {
+    const raw = localStorage.getItem(LAYOUT_STORAGE_KEY);
+    if (!raw) return { landscape: {}, portrait: {} };
+    const parsed = JSON.parse(raw);
+    return {
+      landscape: parsed && typeof parsed.landscape === 'object' ? parsed.landscape : {},
+      portrait: parsed && typeof parsed.portrait === 'object' ? parsed.portrait : {},
+    };
+  } catch (_) {
+    return { landscape: {}, portrait: {} };
+  }
+}
+
+function saveLayoutStore(store) {
+  try {
+    localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(store));
+  } catch (_) {}
+}
+
+function cloneStore(store) {
+  return JSON.parse(JSON.stringify(store));
+}
 
 function createTouchController({
   rootEl,
@@ -6938,9 +7513,16 @@ function createTouchController({
   nubEl,
   buttonsRootEl,
   pauseBtnEl,
+  configBtnEl,
+  editorBarEl,
+  editorSelectedEl,
+  editorLiveEl,
+  editorButtons = {},
   onInputChange,
   onPauseToggle,
   onFirstTouch,
+  onOpenConfig,
+  onEditModeChange,
 }) {
   const state = {
     left: false,
@@ -6957,9 +7539,206 @@ function createTouchController({
   };
 
   let dpadPointerId = null;
-  // Map<pointerId, string> for action buttons
   const activeBtnPointers = new Map();
 
+  // Interactive Layout Editor state
+  let editing = false;
+  let selectedId = 'dpad';
+  let layoutStore = loadLayoutStore();
+  let editSnapshot = null;
+  const activeEditPointers = new Map();
+  let dragState = null;
+  let pinchState = null;
+  let liveTimer = null;
+
+  const editableEls = rootEl ? Array.from(rootEl.querySelectorAll('[data-layout-id]')) : [];
+  const byId = new Map(editableEls.map((el) => [el.dataset.layoutId, el]));
+
+  function getOriKey() {
+    return window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
+  }
+
+  function getBucket(ori = getOriKey()) {
+    if (!layoutStore[ori] || typeof layoutStore[ori] !== 'object') {
+      layoutStore[ori] = {};
+    }
+    return layoutStore[ori];
+  }
+
+  function announce(msg) {
+    if (!editorLiveEl || !msg) return;
+    editorLiveEl.textContent = msg;
+    if (liveTimer) clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => {
+      if (editorLiveEl) editorLiveEl.textContent = '';
+    }, 1000);
+  }
+
+  function applyElementTransform(el, cfg) {
+    const tx = cfg && Number.isFinite(cfg.tx) ? cfg.tx : 0;
+    const ty = cfg && Number.isFinite(cfg.ty) ? cfg.ty : 0;
+    const sc = cfg && Number.isFinite(cfg.sc) ? cfg.sc : 1;
+    el.style.setProperty('--tx', `${tx.toFixed(1)}px`);
+    el.style.setProperty('--ty', `${ty.toFixed(1)}px`);
+    el.style.setProperty('--sc', sc.toFixed(3));
+  }
+
+  function clampTransform(el, rawTx, rawTy, rawSc) {
+    const sc = Math.max(MIN_SCALE, Math.min(MAX_SCALE, rawSc));
+    const prevTx = parseFloat(el.style.getPropertyValue('--tx')) || 0;
+    const prevTy = parseFloat(el.style.getPropertyValue('--ty')) || 0;
+    const prevSc = parseFloat(el.style.getPropertyValue('--sc')) || 1;
+    const rect = el.getBoundingClientRect();
+
+    if (!rect.width || !rect.height) {
+      return {
+        tx: Math.round(rawTx * 10) / 10,
+        ty: Math.round(rawTy * 10) / 10,
+        sc: Math.round(sc * 1000) / 1000,
+      };
+    }
+
+    const baseW = el.offsetWidth || (rect.width / prevSc) || 48;
+    const baseH = el.offsetHeight || (rect.height / prevSc) || 48;
+    const curCx = rect.left + rect.width / 2;
+    const curCy = rect.top + rect.height / 2;
+    const baseCx = curCx - prevTx;
+    const baseCy = curCy - prevTy;
+
+    const hw = (baseW * sc) / 2;
+    const hh = (baseH * sc) / 2;
+    const minCx = hw + 6;
+    const maxCx = Math.max(minCx, window.innerWidth - hw - 6);
+    const minCy = hh + 6;
+    const maxCy = Math.max(minCy, window.innerHeight - hh - 6);
+
+    const nextCx = Math.max(minCx, Math.min(maxCx, baseCx + rawTx));
+    const nextCy = Math.max(minCy, Math.min(maxCy, baseCy + rawTy));
+
+    return {
+      tx: Math.round((nextCx - baseCx) * 10) / 10,
+      ty: Math.round((nextCy - baseCy) * 10) / 10,
+      sc: Math.round(sc * 1000) / 1000,
+    };
+  }
+
+  function updateSelectedBadge() {
+    if (!editorSelectedEl) return;
+    const el = byId.get(selectedId);
+    const label = (el && el.dataset.layoutLabel) || 'Joystick';
+    const cfg = getBucket()[selectedId];
+    const pct = Math.round(((cfg && cfg.sc) || 1) * 100);
+    editorSelectedEl.textContent = `${label} · ${pct}%`;
+  }
+
+  function selectControl(id) {
+    if (!byId.has(id)) return;
+    selectedId = id;
+    editableEls.forEach((el) => {
+      el.classList.toggle('layout-selected', el.dataset.layoutId === id);
+    });
+    updateSelectedBadge();
+  }
+
+  function updateControl(id, rawTx, rawTy, rawSc) {
+    const el = byId.get(id);
+    if (!el) return;
+    const next = clampTransform(el, rawTx, rawTy, rawSc);
+    const bucket = getBucket();
+    if (Math.abs(next.tx) < 0.2 && Math.abs(next.ty) < 0.2 && Math.abs(next.sc - 1) < 0.005) {
+      delete bucket[id];
+      applyElementTransform(el, null);
+    } else {
+      bucket[id] = next;
+      applyElementTransform(el, next);
+    }
+    if (id === selectedId) updateSelectedBadge();
+  }
+
+  function applySavedLayout() {
+    if (!editableEls.length) return;
+    const bucket = getBucket();
+    const rootVisible = rootEl && !rootEl.classList.contains('hidden');
+    for (const el of editableEls) {
+      const id = el.dataset.layoutId;
+      const cfg = bucket[id];
+      if (!cfg) {
+        applyElementTransform(el, null);
+        continue;
+      }
+      if (rootVisible) {
+        const clamped = clampTransform(el, cfg.tx || 0, cfg.ty || 0, cfg.sc || 1);
+        bucket[id] = clamped;
+        applyElementTransform(el, clamped);
+      } else {
+        applyElementTransform(el, cfg);
+      }
+    }
+    if (editing) updateSelectedBadge();
+  }
+
+  function resetLayout() {
+    const ori = getOriKey();
+    layoutStore[ori] = {};
+    for (const el of editableEls) {
+      applyElementTransform(el, null);
+    }
+    updateSelectedBadge();
+    announce('Controles restaurados para o padrão');
+  }
+
+  function scaleControl(id, delta) {
+    const cfg = getBucket()[id] || { tx: 0, ty: 0, sc: 1 };
+    updateControl(id, cfg.tx || 0, cfg.ty || 0, (cfg.sc || 1) + delta);
+    const el = byId.get(id);
+    const label = (el && el.dataset.layoutLabel) || id;
+    const pct = Math.round(((getBucket()[id] && getBucket()[id].sc) || 1) * 100);
+    announce(`${label} em ${pct}%`);
+  }
+
+  function scaleAllControls(delta) {
+    for (const el of editableEls) {
+      const id = el.dataset.layoutId;
+      const cfg = getBucket()[id] || { tx: 0, ty: 0, sc: 1 };
+      updateControl(id, cfg.tx || 0, cfg.ty || 0, (cfg.sc || 1) + delta);
+    }
+    announce(delta > 0 ? 'Todos os controles aumentados' : 'Todos os controles diminuídos');
+  }
+
+  function enterEditMode() {
+    if (editing || !rootEl) return;
+    reset();
+    editing = true;
+    editSnapshot = cloneStore(layoutStore);
+    rootEl.classList.add('layout-editing');
+    if (editorBarEl) editorBarEl.classList.remove('hidden');
+    selectControl(byId.has(selectedId) ? selectedId : 'dpad');
+    requestAnimationFrame(() => applySavedLayout());
+    if (onEditModeChange) onEditModeChange(true);
+    announce('Modo de edição de controles ativado');
+  }
+
+  function exitEditMode({ save = true } = {}) {
+    if (!editing) return;
+    editing = false;
+    activeEditPointers.clear();
+    dragState = null;
+    pinchState = null;
+    if (rootEl) rootEl.classList.remove('layout-editing');
+    editableEls.forEach((el) => el.classList.remove('layout-selected'));
+    if (editorBarEl) editorBarEl.classList.add('hidden');
+
+    if (save) {
+      saveLayoutStore(layoutStore);
+    } else if (editSnapshot) {
+      layoutStore = editSnapshot;
+    }
+    editSnapshot = null;
+    applySavedLayout();
+    if (onEditModeChange) onEditModeChange(false);
+  }
+
+  // Gameplay input handling
   function emit() {
     if (onInputChange) onInputChange({ ...state });
   }
@@ -6979,6 +7758,7 @@ function createTouchController({
   function updateDpadFromEvent(e) {
     if (!dpadEl) return;
     const rect = dpadEl.getBoundingClientRect();
+    const dpadScale = dpadEl.offsetWidth ? rect.width / dpadEl.offsetWidth : 1;
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
     const maxR = Math.max(24, rect.width * 0.42);
@@ -6986,13 +7766,12 @@ function createTouchController({
     const dy = e.clientY - cy;
     const dist = Math.hypot(dx, dy);
 
-    // Clamp visual nub inside pad
     const clampedDist = Math.min(dist, maxR);
     const angle = Math.atan2(dy, dx);
     const vx = dist > 0 ? Math.cos(angle) * clampedDist : 0;
     const vy = dist > 0 ? Math.sin(angle) * clampedDist : 0;
     if (nubEl) {
-      nubEl.style.transform = `translate(calc(-50% + ${vx.toFixed(1)}px), calc(-50% + ${vy.toFixed(1)}px))`;
+      nubEl.style.transform = `translate(calc(-50% + ${(vx / dpadScale).toFixed(1)}px), calc(-50% + ${(vy / dpadScale).toFixed(1)}px))`;
     }
 
     const deadzone = rect.width * 0.13;
@@ -7004,7 +7783,6 @@ function createTouchController({
     } else {
       const nx = dx / dist;
       const ny = dy / dist;
-      // Slightly stricter vertical threshold for up to avoid accidental jumps when walking
       state.left = nx < -0.38;
       state.right = nx > 0.38;
       state.up = ny < -0.48;
@@ -7034,6 +7812,7 @@ function createTouchController({
 
   if (dpadEl) {
     dpadEl.addEventListener('pointerdown', (e) => {
+      if (editing) return;
       e.preventDefault();
       if (onFirstTouch) onFirstTouch();
       if (dpadPointerId !== null) return;
@@ -7046,7 +7825,7 @@ function createTouchController({
     });
 
     dpadEl.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== dpadPointerId) return;
+      if (editing || e.pointerId !== dpadPointerId) return;
       e.preventDefault();
       updateDpadFromEvent(e);
     });
@@ -7065,6 +7844,7 @@ function createTouchController({
     buttonsRootEl.querySelectorAll('[data-touch-btn]').forEach((btn) => {
       const actionKey = btn.dataset.touchBtn;
       btn.addEventListener('pointerdown', (e) => {
+        if (editing) return;
         e.preventDefault();
         if (onFirstTouch) onFirstTouch();
         activeBtnPointers.set(e.pointerId, actionKey);
@@ -7088,16 +7868,173 @@ function createTouchController({
 
   if (pauseBtnEl) {
     pauseBtnEl.addEventListener('pointerdown', (e) => {
+      if (editing) return;
       e.preventDefault();
       if (onFirstTouch) onFirstTouch();
       if (onPauseToggle) onPauseToggle();
     });
   }
 
-  // Prevent context menu on long-press over touch controls
+  if (configBtnEl) {
+    configBtnEl.addEventListener('pointerdown', (e) => {
+      if (editing) return;
+      e.preventDefault();
+      if (onFirstTouch) onFirstTouch();
+      if (onOpenConfig) onOpenConfig();
+    });
+  }
+
+  // Interactive drag + 2-finger pinch listeners on rootEl in edit mode
   if (rootEl) {
     rootEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    let firstFingerHit = false;
+    rootEl.addEventListener('pointerdown', (e) => {
+      if (!editing) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+
+      const hitEl = e.target.closest('[data-layout-id]');
+      activeEditPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try {
+        rootEl.setPointerCapture(e.pointerId);
+      } catch (_) {}
+
+      if (activeEditPointers.size === 1) {
+        firstFingerHit = Boolean(hitEl);
+        if (hitEl) {
+          const id = hitEl.dataset.layoutId;
+          selectControl(id);
+          const cur = getBucket()[id] || { tx: 0, ty: 0, sc: 1 };
+          dragState = {
+            id,
+            startX: e.clientX,
+            startY: e.clientY,
+            startTx: cur.tx || 0,
+            startTy: cur.ty || 0,
+            moved: false,
+          };
+        } else {
+          dragState = null;
+        }
+        pinchState = null;
+      } else if (activeEditPointers.size === 2) {
+        dragState = null;
+        if (!firstFingerHit && hitEl) {
+          selectControl(hitEl.dataset.layoutId);
+        }
+        const pts = Array.from(activeEditPointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const cur = getBucket()[selectedId] || { tx: 0, ty: 0, sc: 1 };
+        pinchState = {
+          id: selectedId,
+          initDist: Math.max(24, dist),
+          initMidX: (pts[0].x + pts[1].x) / 2,
+          initMidY: (pts[0].y + pts[1].y) / 2,
+          startTx: cur.tx || 0,
+          startTy: cur.ty || 0,
+          startSc: cur.sc || 1,
+        };
+      }
+    });
+
+    rootEl.addEventListener('pointermove', (e) => {
+      if (!editing || !activeEditPointers.has(e.pointerId)) return;
+      e.preventDefault();
+      activeEditPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pinchState && activeEditPointers.size >= 2) {
+        const pts = Array.from(activeEditPointers.values());
+        const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const curMidX = (pts[0].x + pts[1].x) / 2;
+        const curMidY = (pts[0].y + pts[1].y) / 2;
+        const nextSc = pinchState.startSc * (curDist / pinchState.initDist);
+        const nextTx = pinchState.startTx + (curMidX - pinchState.initMidX);
+        const nextTy = pinchState.startTy + (curMidY - pinchState.initMidY);
+        updateControl(pinchState.id, nextTx, nextTy, nextSc);
+      } else if (dragState && activeEditPointers.size === 1) {
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        if (!dragState.moved && Math.hypot(dx, dy) >= 4) {
+          dragState.moved = true;
+        }
+        if (dragState.moved) {
+          const curSc = (getBucket()[dragState.id] && getBucket()[dragState.id].sc) || 1;
+          updateControl(dragState.id, dragState.startTx + dx, dragState.startTy + dy, curSc);
+        }
+      }
+    });
+
+    const endEditPointer = (e) => {
+      if (!activeEditPointers.has(e.pointerId)) return;
+      activeEditPointers.delete(e.pointerId);
+      if (activeEditPointers.size < 2) {
+        pinchState = null;
+      }
+      if (activeEditPointers.size === 0) {
+        if (dragState && dragState.moved) {
+          const el = byId.get(dragState.id);
+          announce(`${(el && el.dataset.layoutLabel) || dragState.id} reposicionado`);
+        }
+        dragState = null;
+      }
+    };
+
+    rootEl.addEventListener('pointerup', endEditPointer);
+    rootEl.addEventListener('pointercancel', endEditPointer);
+    rootEl.addEventListener('lostpointercapture', endEditPointer);
+
+    rootEl.addEventListener('wheel', (e) => {
+      if (!editing) return;
+      e.preventDefault();
+      scaleControl(selectedId, e.deltaY < 0 ? 0.06 : -0.06);
+    }, { passive: false });
   }
+
+  // Editor toolbar buttons & accessible keyboard support
+  if (editorButtons.smaller) {
+    editorButtons.smaller.addEventListener('click', () => editing && scaleControl(selectedId, -0.10));
+  }
+  if (editorButtons.bigger) {
+    editorButtons.bigger.addEventListener('click', () => editing && scaleControl(selectedId, 0.10));
+  }
+  if (editorButtons.allSmaller) {
+    editorButtons.allSmaller.addEventListener('click', () => editing && scaleAllControls(-0.10));
+  }
+  if (editorButtons.allBigger) {
+    editorButtons.allBigger.addEventListener('click', () => editing && scaleAllControls(0.10));
+  }
+  if (editorButtons.reset) {
+    editorButtons.reset.addEventListener('click', () => editing && resetLayout());
+  }
+  if (editorButtons.cancel) {
+    editorButtons.cancel.addEventListener('click', () => editing && exitEditMode({ save: false }));
+  }
+  if (editorButtons.save) {
+    editorButtons.save.addEventListener('click', () => editing && exitEditMode({ save: true }));
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (!editing) return;
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      exitEditMode({ save: false });
+      return;
+    }
+    const cfg = getBucket()[selectedId] || { tx: 0, ty: 0, sc: 1 };
+    const step = 12;
+    if (e.code === 'ArrowLeft') { e.preventDefault(); updateControl(selectedId, (cfg.tx || 0) - step, cfg.ty || 0, cfg.sc || 1); }
+    else if (e.code === 'ArrowRight') { e.preventDefault(); updateControl(selectedId, (cfg.tx || 0) + step, cfg.ty || 0, cfg.sc || 1); }
+    else if (e.code === 'ArrowUp') { e.preventDefault(); updateControl(selectedId, cfg.tx || 0, (cfg.ty || 0) - step, cfg.sc || 1); }
+    else if (e.code === 'ArrowDown') { e.preventDefault(); updateControl(selectedId, cfg.tx || 0, (cfg.ty || 0) + step, cfg.sc || 1); }
+    else if (e.key === '+' || e.key === '=') { e.preventDefault(); scaleControl(selectedId, 0.10); }
+    else if (e.key === '-' || e.key === '_') { e.preventDefault(); scaleControl(selectedId, -0.10); }
+  });
+
+  window.addEventListener('resize', () => applySavedLayout());
+  window.addEventListener('orientationchange', () => setTimeout(() => applySavedLayout(), 160));
 
   function reset() {
     activeBtnPointers.clear();
@@ -7108,9 +8045,16 @@ function createTouchController({
     clearDpad();
   }
 
+  applySavedLayout();
+
   return {
     reset,
     getState: () => ({ ...state }),
+    enterEditMode,
+    exitEditMode,
+    isEditing: () => editing,
+    applySavedLayout,
+    resetLayout,
   };
 }
 
@@ -7311,6 +8255,7 @@ const onlineStatus = document.getElementById('online-status');
 const btnFight = document.getElementById('btn-fight');
 const btnBack = document.getElementById('btn-back');
 const btnTouchToggle = document.getElementById('btn-touch-toggle');
+const btnTouchConfig = document.getElementById('btn-touch-config');
 const btnOrientation = document.getElementById('btn-orientation');
 const btnFullscreen = document.getElementById('btn-fullscreen');
 const rotateBanner = document.getElementById('rotate-banner');
@@ -7349,6 +8294,19 @@ const touchDpadEl = document.getElementById('touch-dpad');
 const touchDpadNubEl = document.getElementById('touch-dpad-nub');
 const touchButtonsEl = document.getElementById('touch-buttons');
 const touchPauseBtnEl = document.getElementById('touch-pause-btn');
+const touchConfigBtnEl = document.getElementById('touch-config-btn');
+const clashMashOverlayEl = document.getElementById('clash-mash-overlay');
+const btnClashMash = document.getElementById('btn-clash-mash');
+const touchEditorBarEl = document.getElementById('touch-editor-bar');
+const touchEditorSelectedEl = document.getElementById('touch-editor-selected');
+const touchEditorLiveEl = document.getElementById('touch-editor-live');
+const btnTeSmaller = document.getElementById('btn-te-smaller');
+const btnTeBigger = document.getElementById('btn-te-bigger');
+const btnTeAllSmaller = document.getElementById('btn-te-all-smaller');
+const btnTeAllBigger = document.getElementById('btn-te-all-bigger');
+const btnTeReset = document.getElementById('btn-te-reset');
+const btnTeCancel = document.getElementById('btn-te-cancel');
+const btnTeSave = document.getElementById('btn-te-save');
 
 function getStoryAssetSrc(key) {
   return (window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__.story && window.__EMBEDDED_ASSETS__.story[key])
@@ -7617,15 +8575,53 @@ function isTouchControlsVisible() {
   return isTouchDevice();
 }
 
+let editorPrevPaused = false;
+
+function updateSuperClashOverlay(active) {
+  const isClash = Boolean(active) && state.screen === 'arena';
+  document.body.classList.toggle('super-clash-active', isClash);
+  if (clashMashOverlayEl) {
+    const showMobileBtn = isClash && isTouchControlsVisible();
+    clashMashOverlayEl.classList.toggle('hidden', !showMobileBtn);
+  }
+}
+
 function updateTouchControlsVisibility() {
   if (!touchControlsEl) return;
-  const visible = state.screen === 'arena' && isTouchControlsVisible();
+  const activeTouch = isTouchControlsVisible();
+  const visible = state.screen === 'arena' && activeTouch;
   touchControlsEl.classList.toggle('hidden', !visible);
   if (!visible && touchController) touchController.reset();
+  if (visible && touchController) {
+    requestAnimationFrame(() => touchController.applySavedLayout());
+  }
+  if (engine) {
+    engine.setTouchActive(activeTouch);
+  }
+  updateSuperClashOverlay(Boolean(engine && engine.superClash));
   if (btnTouchToggle) {
     const labels = { auto: 'Touch: Auto', on: 'Touch: ON', off: 'Touch: OFF' };
     btnTouchToggle.textContent = labels[touchMode] || 'Touch: Auto';
   }
+}
+
+function openTouchLayoutEditor() {
+  if (!touchController || touchController.isEditing()) return;
+  if (!isTouchControlsVisible()) {
+    touchMode = 'on';
+    try { localStorage.setItem('kof_touch_mode', touchMode); } catch (_) {}
+    if (btnTouchToggle) btnTouchToggle.textContent = 'Touch: ON';
+  }
+  if (state.screen === 'arena') {
+    editorPrevPaused = Boolean(engine && engine.paused);
+    if (engine) engine.paused = true;
+  } else if (arenaScreen && touchControlsEl) {
+    arenaScreen.classList.add('layout-preview-mode');
+    arenaScreen.classList.remove('hidden');
+    touchControlsEl.classList.remove('hidden');
+  }
+  document.body.classList.add('editing-touch-layout');
+  touchController.enterEditMode();
 }
 
 function updateOrientationUI() {
@@ -7686,15 +8682,20 @@ async function applyOrientationPreference({ allowFullscreen = false } = {}) {
 }
 
 function showScreen(name) {
+  if (touchController && touchController.isEditing()) {
+    touchController.exitEditMode({ save: false });
+  }
   state.screen = name;
   menuScreen.classList.toggle('hidden', name !== 'menu');
   storyIntroScreen.classList.toggle('hidden', name !== 'story');
   selectScreen.classList.toggle('hidden', name !== 'select');
   towerScreen.classList.toggle('hidden', name !== 'tower');
   arenaScreen.classList.toggle('hidden', name !== 'arena');
+  arenaScreen.classList.remove('layout-preview-mode');
   btnBack.classList.toggle('hidden', name !== 'arena');
   document.body.classList.toggle('in-arena', name === 'arena');
   updateTouchControlsVisibility();
+  updateSuperClashOverlay(Boolean(engine && engine.superClash));
   if (name === 'arena' && orientationMode === 'landscape') {
     applyOrientationPreference({ allowFullscreen: false });
   } else {
@@ -8059,6 +9060,8 @@ function ensureEngine() {
       btnRematch.textContent = isArcade ? 'Recomeçar do Início' : 'Revanche';
     }, bgm);
   }
+  engine.setTouchActive(isTouchControlsVisible());
+  engine.onSuperClashChange = (active) => updateSuperClashOverlay(active);
 }
 
 function startOnlineMatch(cfg, role) {
@@ -8291,13 +9294,26 @@ function bindUI() {
     });
   }
 
-  // Virtual touch gamepad controller
+  // Virtual touch gamepad controller + interactive pinch/drag layout editor
   touchController = createTouchController({
     rootEl: touchControlsEl,
     dpadEl: touchDpadEl,
     nubEl: touchDpadNubEl,
     buttonsRootEl: touchButtonsEl,
     pauseBtnEl: touchPauseBtnEl,
+    configBtnEl: touchConfigBtnEl,
+    editorBarEl: touchEditorBarEl,
+    editorSelectedEl: touchEditorSelectedEl,
+    editorLiveEl: touchEditorLiveEl,
+    editorButtons: {
+      smaller: btnTeSmaller,
+      bigger: btnTeBigger,
+      allSmaller: btnTeAllSmaller,
+      allBigger: btnTeAllBigger,
+      reset: btnTeReset,
+      cancel: btnTeCancel,
+      save: btnTeSave,
+    },
     onFirstTouch: () => audio.init(),
     onInputChange: (nextInput) => {
       if (engine) engine.setTouchInput(nextInput);
@@ -8307,7 +9323,54 @@ function bindUI() {
         engine.paused = !engine.paused;
       }
     },
+    onOpenConfig: () => openTouchLayoutEditor(),
+    onEditModeChange: (isEditing) => {
+      if (isEditing) return;
+      document.body.classList.remove('editing-touch-layout');
+      if (arenaScreen && arenaScreen.classList.contains('layout-preview-mode')) {
+        arenaScreen.classList.remove('layout-preview-mode');
+        if (state.screen !== 'arena') arenaScreen.classList.add('hidden');
+      }
+      if (state.screen === 'arena' && engine) {
+        engine.paused = editorPrevPaused;
+      }
+      updateTouchControlsVisibility();
+      if (btnTouchToggle) {
+        const labels = { auto: 'Touch: Auto', on: 'Touch: ON', off: 'Touch: OFF' };
+        btnTouchToggle.textContent = labels[touchMode] || 'Touch: Auto';
+      }
+    },
   });
+
+  if (btnTouchConfig) {
+    btnTouchConfig.addEventListener('click', () => {
+      audio.init(); audio.menuSelect();
+      openTouchLayoutEditor();
+    });
+  }
+
+  if (btnClashMash) {
+    let popTimer = null;
+    btnClashMash.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      audio.init();
+      if (engine) engine.triggerSuperClashMash();
+      btnClashMash.classList.remove('hit-pop');
+      void btnClashMash.offsetWidth;
+      btnClashMash.classList.add('hit-pop');
+      if (popTimer) clearTimeout(popTimer);
+      popTimer = setTimeout(() => {
+        btnClashMash.classList.remove('hit-pop');
+        popTimer = null;
+      }, 95);
+      if (navigator.vibrate) {
+        try { navigator.vibrate(12); } catch (_) {}
+      }
+    });
+  }
+  if (clashMashOverlayEl) {
+    clashMashOverlayEl.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
 
   if (btnTouchToggle) {
     btnTouchToggle.addEventListener('click', () => {

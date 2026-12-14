@@ -2,9 +2,9 @@ import { ROSTER } from './roster.js?v=50';
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=36';
 import { ChiptuneBGM } from './bgm.js?v=36';
-import { GameEngine } from './engine.js?v=50';
+import { GameEngine } from './engine.js?v=52';
 import { OnlineClient } from './net.js?v=36';
-import { createTouchController } from './touch.js?v=38';
+import { createTouchController } from './touch.js?v=52';
 import { initPWA } from './pwa.js?v=45';
 
 const STORY_COMICS = [
@@ -97,6 +97,7 @@ const onlineStatus = document.getElementById('online-status');
 const btnFight = document.getElementById('btn-fight');
 const btnBack = document.getElementById('btn-back');
 const btnTouchToggle = document.getElementById('btn-touch-toggle');
+const btnTouchConfig = document.getElementById('btn-touch-config');
 const btnOrientation = document.getElementById('btn-orientation');
 const btnFullscreen = document.getElementById('btn-fullscreen');
 const rotateBanner = document.getElementById('rotate-banner');
@@ -135,6 +136,19 @@ const touchDpadEl = document.getElementById('touch-dpad');
 const touchDpadNubEl = document.getElementById('touch-dpad-nub');
 const touchButtonsEl = document.getElementById('touch-buttons');
 const touchPauseBtnEl = document.getElementById('touch-pause-btn');
+const touchConfigBtnEl = document.getElementById('touch-config-btn');
+const clashMashOverlayEl = document.getElementById('clash-mash-overlay');
+const btnClashMash = document.getElementById('btn-clash-mash');
+const touchEditorBarEl = document.getElementById('touch-editor-bar');
+const touchEditorSelectedEl = document.getElementById('touch-editor-selected');
+const touchEditorLiveEl = document.getElementById('touch-editor-live');
+const btnTeSmaller = document.getElementById('btn-te-smaller');
+const btnTeBigger = document.getElementById('btn-te-bigger');
+const btnTeAllSmaller = document.getElementById('btn-te-all-smaller');
+const btnTeAllBigger = document.getElementById('btn-te-all-bigger');
+const btnTeReset = document.getElementById('btn-te-reset');
+const btnTeCancel = document.getElementById('btn-te-cancel');
+const btnTeSave = document.getElementById('btn-te-save');
 
 function getStoryAssetSrc(key) {
   return (window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__.story && window.__EMBEDDED_ASSETS__.story[key])
@@ -403,15 +417,53 @@ function isTouchControlsVisible() {
   return isTouchDevice();
 }
 
+let editorPrevPaused = false;
+
+function updateSuperClashOverlay(active) {
+  const isClash = Boolean(active) && state.screen === 'arena';
+  document.body.classList.toggle('super-clash-active', isClash);
+  if (clashMashOverlayEl) {
+    const showMobileBtn = isClash && isTouchControlsVisible();
+    clashMashOverlayEl.classList.toggle('hidden', !showMobileBtn);
+  }
+}
+
 function updateTouchControlsVisibility() {
   if (!touchControlsEl) return;
-  const visible = state.screen === 'arena' && isTouchControlsVisible();
+  const activeTouch = isTouchControlsVisible();
+  const visible = state.screen === 'arena' && activeTouch;
   touchControlsEl.classList.toggle('hidden', !visible);
   if (!visible && touchController) touchController.reset();
+  if (visible && touchController) {
+    requestAnimationFrame(() => touchController.applySavedLayout());
+  }
+  if (engine) {
+    engine.setTouchActive(activeTouch);
+  }
+  updateSuperClashOverlay(Boolean(engine && engine.superClash));
   if (btnTouchToggle) {
     const labels = { auto: 'Touch: Auto', on: 'Touch: ON', off: 'Touch: OFF' };
     btnTouchToggle.textContent = labels[touchMode] || 'Touch: Auto';
   }
+}
+
+function openTouchLayoutEditor() {
+  if (!touchController || touchController.isEditing()) return;
+  if (!isTouchControlsVisible()) {
+    touchMode = 'on';
+    try { localStorage.setItem('kof_touch_mode', touchMode); } catch (_) {}
+    if (btnTouchToggle) btnTouchToggle.textContent = 'Touch: ON';
+  }
+  if (state.screen === 'arena') {
+    editorPrevPaused = Boolean(engine && engine.paused);
+    if (engine) engine.paused = true;
+  } else if (arenaScreen && touchControlsEl) {
+    arenaScreen.classList.add('layout-preview-mode');
+    arenaScreen.classList.remove('hidden');
+    touchControlsEl.classList.remove('hidden');
+  }
+  document.body.classList.add('editing-touch-layout');
+  touchController.enterEditMode();
 }
 
 function updateOrientationUI() {
@@ -472,15 +524,20 @@ async function applyOrientationPreference({ allowFullscreen = false } = {}) {
 }
 
 function showScreen(name) {
+  if (touchController && touchController.isEditing()) {
+    touchController.exitEditMode({ save: false });
+  }
   state.screen = name;
   menuScreen.classList.toggle('hidden', name !== 'menu');
   storyIntroScreen.classList.toggle('hidden', name !== 'story');
   selectScreen.classList.toggle('hidden', name !== 'select');
   towerScreen.classList.toggle('hidden', name !== 'tower');
   arenaScreen.classList.toggle('hidden', name !== 'arena');
+  arenaScreen.classList.remove('layout-preview-mode');
   btnBack.classList.toggle('hidden', name !== 'arena');
   document.body.classList.toggle('in-arena', name === 'arena');
   updateTouchControlsVisibility();
+  updateSuperClashOverlay(Boolean(engine && engine.superClash));
   if (name === 'arena' && orientationMode === 'landscape') {
     applyOrientationPreference({ allowFullscreen: false });
   } else {
@@ -845,6 +902,8 @@ function ensureEngine() {
       btnRematch.textContent = isArcade ? 'Recomeçar do Início' : 'Revanche';
     }, bgm);
   }
+  engine.setTouchActive(isTouchControlsVisible());
+  engine.onSuperClashChange = (active) => updateSuperClashOverlay(active);
 }
 
 function startOnlineMatch(cfg, role) {
@@ -1077,13 +1136,26 @@ function bindUI() {
     });
   }
 
-  // Virtual touch gamepad controller
+  // Virtual touch gamepad controller + interactive pinch/drag layout editor
   touchController = createTouchController({
     rootEl: touchControlsEl,
     dpadEl: touchDpadEl,
     nubEl: touchDpadNubEl,
     buttonsRootEl: touchButtonsEl,
     pauseBtnEl: touchPauseBtnEl,
+    configBtnEl: touchConfigBtnEl,
+    editorBarEl: touchEditorBarEl,
+    editorSelectedEl: touchEditorSelectedEl,
+    editorLiveEl: touchEditorLiveEl,
+    editorButtons: {
+      smaller: btnTeSmaller,
+      bigger: btnTeBigger,
+      allSmaller: btnTeAllSmaller,
+      allBigger: btnTeAllBigger,
+      reset: btnTeReset,
+      cancel: btnTeCancel,
+      save: btnTeSave,
+    },
     onFirstTouch: () => audio.init(),
     onInputChange: (nextInput) => {
       if (engine) engine.setTouchInput(nextInput);
@@ -1093,7 +1165,54 @@ function bindUI() {
         engine.paused = !engine.paused;
       }
     },
+    onOpenConfig: () => openTouchLayoutEditor(),
+    onEditModeChange: (isEditing) => {
+      if (isEditing) return;
+      document.body.classList.remove('editing-touch-layout');
+      if (arenaScreen && arenaScreen.classList.contains('layout-preview-mode')) {
+        arenaScreen.classList.remove('layout-preview-mode');
+        if (state.screen !== 'arena') arenaScreen.classList.add('hidden');
+      }
+      if (state.screen === 'arena' && engine) {
+        engine.paused = editorPrevPaused;
+      }
+      updateTouchControlsVisibility();
+      if (btnTouchToggle) {
+        const labels = { auto: 'Touch: Auto', on: 'Touch: ON', off: 'Touch: OFF' };
+        btnTouchToggle.textContent = labels[touchMode] || 'Touch: Auto';
+      }
+    },
   });
+
+  if (btnTouchConfig) {
+    btnTouchConfig.addEventListener('click', () => {
+      audio.init(); audio.menuSelect();
+      openTouchLayoutEditor();
+    });
+  }
+
+  if (btnClashMash) {
+    let popTimer = null;
+    btnClashMash.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      audio.init();
+      if (engine) engine.triggerSuperClashMash();
+      btnClashMash.classList.remove('hit-pop');
+      void btnClashMash.offsetWidth;
+      btnClashMash.classList.add('hit-pop');
+      if (popTimer) clearTimeout(popTimer);
+      popTimer = setTimeout(() => {
+        btnClashMash.classList.remove('hit-pop');
+        popTimer = null;
+      }, 95);
+      if (navigator.vibrate) {
+        try { navigator.vibrate(12); } catch (_) {}
+      }
+    });
+  }
+  if (clashMashOverlayEl) {
+    clashMashOverlayEl.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
 
   if (btnTouchToggle) {
     btnTouchToggle.addEventListener('click', () => {

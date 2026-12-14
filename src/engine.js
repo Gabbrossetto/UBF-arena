@@ -44,6 +44,7 @@ export class GameEngine {
 
     this.keys = new Set();
     this.touchInput = {};
+    this.touchActive = false;
     this._bindKeyboard();
 
     this.particles = [];
@@ -64,6 +65,10 @@ export class GameEngine {
     this.arcadeTotal = 0;
     this.isBossMatch = false;
     this.superClash = null;
+    this._queuedTouchClashTaps = 0;
+    this._lastNotifiedSuperClash = false;
+    this._clashGuestReleaseTimer = null;
+    this.onSuperClashChange = null;
   }
 
   _bindKeyboard() {
@@ -94,6 +99,8 @@ export class GameEngine {
     this.particles = [];
     this.groundRemains = [];
     this.superClash = null;
+    this._queuedTouchClashTaps = 0;
+    this._notifySuperClashState();
     this.spawnFloatingText(640, -140, 'POSIÇÕES RESETADAS', '#38bdf8');
   }
 
@@ -204,6 +211,13 @@ export class GameEngine {
   stop() {
     this.running = false;
     if (this._raf) cancelAnimationFrame(this._raf);
+    if (this._clashGuestReleaseTimer) {
+      clearTimeout(this._clashGuestReleaseTimer);
+      this._clashGuestReleaseTimer = null;
+    }
+    this.superClash = null;
+    this._queuedTouchClashTaps = 0;
+    this._notifySuperClashState();
   }
 
   _startRound() {
@@ -239,6 +253,8 @@ export class GameEngine {
     this.groundWaves = [];
     this.groundRemains = [];
     this.superClash = null;
+    this._queuedTouchClashTaps = 0;
+    this._notifySuperClashState();
     this.counterFlash = 0;
     this.dramaticKoTimer = 0;
     this.dramaticZoom = 1;
@@ -620,6 +636,34 @@ export class GameEngine {
     this.touchInput = nextInput || {};
   }
 
+  setTouchActive(active) {
+    this.touchActive = Boolean(active);
+  }
+
+  _notifySuperClashState() {
+    const active = Boolean(this.superClash);
+    if (active !== this._lastNotifiedSuperClash) {
+      this._lastNotifiedSuperClash = active;
+      if (this.onSuperClashChange) this.onSuperClashChange(active);
+    }
+  }
+
+  triggerSuperClashMash() {
+    if (!this.superClash) return;
+    if (this.netRole === 'guest') {
+      if (this.netSend) {
+        if (this._clashGuestReleaseTimer) clearTimeout(this._clashGuestReleaseTimer);
+        this.netSend({ type: 'input', keys: { ...this._readP1Input(), super: true } });
+        this._clashGuestReleaseTimer = setTimeout(() => {
+          this._clashGuestReleaseTimer = null;
+          if (this.netSend) this.netSend({ type: 'input', keys: { ...this._readP1Input(), super: false } });
+        }, 24);
+      }
+      return;
+    }
+    this._queuedTouchClashTaps += 1;
+  }
+
   _readP1Input() {
     const k = this.keys;
     const t = this.touchInput;
@@ -804,6 +848,8 @@ export class GameEngine {
         } else if (this.dummyMode === 'block') {
           // Hold back relative to facing so dummy always blocks (great for Guard Crush & Throw practice!)
           in2 = this.p2.facing === -1 ? { right: true } : { left: true };
+        } else {
+          in2 = this._readP2Input();
         }
       } else {
         in2 = this.ai ? this.ai.getInput(simDt, this.p2, this.p1) : this._readP2Input();
@@ -957,6 +1003,7 @@ export class GameEngine {
       p1Pulse: snap.sc.p1,
       p2Pulse: snap.sc.p2,
     } : null;
+    this._notifySuperClashState();
     if (snap.dk > 0 && this.dramaticKoTimer <= 0) {
       this.dramaticKoTimer = snap.dk;
       this.dramaticFocusX = snap.fx;
@@ -1038,6 +1085,7 @@ export class GameEngine {
     this.p1.vx = 0;
     this.p2.vx = 0;
 
+    this._queuedTouchClashTaps = 0;
     this.superClash = {
       balance: 0.5,
       timer: 3.8,
@@ -1054,6 +1102,7 @@ export class GameEngine {
       p1Pulse: 0,
       p2Pulse: 0,
     };
+    this._notifySuperClashState();
   }
 
   _updateSuperClash(dt) {
@@ -1085,8 +1134,11 @@ export class GameEngine {
     }
 
     const tapPower = 0.056;
+    const touchTaps = this._queuedTouchClashTaps;
+    this._queuedTouchClashTaps = 0;
+    const p1Hits = Math.min(4, ((in1.super && !sc.prevP1Super) ? 1 : 0) + touchTaps);
 
-    if (in1.super && !sc.prevP1Super) {
+    for (let h = 0; h < p1Hits; h++) {
       sc.balance = Math.min(1, sc.balance + tapPower);
       sc.p1Taps += 1;
       sc.p1Pulse = 1.0;
@@ -1154,6 +1206,8 @@ export class GameEngine {
 
   _resolveSuperClash(winner, loser) {
     this.superClash = null;
+    this._queuedTouchClashTaps = 0;
+    this._notifySuperClashState();
 
     // Clear colliding Super projectiles so winner isn't hit by loser's leftover blast
     this.projectiles = this.projectiles.filter((p) => !(p.spec.isSuper || p.spec.piercing));
@@ -1714,6 +1768,61 @@ export class GameEngine {
     }
   }
 
+  _drawClashKeycap(ctx, cx, cy, w, h, label, accent, pressed) {
+    const pushY = pressed ? 5 : 0;
+    const depth = pressed ? 3 : 8;
+    const x = cx - w / 2;
+    const y = cy - h / 2 + pushY;
+
+    ctx.save();
+    // Outer shadow / bevel base
+    ctx.fillStyle = pressed ? '#78350f' : '#090d16';
+    ctx.beginPath();
+    ctx.roundRect(x - 2, y + depth, w + 4, h + 2, 12);
+    ctx.fill();
+
+    // Keycap top surface
+    const g = ctx.createLinearGradient(x, y, x, y + h);
+    if (pressed) {
+      g.addColorStop(0, '#fef08a');
+      g.addColorStop(0.55, '#f59e0b');
+      g.addColorStop(1, '#ea580c');
+    } else {
+      g.addColorStop(0, '#334155');
+      g.addColorStop(0.55, '#1e293b');
+      g.addColorStop(1, '#0f172a');
+    }
+    ctx.shadowColor = pressed ? '#fef08a' : (accent || '#facc15');
+    ctx.shadowBlur = pressed ? 24 : 12;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 11);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = pressed ? 4 : 3;
+    ctx.strokeStyle = pressed ? '#ffffff' : (accent || '#facc15');
+    ctx.stroke();
+
+    // Inner highlight strip
+    ctx.fillStyle = pressed ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.14)';
+    ctx.beginPath();
+    ctx.roundRect(x + 6, y + 4, w - 12, 8, 4);
+    ctx.fill();
+
+    // Key label
+    const fontSize = label.length > 3 ? Math.round(h * 0.36) : Math.round(h * 0.56);
+    ctx.font = `900 ${fontSize}px "Arial Black", Impact, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = pressed ? '#7c2d12' : '#020617';
+    if (!pressed) ctx.strokeText(label, cx, y + h / 2 + 1);
+    ctx.fillStyle = pressed ? '#1e0b02' : '#ffffff';
+    ctx.fillText(label, cx, y + h / 2 + 1);
+    ctx.restore();
+  }
+
   _drawSuperClash(ctx) {
     const sc = this.superClash;
     if (!sc) return;
@@ -1778,7 +1887,6 @@ export class GameEngine {
       const accent = fighter.config.accent || (isLeft ? '#38bdf8' : '#ef4444');
 
       ctx.save();
-      // Angled anime cut-in frame path
       ctx.beginPath();
       ctx.moveTo(px + Math.max(0, slant), py);
       ctx.lineTo(px + pw + Math.min(0, slant), py);
@@ -1789,7 +1897,6 @@ export class GameEngine {
       ctx.save();
       ctx.clip();
 
-      // Speedline backdrop behind portrait
       const bg = ctx.createLinearGradient(px, py, px, py + ph);
       bg.addColorStop(0, '#0f172a');
       bg.addColorStop(0.55, fighter.config.accentDark || '#1e293b');
@@ -1807,7 +1914,6 @@ export class GameEngine {
         ctx.stroke();
       }
 
-      // Draw detailed character select portrait with crisp cover-fit crop
       if (img && img.width && img.height) {
         ctx.imageSmoothingEnabled = false;
         const imgAspect = img.width / img.height;
@@ -1834,7 +1940,6 @@ export class GameEngine {
         ctx.restore();
       }
 
-      // Tap pulse / losing heat overlay
       if (pulse > 0.05) {
         ctx.fillStyle = `rgba(255, 255, 255, ${pulse * 0.32})`;
         ctx.fillRect(px - 20, py, pw + 40, ph);
@@ -1843,7 +1948,6 @@ export class GameEngine {
         ctx.fillRect(px - 20, py, pw + 40, ph);
       }
 
-      // Bottom nameplate inside frame
       ctx.fillStyle = 'rgba(6, 10, 20, 0.86)';
       ctx.fillRect(px - 20, py + ph - 34, pw + 40, 34);
       ctx.fillStyle = accent;
@@ -1855,7 +1959,6 @@ export class GameEngine {
 
       ctx.restore(); // end clip
 
-      // Glowing frame border
       ctx.shadowColor = isLosing ? '#ef4444' : (pulse > 0.1 ? '#fef08a' : accent);
       ctx.shadowBlur = 16 + pulse * 14;
       ctx.strokeStyle = pulse > 0.1 ? '#fef08a' : accent;
@@ -1870,23 +1973,142 @@ export class GameEngine {
     // 4. Title + Countdown Banner
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.font = 'italic 900 38px "Arial Black", Impact, sans-serif';
+    ctx.font = 'italic 900 34px "Arial Black", Impact, sans-serif';
     ctx.lineWidth = 7;
     ctx.strokeStyle = '#090d16';
     ctx.shadowColor = '#f97316';
     ctx.shadowBlur = 22;
-    ctx.strokeText('⚡ SUPER CLASH! ⚡', this.width / 2, 136);
+    ctx.strokeText('⚡ SUPER CLASH! ⚡', this.width / 2, 112);
     ctx.fillStyle = '#fde047';
-    ctx.fillText('⚡ SUPER CLASH! ⚡', this.width / 2, 136);
+    ctx.fillText('⚡ SUPER CLASH! ⚡', this.width / 2, 112);
 
     ctx.shadowBlur = 0;
-    ctx.font = 'bold 14px monospace';
+    ctx.font = 'bold 13px monospace';
     ctx.lineWidth = 4;
     const secStr = `${Math.max(0, sc.timer).toFixed(1)}s`;
-    ctx.strokeText(`TEMPO: ${secStr}  •  PERDEDOR TOMA SUPER +50% DANO!`, this.width / 2, 162);
+    ctx.strokeText(`TEMPO: ${secStr}  •  PERDEDOR TOMA SUPER +50% DANO!`, this.width / 2, 136);
     ctx.fillStyle = '#fef3c7';
-    ctx.fillText(`TEMPO: ${secStr}  •  PERDEDOR TOMA SUPER +50% DANO!`, this.width / 2, 162);
+    ctx.fillText(`TEMPO: ${secStr}  •  PERDEDOR TOMA SUPER +50% DANO!`, this.width / 2, 136);
     ctx.restore();
+
+    // 4.5. GIANT ANIMATED "SOCA! SOCA! SOCA!" + KEYCAP / MOBILE PROMPT
+    const pulseBoost = Math.max(sc.p1Pulse, sc.p2Pulse);
+    ctx.save();
+    // Radiating kinetic speedlines around center
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const laneY = 186 + Math.floor(i / 2) * 24 + Math.sin(t * 28 + i) * 3;
+      const len = 36 + ((t * 280 + i * 31) % 44);
+      ctx.beginPath();
+      ctx.moveTo(this.width / 2 + side * 235, laneY);
+      ctx.lineTo(this.width / 2 + side * (235 + len), laneY);
+      ctx.stroke();
+    }
+
+    const words = ['SOCA!', 'SOCA!', 'SOCA!'];
+    const xOffsets = [-156, 0, 156];
+    const socaColors = ['#fef08a', '#ffffff', '#fde047'];
+    for (let i = 0; i < words.length; i++) {
+      const phase = t * 16 + i * 1.15;
+      const bounce = Math.abs(Math.sin(phase));
+      const wy = 212 - bounce * 14;
+      const wScale = 1 + bounce * 0.14 + pulseBoost * 0.10;
+      const tilt = Math.sin(t * 14 + i * 1.7) * 0.08;
+
+      ctx.save();
+      ctx.translate(this.width / 2 + xOffsets[i], wy);
+      ctx.rotate(tilt);
+      ctx.scale(wScale, wScale);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'italic 900 38px "Arial Black", Impact, sans-serif';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#090d16';
+      ctx.shadowColor = i === 1 ? '#ef4444' : '#f97316';
+      ctx.shadowBlur = 24;
+      ctx.strokeText(words[i], 0, 0);
+
+      const tg = ctx.createLinearGradient(0, -22, 0, 20);
+      tg.addColorStop(0, '#ffffff');
+      tg.addColorStop(0.45, socaColors[i]);
+      tg.addColorStop(1, '#f97316');
+      ctx.fillStyle = tg;
+      ctx.fillText(words[i], 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    const isCPU = Boolean(this.ai && !this.netRole && (this.mode !== 'training' || this.dummyMode === 'cpu'));
+    const isDummyStand = this.mode === 'training' && this.dummyMode !== 'cpu';
+    const showDualPC = !this.netRole && !this.ai && this.mode !== 'training';
+
+    if (!this.touchActive) {
+      if (showDualPC) {
+        const p1Hit = sc.p1Pulse > 0.25 || Math.floor(t * 12) % 2 === 0;
+        const p2Hit = sc.p2Pulse > 0.25 || Math.floor(t * 12) % 2 === 1;
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.font = 'italic 900 15px "Arial Black", sans-serif';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#090d16';
+        ctx.strokeText('P1 APERTE', 355, 254);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('P1 APERTE', 355, 254);
+        ctx.strokeText('P2 APERTE', 605, 254);
+        ctx.fillStyle = '#f87171';
+        ctx.fillText('P2 APERTE', 605, 254);
+        ctx.restore();
+
+        this._drawClashKeycap(ctx, 355, 304, 94, 76, 'O', '#38bdf8', p1Hit);
+        this._drawClashKeycap(ctx, 605, 304, 94, 76, '6', '#f87171', p2Hit);
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.font = '900 14px "Arial Black", sans-serif';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#090d16';
+        ctx.strokeText('ou [ ESPAÇO ]', 355, 368);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillText('ou [ ESPAÇO ]', 355, 368);
+        ctx.strokeText('ou [ ENTER ]', 605, 368);
+        ctx.fillStyle = '#fee2e2';
+        ctx.fillText('ou [ ENTER ]', 605, 368);
+        ctx.restore();
+      } else {
+        const p1Hit = sc.p1Pulse > 0.25 || Math.floor(t * 11) % 2 === 0;
+        this._drawClashKeycap(ctx, 382, 304, 108, 84, 'O', '#fde047', p1Hit);
+        this._drawClashKeycap(ctx, 582, 304, 176, 72, 'ESPAÇO', '#38bdf8', p1Hit);
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.font = 'italic 900 18px "Arial Black", sans-serif';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#090d16';
+        ctx.strokeText('OU', 468, 310);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText('OU', 468, 310);
+
+        ctx.font = 'italic 900 20px "Arial Black", sans-serif';
+        ctx.strokeText('APERTE SEM PARAR!', this.width / 2, 374);
+        ctx.fillStyle = p1Hit ? '#fef08a' : '#fb923c';
+        ctx.fillText('APERTE SEM PARAR!', this.width / 2, 374);
+        ctx.restore();
+      }
+    } else {
+      // Subtle pulsing target glow rays behind the HTML giant mash button on mobile/touch
+      const targetR = 76 + Math.sin(t * 18) * 8 + pulseBoost * 16;
+      const tg = ctx.createRadialGradient(this.width / 2, 326, 12, this.width / 2, 326, targetR * 1.4);
+      tg.addColorStop(0, 'rgba(250, 204, 21, 0.34)');
+      tg.addColorStop(0.55, 'rgba(249, 115, 22, 0.16)');
+      tg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.arc(this.width / 2, 326, targetR * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 5. Flaming Tug-of-War Bar at the Bottom of the Screen
     const barW = 680;
@@ -1914,7 +2136,6 @@ export class GameEngine {
       const fh = 12 + Math.sin(t * 22 + i * 1.7) * 7 + Math.cos(t * 31 + i * 2.9) * 5 + nearFrontBoost * 28;
       const fw = 15 + nearFrontBoost * 9;
 
-      // Outer red-orange flame tongue
       const flGrad = ctx.createLinearGradient(fx, barY + 4, fx, barY - fh);
       flGrad.addColorStop(0, 'rgba(220, 38, 38, 0.95)');
       flGrad.addColorStop(0.55, 'rgba(249, 115, 22, 0.85)');
@@ -1989,16 +2210,19 @@ export class GameEngine {
     ctx.arc(frontX, barY + barH / 2, coreR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Button mash prompts below the bar
+    // Concise bottom labels beneath the bar
     const p1Blink = sc.p1Pulse > 0.1 || Math.floor(t * 10) % 2 === 0;
     const p2Blink = sc.p2Pulse > 0.1 || Math.floor(t * 10) % 2 === 1;
-    const isCPU = Boolean(this.ai && !this.netRole && (this.mode !== 'training' || this.dummyMode === 'cpu'));
-    const p1Prompt = this.netRole === 'guest' ? '1P (HOST) LUTANDO!' : 'APERTE [O] SEM PARAR!';
+    const p1Prompt = this.netRole === 'guest'
+      ? '1P (HOST) LUTANDO!'
+      : (this.touchActive ? 'P1: TOQUE RÁPIDO!' : 'P1: [O] / [ESPAÇO]');
     const p2Prompt = this.netRole === 'guest'
-      ? 'APERTE [O] SEM PARAR!'
-      : (this.netRole === 'host' ? '2P (ONLINE) LUTANDO!' : (isCPU ? 'CPU RESISTINDO!' : 'APERTE [6] SEM PARAR!'));
+      ? (this.touchActive ? 'P2: TOQUE RÁPIDO!' : 'P2: [O] / [ESPAÇO]')
+      : (this.netRole === 'host'
+        ? '2P (ONLINE) LUTANDO!'
+        : (isCPU ? 'CPU RESISTINDO!' : (isDummyStand ? 'P2: BONECO' : 'P2: [6] / [ENTER]')));
 
-    ctx.font = 'italic 900 18px "Arial Black", sans-serif';
+    ctx.font = 'italic 900 17px "Arial Black", sans-serif';
     ctx.lineWidth = 5;
     ctx.strokeStyle = '#090d16';
 

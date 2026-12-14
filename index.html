@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=43" />
+  <link rel="stylesheet" href="styles.css?v=52" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
@@ -35,6 +35,7 @@
           <span class="vol-pct" id="vol-pct">60%</span>
         </label>
         <button id="btn-touch-toggle" class="arcade-btn ghost" type="button" title="Mostrar/ocultar controles virtuais na tela">Touch: Auto</button>
+        <button id="btn-touch-config" class="arcade-btn ghost" type="button" title="Mover e redimensionar controles touch (pinça)" aria-label="Configurar posição e tamanho dos controles touch">⚙ Controles</button>
         <button id="btn-orientation" class="arcade-btn ghost hidden" type="button" title="Alternar orientação da tela no celular">Tela: Paisagem</button>
         <button id="btn-fullscreen" class="arcade-btn ghost" type="button" title="Tela cheia" aria-label="Tela cheia">⛶</button>
         <button id="btn-install" class="arcade-btn primary hidden" type="button" title="Instalar UBF 98 como aplicativo">⬇ Instalar</button>
@@ -216,10 +217,37 @@
           </div>
         </div>
 
+        <!-- SUPER CLASH MOBILE GIANT MASH OVERLAY -->
+        <div id="clash-mash-overlay" class="clash-mash-overlay hidden" role="region" aria-label="Botão rápido de Super Clash">
+          <div class="clash-mash-soca" aria-hidden="true">SOCA! SOCA! SOCA!</div>
+          <button id="btn-clash-mash" class="clash-mash-btn" type="button" aria-label="Aperte sem parar para vencer o Super Clash">
+            <span class="clash-mash-main">⚡ SOCA! ⚡</span>
+            <span class="clash-mash-sub">APERTE SEM PARAR!</span>
+          </button>
+        </div>
+
+        <!-- TOUCH LAYOUT EDITOR TOOLBAR -->
+        <div id="touch-editor-bar" class="touch-editor-bar hidden" role="toolbar" aria-label="Editor de controles touch">
+          <div class="te-info">
+            <span class="te-badge" id="touch-editor-selected">Joystick · 100%</span>
+            <span class="te-hint">Arraste para mover · Pinça com 2 dedos para redimensionar</span>
+          </div>
+          <div class="te-actions">
+            <button id="btn-te-smaller" class="arcade-btn ghost te-btn" type="button" aria-label="Diminuir controle selecionado">−</button>
+            <button id="btn-te-bigger" class="arcade-btn ghost te-btn" type="button" aria-label="Aumentar controle selecionado">+</button>
+            <button id="btn-te-all-smaller" class="arcade-btn ghost te-btn" type="button" title="Diminuir todos os controles">Todos −</button>
+            <button id="btn-te-all-bigger" class="arcade-btn ghost te-btn" type="button" title="Aumentar todos os controles">Todos +</button>
+            <button id="btn-te-reset" class="arcade-btn ghost te-btn" type="button">Resetar</button>
+            <button id="btn-te-cancel" class="arcade-btn ghost te-btn" type="button">Cancelar</button>
+            <button id="btn-te-save" class="arcade-btn primary te-btn" type="button">✓ Salvar</button>
+          </div>
+          <div id="touch-editor-live" class="visually-hidden" aria-live="polite"></div>
+        </div>
+
         <!-- VIRTUAL TOUCH GAMEPAD FOR MOBILE -->
         <div id="touch-controls" class="touch-controls hidden" aria-label="Controles Touch">
           <div class="touch-left">
-            <div id="touch-dpad" class="touch-dpad" role="application" aria-label="Direcional">
+            <div id="touch-dpad" class="touch-dpad" role="application" aria-label="Direcional" data-layout-id="dpad" data-layout-label="Joystick">
               <span class="dpad-arrow up" aria-hidden="true">▲</span>
               <span class="dpad-arrow right" aria-hidden="true">▶</span>
               <span class="dpad-arrow down" aria-hidden="true">▼</span>
@@ -228,21 +256,22 @@
             </div>
           </div>
 
-          <div class="touch-center">
+          <div id="touch-center" class="touch-center" data-layout-id="center" data-layout-label="Pausa">
             <button id="touch-pause-btn" class="touch-mini-btn" type="button" aria-label="Pausar">⏸</button>
+            <button id="touch-config-btn" class="touch-mini-btn" type="button" aria-label="Configurar controles" title="Mover e redimensionar controles">⚙</button>
           </div>
 
           <div class="touch-right" id="touch-buttons">
             <div class="touch-btn-row top">
-              <button class="touch-btn sp1" data-touch-btn="special1" type="button" aria-label="Especial 1"><span>E1</span><small>U</small></button>
-              <button class="touch-btn sp2" data-touch-btn="special2" type="button" aria-label="Especial 2"><span>E2</span><small>I</small></button>
-              <button class="touch-btn sup" data-touch-btn="super" type="button" aria-label="Super Ataque"><span>SUP</span><small>O</small></button>
-              <button class="touch-btn max" data-touch-btn="maxMode" type="button" aria-label="MAX Mode e Guard Cancel"><span>MAX</span><small>Q</small></button>
+              <button class="touch-btn sp1" data-touch-btn="special1" data-layout-id="special1" data-layout-label="E1" type="button" aria-label="Especial 1"><span>E1</span><small>U</small></button>
+              <button class="touch-btn sp2" data-touch-btn="special2" data-layout-id="special2" data-layout-label="E2" type="button" aria-label="Especial 2"><span>E2</span><small>I</small></button>
+              <button class="touch-btn sup" data-touch-btn="super" data-layout-id="super" data-layout-label="SUP" type="button" aria-label="Super Ataque"><span>SUP</span><small>O</small></button>
+              <button class="touch-btn max" data-touch-btn="maxMode" data-layout-id="maxMode" data-layout-label="MAX" type="button" aria-label="MAX Mode e Guard Cancel"><span>MAX</span><small>Q</small></button>
             </div>
             <div class="touch-btn-row bottom">
-              <button class="touch-btn lgt" data-touch-btn="light" type="button" aria-label="Golpe Leve"><span>LEVE</span><small>J</small></button>
-              <button class="touch-btn hvy" data-touch-btn="heavy" type="button" aria-label="Golpe Forte"><span>FORTE</span><small>K</small></button>
-              <button class="touch-btn kck" data-touch-btn="kick" type="button" aria-label="Chute"><span>CHUTE</span><small>L</small></button>
+              <button class="touch-btn lgt" data-touch-btn="light" data-layout-id="light" data-layout-label="LEVE" type="button" aria-label="Golpe Leve"><span>LEVE</span><small>J</small></button>
+              <button class="touch-btn hvy" data-touch-btn="heavy" data-layout-id="heavy" data-layout-label="FORTE" type="button" aria-label="Golpe Forte"><span>FORTE</span><small>K</small></button>
+              <button class="touch-btn kck" data-touch-btn="kick" data-layout-id="kick" data-layout-label="CHUTE" type="button" aria-label="Chute"><span>CHUTE</span><small>L</small></button>
             </div>
           </div>
         </div>
@@ -285,6 +314,6 @@
     </ol>
   </dialog>
 
-  <script type="module" src="src/main.js?v=50"></script>
+  <script type="module" src="src/main.js?v=52"></script>
 </body>
 </html>
