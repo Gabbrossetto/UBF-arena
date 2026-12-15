@@ -1,5 +1,5 @@
 // Service Worker for Ultimate Beradeiros Fighters (UBF 98) PWA
-const CORE_CACHE = 'ubf98-core-v42';
+const CORE_CACHE = 'ubf98-core-v43';
 const AUDIO_CACHE = 'ubf98-audio-v3';
 
 const CHAR_IDS = [
@@ -20,6 +20,48 @@ const STAGE_IDS = [
   'sewer',
   'soybean',
   'tratores',
+];
+
+const UI_ASSETS = [
+  './assets/ui/wall_bg.jpg',
+  './assets/ui/logo.png',
+  './assets/ui/card_arcade.png',
+  './assets/ui/card_versus.png',
+  './assets/ui/card_online.png',
+  './assets/ui/card_training.png',
+  './assets/ui/btn_lutar.png',
+  './assets/ui/btn_menu.png',
+  './assets/ui/btn_mode_cpu.png',
+  './assets/ui/btn_mode_pvp.png',
+  './assets/ui/btn_mode_3v3.png',
+  './assets/ui/btn_brutal_on.png',
+  './assets/ui/btn_mode_arcade.png',
+  './assets/ui/btn_mode_treino.png',
+  './assets/ui/btn_mode_online.png',
+  './assets/ui/btn_golpes.png',
+  './assets/ui/btn_musica_on.png',
+  './assets/ui/btn_som_on.png',
+  './assets/ui/btn_touch_off.png',
+  './assets/ui/btn_controles.png',
+  './assets/ui/btn_diff_facil.png',
+  './assets/ui/btn_diff_normal.png',
+  './assets/ui/btn_diff_snk.png',
+  './assets/ui/btn_stage_auto.png',
+  './assets/ui/btn_stage_random.png',
+  './assets/ui/btn_stage_0.png',
+  './assets/ui/btn_stage_1.png',
+  './assets/ui/btn_stage_2.png',
+  './assets/ui/btn_stage_3.png',
+  './assets/ui/btn_stage_4.png',
+  './assets/ui/btn_stage_5.png',
+  './assets/ui/btn_stage_6.png',
+  './assets/ui/btn_sel_p1.png',
+  './assets/ui/btn_sel_cpu.png',
+  './assets/ui/btn_mapas.png',
+  './assets/ui/btn_class_all.png',
+  './assets/ui/btn_class_light.png',
+  './assets/ui/btn_class_medium.png',
+  './assets/ui/btn_class_heavy.png',
 ];
 
 const SHELL_ASSETS = [
@@ -47,6 +89,7 @@ const GAME_ASSETS = [
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-192.png',
   './assets/icons/icon-maskable-512.png',
+  ...UI_ASSETS,
   './assets/fx/hit_fx.json',
   './assets/fx/hit_fx.png',
   './assets/fx/gore_fx.json',

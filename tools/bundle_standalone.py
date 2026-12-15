@@ -34,7 +34,14 @@ def strip_esm(js_code):
 
 
 def build():
-    embedded = {"sprites": {}, "portraits": {}, "stages": {}, "music": {}, "story": {}}
+    embedded = {"sprites": {}, "portraits": {}, "stages": {}, "music": {}, "story": {}, "ui": {}}
+    ui_dir = os.path.join(ROOT, "assets", "ui")
+    if os.path.isdir(ui_dir):
+        for fname in sorted(os.listdir(ui_dir)):
+            if fname.endswith(".png"):
+                embedded["ui"][fname] = b64_file(os.path.join(ui_dir, fname), "image/png")
+            elif fname.endswith(".jpg") or fname.endswith(".jpeg"):
+                embedded["ui"][fname] = b64_file(os.path.join(ui_dir, fname), "image/jpeg")
     for cid in CHAR_IDS:
         with open(os.path.join(ROOT, "assets", "sprites", f"{cid}.json")) as f:
             j = json.load(f)

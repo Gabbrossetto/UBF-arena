@@ -266,4 +266,15 @@ export class ArcadeAudio {
     this._noise(0.18, 0.24, 1650);
     this._noise(0.12, 0.14, 3200);
   }
+  logoSlashImpact() {
+    // Sharp anime/arcade cutting slash as the stone logo slices down, followed by heavy stone slam
+    this._noise(0.16, 0.28, 3600, 0);
+    this._tone(2400, 460, 0.15, 'sawtooth', 0.14, 0);
+    this._tone(1680, 320, 0.14, 'triangle', 0.12, 0.02);
+    // Heavy stone impact thud right as it locks onto the brick wall
+    this._tone(165, 34, 0.42, 'sine', 0.34, 0.12);
+    this._tone(230, 48, 0.30, 'sawtooth', 0.20, 0.12);
+    this._noise(0.28, 0.30, 620, 0.12);
+    this._tone(920, 1380, 0.18, 'triangle', 0.09, 0.14);
+  }
 }

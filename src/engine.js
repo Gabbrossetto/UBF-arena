@@ -189,7 +189,9 @@ export class GameEngine {
     const activeP1 = this.p1Team ? this.p1Team[0] : p1Config;
     const activeP2 = this.p2Team ? this.p2Team[0] : p2Config;
 
-    if (stageIndex === 'auto') {
+    if (stageIndex === 'random') {
+      this.stage = STAGES[Math.floor(Math.random() * STAGES.length)] || STAGES[0];
+    } else if (stageIndex === 'auto') {
       this.stage = STAGES.find((s) => s.fighterId === activeP2.id) || STAGES[0];
     } else {
       this.stage = STAGES[Number(stageIndex) % STAGES.length] || STAGES[0];

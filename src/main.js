@@ -1,8 +1,8 @@
 import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=81';
 import { STAGES } from './stage.js?v=36';
-import { ArcadeAudio } from './audio.js?v=78';
+import { ArcadeAudio } from './audio.js?v=84';
 import { ChiptuneBGM } from './bgm.js?v=58';
-import { GameEngine } from './engine.js?v=82';
+import { GameEngine } from './engine.js?v=84';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=80';
 import { initPWA } from './pwa.js?v=45';
@@ -17,12 +17,12 @@ const TOWER_SLOT_TOPS = [78.2, 67.8, 57.5, 47.2, 36.8, 26.2];
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
 const state = {
-  screen: 'menu',      // 'menu' | 'story' | 'select' | 'tower' | 'arena'
+  screen: 'intro',     // 'intro' | 'menu' | 'story' | 'select' | 'tower' | 'arena'
   mode: 'cpu',         // 'cpu' | 'pvp' | 'team3v3' | 'arcade' | 'training' | 'online'
   onlineFormat: '1v1', // '1v1' | 'team3v3'
   teamOpponent: 'cpu', // 'cpu' | 'pvp'
   difficulty: 'normal',
-  stageIndex: 'auto',
+  stageIndex: 'random',
   p1Index: 0,
   p2Index: 1,
   p1Team: [0, 1, 2],
@@ -49,6 +49,11 @@ try {
 } catch (_) {}
 
 // DOM refs
+const introScreen = document.getElementById('intro-screen');
+const introWallWrap = document.getElementById('intro-wall-wrap');
+const introLogoImg = document.getElementById('intro-logo-img');
+const introSlashFlash = document.getElementById('intro-slash-flash');
+const introPressStart = document.getElementById('intro-press-start');
 const menuScreen = document.getElementById('menu-screen');
 const storyIntroScreen = document.getElementById('story-intro-screen');
 const storyStage = document.getElementById('story-stage');
@@ -291,19 +296,59 @@ function renderFighterStatBars(char) {
   `;
 }
 
+function getUiSrc(filename) {
+  if (window.__EMBEDDED_ASSETS__ && window.__EMBEDDED_ASSETS__.ui && window.__EMBEDDED_ASSETS__.ui[filename]) {
+    return window.__EMBEDDED_ASSETS__.ui[filename];
+  }
+  return `assets/ui/${filename}?v=84`;
+}
+
+function hydrateEmbeddedUiAssets() {
+  if (!window.__EMBEDDED_ASSETS__ || !window.__EMBEDDED_ASSETS__.ui) return;
+  const uiMap = window.__EMBEDDED_ASSETS__.ui;
+  document.querySelectorAll('img[src^="assets/ui/"]').forEach((img) => {
+    const raw = img.getAttribute('src') || '';
+    const fname = raw.replace(/^assets\/ui\//, '').split('?')[0];
+    if (uiMap[fname]) img.src = uiMap[fname];
+  });
+  if (uiMap['wall_bg.jpg']) {
+    document.documentElement.style.setProperty('--ui-wall-bg', `url("${uiMap['wall_bg.jpg']}")`);
+  }
+}
+
+function setStoneToggleUI(btn, { ariaLabel, pillText = '', isOff = false }) {
+  if (!btn) return;
+  btn.setAttribute('aria-label', ariaLabel);
+  btn.classList.toggle('is-off', Boolean(isOff));
+  const pill = btn.querySelector('.stone-state-pill');
+  if (pill) {
+    if (pillText) {
+      pill.textContent = pillText;
+      pill.classList.remove('hidden');
+    } else {
+      pill.classList.add('hidden');
+    }
+  }
+}
+
 function renderClassFilterBar() {
   if (!classFilterRow) return;
   const counts = { light: 0, medium: 0, heavy: 0 };
   ROSTER.forEach((c) => { counts[c.weightClass] = (counts[c.weightClass] || 0) + 1; });
 
-  const makeFilterBtn = (filterId, label, extraClass = '') => {
+  const makeFilterBtn = (filterId, ariaLabel, extraClass = '') => {
     const btn = document.createElement('button');
     btn.type = 'button';
     const isActive = state.classFilter === filterId;
-    btn.className = `class-filter-btn ${extraClass}${isActive ? ' active' : ''}`.trim();
+    btn.className = `class-filter-btn stone-filter-btn ${extraClass}${isActive ? ' active' : ''}`.trim();
     btn.dataset.classFilter = filterId;
     btn.setAttribute('aria-pressed', String(isActive));
-    btn.innerHTML = label;
+    btn.setAttribute('aria-label', ariaLabel);
+    const img = document.createElement('img');
+    img.src = getUiSrc(`btn_class_${filterId}.png`);
+    img.alt = ariaLabel;
+    img.draggable = false;
+    btn.appendChild(img);
     btn.addEventListener('click', () => {
       audio.init();
       audio.menuMove();
@@ -318,7 +363,7 @@ function renderClassFilterBar() {
   FIGHTER_CLASS_ORDER.forEach((cid) => {
     const cls = FIGHTER_CLASSES[cid];
     classFilterRow.appendChild(
-      makeFilterBtn(cid, `<span aria-hidden="true">${cls.icon}</span> ${cls.label} (${counts[cid] || 0})`, `class-${cid}`)
+      makeFilterBtn(cid, `${cls.label} (${counts[cid] || 0})`, `class-${cid}`)
     );
   });
 
@@ -574,7 +619,12 @@ function updateTouchControlsVisibility() {
   updateSuperClashOverlay(Boolean(engine && engine.superClash));
   if (btnTouchToggle) {
     const labels = { auto: 'Touch: Auto', on: 'Touch: ON', off: 'Touch: OFF' };
-    btnTouchToggle.textContent = labels[touchMode] || 'Touch: Auto';
+    const pills = { auto: 'AUTO', on: 'ON', off: '' };
+    setStoneToggleUI(btnTouchToggle, {
+      ariaLabel: labels[touchMode] || 'Touch: Auto',
+      pillText: pills[touchMode] ?? 'AUTO',
+      isOff: touchMode === 'off',
+    });
   }
 }
 
@@ -583,7 +633,7 @@ function openTouchLayoutEditor() {
   if (!isTouchControlsVisible()) {
     touchMode = 'on';
     try { localStorage.setItem('kof_touch_mode', touchMode); } catch (_) {}
-    if (btnTouchToggle) btnTouchToggle.textContent = 'Touch: ON';
+    setStoneToggleUI(btnTouchToggle, { ariaLabel: 'Touch: ON', pillText: 'ON', isOff: false });
   }
   if (state.screen === 'arena') {
     editorPrevPaused = Boolean(engine && engine.paused);
@@ -654,11 +704,77 @@ async function applyOrientationPreference({ allowFullscreen = false } = {}) {
   }
 }
 
+// --- CLASSIC ARCADE INTRO / TITLE SCREEN ---
+let introDropTimer = null;
+let introReadyTimer = null;
+let introReady = false;
+let introSlashPlayed = false;
+let introDismissing = false;
+
+function startIntroSequence() {
+  if (!introScreen || !introWallWrap) {
+    showScreen('menu');
+    return;
+  }
+  clearTimeout(introDropTimer);
+  clearTimeout(introReadyTimer);
+  introReady = false;
+  introSlashPlayed = false;
+  introDismissing = false;
+  introWallWrap.classList.remove('logo-dropped', 'intro-ready', 'intro-exit');
+  showScreen('intro');
+  try { introScreen.focus({ preventScroll: true }); } catch (_) {}
+
+  // Empty brick wall first (~460ms), then logo slices down with sharp cutting + stone slam SFX!
+  introDropTimer = setTimeout(() => {
+    if (state.screen !== 'intro') return;
+    introWallWrap.classList.add('logo-dropped');
+    // Try playing the sharp cutting/impact sound immediately if audio is unlocked
+    try {
+      audio.init();
+      if (audio.ctx && audio.ctx.state === 'running') {
+        audio.logoSlashImpact();
+        introSlashPlayed = true;
+      }
+    } catch (_) {}
+    introReadyTimer = setTimeout(() => {
+      if (state.screen !== 'intro') return;
+      introReady = true;
+      introWallWrap.classList.add('intro-ready');
+    }, 420);
+  }, 460);
+}
+
+function dismissIntro() {
+  if (state.screen !== 'intro' || introDismissing) return;
+  introDismissing = true;
+  clearTimeout(introDropTimer);
+  clearTimeout(introReadyTimer);
+  audio.init();
+  if (!introSlashPlayed) {
+    // If browser blocked autoplay during initial drop, play the signature sharp slash impact on start!
+    audio.logoSlashImpact();
+    introSlashPlayed = true;
+  } else {
+    audio.menuSelect();
+  }
+  bgm.play('select');
+  if (introWallWrap) {
+    introWallWrap.classList.add('logo-dropped', 'intro-exit');
+  }
+  setTimeout(() => {
+    if (state.screen === 'intro') {
+      showScreen('menu');
+    }
+  }, 240);
+}
+
 function showScreen(name) {
   if (touchController && touchController.isEditing()) {
     touchController.exitEditMode({ save: false });
   }
   state.screen = name;
+  if (introScreen) introScreen.classList.toggle('hidden', name !== 'intro');
   menuScreen.classList.toggle('hidden', name !== 'menu');
   storyIntroScreen.classList.toggle('hidden', name !== 'story');
   selectScreen.classList.toggle('hidden', name !== 'select');
@@ -942,22 +1058,29 @@ function updateSelectUI() {
     pickHint.textContent = 'Escolha P1 (clique esquerdo) e P2 (clique direito ou alterne abaixo)';
   }
 
-  targetP1Btn.className = `target-pill ${state.pickTarget === 1 ? 'active-p1' : ''}`;
-  targetP2Btn.className = `target-pill ${state.pickTarget === 2 ? 'active-p2' : ''}`;
-  targetP1Btn.textContent = state.pickTarget === 1 ? (is3v3 ? 'Montando: Time P1' : 'Selecionando: P1') : (is3v3 ? 'Montar Time P1' : 'Escolher P1');
+  targetP1Btn.className = `target-pill stone-target ${state.pickTarget === 1 ? 'active-p1' : ''}`;
+  targetP2Btn.className = `target-pill stone-target ${state.pickTarget === 2 ? 'active-p2' : ''}`;
+  const p1Label = state.pickTarget === 1 ? (is3v3 ? 'Montando: Time P1' : 'Selecionando: P1') : (is3v3 ? 'Montar Time P1' : 'Escolher P1');
   const p2Name = isTraining ? 'Boneco' : ((state.mode === 'cpu' || (state.mode === 'team3v3' && state.teamOpponent === 'cpu')) ? 'CPU' : 'P2');
-  targetP2Btn.textContent = state.pickTarget === 2
+  const p2Label = state.pickTarget === 2
     ? (is3v3 ? `Montando: Time ${p2Name}` : `Selecionando: ${p2Name}`)
     : (is3v3 ? `Montar Time ${p2Name}` : `Escolher ${p2Name}`);
+  targetP1Btn.setAttribute('aria-label', p1Label);
+  targetP1Btn.title = p1Label;
+  targetP2Btn.setAttribute('aria-label', p2Label);
+  targetP2Btn.title = p2Label;
 
+  let fightLabel = 'LUTAR! (ENTER)';
   if (isOnline) {
-    btnFight.textContent = (net && net.connected)
-      ? (net.role === 'host' ? '🌐 LUTAR ONLINE! (ENTER)' : 'AGUARDANDO HOST INICIAR...')
+    fightLabel = (net && net.connected)
+      ? (net.role === 'host' ? 'LUTAR ONLINE! (ENTER)' : 'AGUARDANDO HOST INICIAR...')
       : 'CONECTE NUMA SALA PARA LUTAR';
   } else {
     btnFight.disabled = false;
-    btnFight.textContent = isArcade ? 'SUBIR A TORRE ARCADE! (ENTER)' : (isTraining ? 'ENTRAR NO TREINO! (ENTER)' : (is3v3 ? 'INICIAR TIME 3v3! (ENTER)' : 'LUTAR! (ENTER)'));
+    fightLabel = isArcade ? 'SUBIR A TORRE ARCADE! (ENTER)' : (isTraining ? 'ENTRAR NO TREINO! (ENTER)' : (is3v3 ? 'INICIAR TIME 3v3! (ENTER)' : 'LUTAR! (ENTER)'));
   }
+  btnFight.setAttribute('aria-label', fightLabel);
+  btnFight.title = fightLabel;
   updateOnlinePanelUI();
 }
 
@@ -1161,13 +1284,16 @@ function initOnlineClient() {
 function startFight() {
   if (state.mode === 'online') {
     if (!net || !net.connected || net.role !== 'host') return;
+    const resolvedStage = state.stageIndex === 'random'
+      ? Math.floor(Math.random() * STAGES.length)
+      : state.stageIndex;
     const cfg = {
       type: 'start',
       p1Index: state.p1Index,
       p2Index: state.p2Index,
       p1Team: state.p1Team,
       p2Team: state.p2Team,
-      stageIndex: state.stageIndex,
+      stageIndex: resolvedStage,
       onlineFormat: state.onlineFormat,
       brutalEnabled: state.brutalEnabled,
     };
@@ -1359,7 +1485,12 @@ function bindUI() {
       updateTouchControlsVisibility();
       if (btnTouchToggle) {
         const labels = { auto: 'Touch: Auto', on: 'Touch: ON', off: 'Touch: OFF' };
-        btnTouchToggle.textContent = labels[touchMode] || 'Touch: Auto';
+        const pills = { auto: 'AUTO', on: 'ON', off: '' };
+        setStoneToggleUI(btnTouchToggle, {
+          ariaLabel: labels[touchMode] || 'Touch: Auto',
+          pillText: pills[touchMode] ?? 'AUTO',
+          isOff: touchMode === 'off',
+        });
       }
     },
   });
@@ -1578,7 +1709,8 @@ function bindUI() {
   document.querySelectorAll('[data-stage]').forEach((btn) => {
     btn.addEventListener('click', () => {
       audio.init(); audio.menuMove();
-      state.stageIndex = btn.dataset.stage === 'auto' ? 'auto' : Number(btn.dataset.stage);
+      const rawStage = btn.dataset.stage;
+      state.stageIndex = (rawStage === 'random' || rawStage === 'auto') ? rawStage : Number(rawStage);
       document.querySelectorAll('[data-stage]').forEach((b) => b.classList.toggle('active', b === btn));
       syncOnlineLobby();
     });
@@ -1635,37 +1767,53 @@ function bindUI() {
     canvas.focus();
   });
 
+  const syncBrutalBtn = () => setStoneToggleUI(btnBrutal, {
+    ariaLabel: state.brutalEnabled ? 'Brutal: ON' : 'Brutal: OFF',
+    pillText: state.brutalEnabled ? '' : 'OFF',
+    isOff: !state.brutalEnabled,
+  });
   try {
     const savedBrutal = localStorage.getItem('kof_brutal');
     if (savedBrutal === '0' || savedBrutal === '1') {
       state.brutalEnabled = savedBrutal === '1';
       if (engine) engine.brutalEnabled = state.brutalEnabled;
-      btnBrutal.textContent = state.brutalEnabled ? 'Brutal: ON' : 'Brutal: OFF';
     }
   } catch (_) {}
+  syncBrutalBtn();
 
   btnBrutal.addEventListener('click', () => {
     audio.init(); audio.menuMove();
     state.brutalEnabled = !state.brutalEnabled;
     if (engine) engine.brutalEnabled = state.brutalEnabled;
-    btnBrutal.textContent = state.brutalEnabled ? 'Brutal: ON' : 'Brutal: OFF';
+    syncBrutalBtn();
     try { localStorage.setItem('kof_brutal', state.brutalEnabled ? '1' : '0'); } catch (_) {}
     syncOnlineLobby();
   });
 
+  const syncBgmBtn = () => setStoneToggleUI(btnBgm, {
+    ariaLabel: bgm.enabled ? 'Música: ON' : 'Música: OFF',
+    pillText: bgm.enabled ? '' : 'OFF',
+    isOff: !bgm.enabled,
+  });
   try {
     const savedBgm = localStorage.getItem('kof_bgm');
     if (savedBgm === '0') {
       bgm.enabled = false;
-      btnBgm.textContent = 'Música: OFF';
     }
   } catch (_) {}
+  syncBgmBtn();
 
   btnBgm.addEventListener('click', () => {
     audio.init();
     const on = bgm.toggle();
-    btnBgm.textContent = on ? 'Música: ON' : 'Música: OFF';
+    syncBgmBtn();
     try { localStorage.setItem('kof_bgm', on ? '1' : '0'); } catch (_) {}
+  });
+
+  const syncMuteBtn = () => setStoneToggleUI(btnMute, {
+    ariaLabel: audio.muted ? 'Som: OFF' : 'Som: ON',
+    pillText: audio.muted ? 'OFF' : '',
+    isOff: audio.muted,
   });
 
   const applyVolumeUI = (pctVal) => {
@@ -1682,7 +1830,6 @@ function bindUI() {
     if (savedMuted === '1' && !audio.muted) {
       audio.toggleMute();
       bgm.syncMute();
-      btnMute.textContent = 'Som: OFF';
     }
     const savedVol = localStorage.getItem('kof_volume');
     const parsed = (savedVol !== null && savedVol !== '') ? Number(savedVol) : NaN;
@@ -1690,6 +1837,7 @@ function bindUI() {
   } catch (_) {
     applyVolumeUI(60);
   }
+  syncMuteBtn();
 
   if (volSlider) {
     const onVolumeChange = () => {
@@ -1698,7 +1846,7 @@ function bindUI() {
       if (val > 0 && audio.muted) {
         audio.toggleMute();
         bgm.syncMute();
-        btnMute.textContent = 'Som: ON';
+        syncMuteBtn();
         try { localStorage.setItem('kof_muted', '0'); } catch (_) {}
       }
       applyVolumeUI(val);
@@ -1712,7 +1860,7 @@ function bindUI() {
     audio.init();
     const muted = audio.toggleMute();
     bgm.syncMute();
-    btnMute.textContent = muted ? 'Som: OFF' : 'Som: ON';
+    syncMuteBtn();
     try { localStorage.setItem('kof_muted', muted ? '1' : '0'); } catch (_) {}
     if (volIcon) volIcon.textContent = (muted || audio.volume === 0) ? '🔇' : (audio.volume < 0.45 ? '🔉' : '🔊');
   });
@@ -1722,10 +1870,27 @@ function bindUI() {
   });
   btnCloseMoves.addEventListener('click', () => movesDialog.close());
 
+  if (introScreen) {
+    introScreen.addEventListener('pointerdown', (e) => {
+      if (state.screen !== 'intro') return;
+      e.preventDefault();
+      dismissIntro();
+    });
+  }
+
   window.addEventListener('keydown', (e) => {
     if (movesDialog.open) return;
 
-    // Story Comic Intro: hold Space 3s to skip all, or press any other key to advance!
+    // Classic Arcade Title / Intro Screen: press ANY key to enter the game!
+    if (state.screen === 'intro') {
+      if (!e.repeat && !['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight'].includes(e.code)) {
+        e.preventDefault();
+        dismissIntro();
+      }
+      return;
+    }
+
+    // Story Comic Intro: hold Space 1s to skip all, or press any other key to advance!
     if (state.screen === 'story') {
       if (e.code === 'Space') {
         e.preventDefault();
@@ -1773,6 +1938,7 @@ function bindUI() {
 }
 
 async function boot() {
+  hydrateEmbeddedUiAssets();
   initPWA({
     installBtnEl: document.getElementById('btn-install'),
     iosDialogEl: document.getElementById('ios-install-dialog'),
@@ -1795,7 +1961,7 @@ async function boot() {
       updateSelectUI();
       setTimeout(() => net.joinRoom(roomParam), 350);
     } else {
-      showScreen('menu');
+      startIntroSequence();
     }
   } catch (err) {
     console.error('Erro ao carregar sprites:', err);

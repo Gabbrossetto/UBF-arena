@@ -10,32 +10,32 @@
   <meta name="apple-mobile-web-app-title" content="UBF 98" />
   <title>ULTIMATE BERADEIROS FIGHTERS — Jogo de Luta Arcade</title>
   <meta name="description" content="Jogo de luta 2D leve estilo King of Fighters com sprites customizados, especiais, super ataques e modos 1P vs CPU e 1P vs 2P." />
-  <link rel="manifest" href="manifest.webmanifest?v=43" />
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=78" />
+  <link rel="manifest" href="manifest.webmanifest?v=44" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=84" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png?v=84" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=84" />
+  <link rel="stylesheet" href="styles.css?v=84" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
   <div class="cabinet-shell">
     <header class="top-bar">
       <div class="brand">
-        <span class="neo-badge">ARCADE 98</span>
-        <h1>ULTIMATE BERADEIROS FIGHTERS</h1>
+        <img class="brand-logo" src="assets/ui/logo.png?v=84" alt="Ultimate Beradeiros Fighters" />
+        <h1 class="visually-hidden">ULTIMATE BERADEIROS FIGHTERS</h1>
       </div>
       <div class="top-controls">
-        <button id="btn-moves" class="arcade-btn ghost" type="button">Golpes</button>
-        <button id="btn-brutal" class="arcade-btn ghost" type="button" title="Explosão visceral ao finalizar com SUPER">Brutal: ON</button>
-        <button id="btn-bgm" class="arcade-btn ghost" type="button">Música: ON</button>
-        <button id="btn-mute" class="arcade-btn ghost" type="button">Som: ON</button>
+        <button id="btn-moves" class="arcade-btn ghost stone-img-btn" data-stone="golpes" type="button" aria-label="Golpes"><img src="assets/ui/btn_golpes.png?v=84" alt="Golpes" draggable="false" /></button>
+        <button id="btn-brutal" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="brutal_on" data-state-label="ON" type="button" title="Explosão visceral ao finalizar com SUPER" aria-label="Brutal: ON"><img src="assets/ui/btn_brutal_on.png?v=84" alt="Brutal: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
+        <button id="btn-bgm" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="musica_on" data-state-label="ON" type="button" aria-label="Música: ON"><img src="assets/ui/btn_musica_on.png?v=84" alt="Música: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
+        <button id="btn-mute" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="som_on" data-state-label="ON" type="button" aria-label="Som: ON"><img src="assets/ui/btn_som_on.png?v=84" alt="Som: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
         <label class="volume-control" title="Volume geral">
           <span class="vol-icon" id="vol-icon">🔊</span>
           <input id="vol-slider" type="range" min="0" max="100" value="60" aria-label="Volume" />
           <span class="vol-pct" id="vol-pct">60%</span>
         </label>
-        <button id="btn-touch-toggle" class="arcade-btn ghost" type="button" title="Mostrar/ocultar controles virtuais na tela">Touch: Auto</button>
-        <button id="btn-touch-config" class="arcade-btn ghost" type="button" title="Mover e redimensionar controles touch (pinça)" aria-label="Configurar posição e tamanho dos controles touch">⚙ Controles</button>
+        <button id="btn-touch-toggle" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="touch_off" data-state-label="AUTO" type="button" title="Mostrar/ocultar controles virtuais na tela" aria-label="Touch: Auto"><img src="assets/ui/btn_touch_off.png?v=84" alt="Touch" draggable="false" /><span class="stone-state-pill">AUTO</span></button>
+        <button id="btn-touch-config" class="arcade-btn ghost stone-img-btn" data-stone="controles" type="button" title="Mover e redimensionar controles touch (pinça)" aria-label="Configurar posição e tamanho dos controles touch"><img src="assets/ui/btn_controles.png?v=84" alt="Controles" draggable="false" /></button>
         <button id="btn-orientation" class="arcade-btn ghost hidden" type="button" title="Alternar orientação da tela no celular">Tela: Paisagem</button>
         <button id="btn-fullscreen" class="arcade-btn ghost" type="button" title="Tela cheia" aria-label="Tela cheia">⛶</button>
         <button id="btn-install" class="arcade-btn primary hidden" type="button" title="Instalar UBF 98 como aplicativo">⬇ Instalar</button>
@@ -53,33 +53,36 @@
     </div>
 
     <main class="stage-frame">
+      <!-- CLASSIC ARCADE TITLE / INTRO SCREEN -->
+      <section id="intro-screen" class="intro-screen" aria-label="Tela Inicial" tabindex="0">
+        <div class="intro-wall-wrap" id="intro-wall-wrap">
+          <img class="intro-wall-bg" src="assets/ui/wall_bg.jpg?v=84" alt="" aria-hidden="true" draggable="false" />
+          <div class="intro-slash-flash" id="intro-slash-flash" aria-hidden="true"></div>
+          <img id="intro-logo-img" class="intro-logo-img" src="assets/ui/logo.png?v=84" alt="Ultimate Beradeiros Fighters" draggable="false" />
+          <div id="intro-press-start" class="intro-press-start" role="button" aria-label="Aperte qualquer botão para começar">
+            <span>APERTE QUALQUER BOTÃO PARA COMEÇAR</span>
+          </div>
+        </div>
+      </section>
+
       <!-- INITIAL MAIN MENU / MODE SELECT SCREEN -->
-      <section id="menu-screen" class="menu-screen" aria-label="Menu Principal">
+      <section id="menu-screen" class="menu-screen hidden" aria-label="Menu Principal">
         <div class="menu-hero">
-          <span class="menu-kicker">EDIÇÃO ESPECIAL · ARCADE 98</span>
-          <h2 class="menu-title">ULTIMATE BERADEIROS FIGHTERS</h2>
+          <img class="menu-logo-img" src="assets/ui/logo.png?v=84" alt="Ultimate Beradeiros Fighters" draggable="false" />
           <p class="menu-subtitle">Escolha seu modo de jogo para entrar na arena</p>
         </div>
         <div class="menu-grid">
-          <button class="menu-card featured" data-menu-mode="arcade" type="button">
-            <span class="menu-icon">🏆</span>
-            <span class="menu-card-title">ARCADE / HISTÓRIA</span>
-            <span class="menu-card-desc">Introdução em quadrinhos + Torre de 6 lutas crescentes (+20% por fase) e Chefão +100%</span>
+          <button class="menu-card stone-card featured" data-menu-mode="arcade" type="button" aria-label="Arcade / História">
+            <img src="assets/ui/card_arcade.png?v=84" alt="Arcade / História" draggable="false" />
           </button>
-          <button class="menu-card" data-menu-mode="versus" type="button">
-            <span class="menu-icon">⚔️</span>
-            <span class="menu-card-title">1v1 / 3v3</span>
-            <span class="menu-card-desc">Lutas rápidas 1P vs CPU, 1P vs 2P local ou batalha clássica de times 3v3</span>
+          <button class="menu-card stone-card" data-menu-mode="versus" type="button" aria-label="1v1 / 3v3">
+            <img src="assets/ui/card_versus.png?v=84" alt="1v1 / 3v3" draggable="false" />
           </button>
-          <button class="menu-card" data-menu-mode="online" type="button">
-            <span class="menu-icon">🌐</span>
-            <span class="menu-card-title">ONLINE</span>
-            <span class="menu-card-desc">Crie uma sala P2P ou entre via código/link para desafiar amigos pela internet</span>
+          <button class="menu-card stone-card" data-menu-mode="online" type="button" aria-label="Online">
+            <img src="assets/ui/card_online.png?v=84" alt="Online" draggable="false" />
           </button>
-          <button class="menu-card" data-menu-mode="training" type="button">
-            <span class="menu-icon">🎯</span>
-            <span class="menu-card-title">TREINO</span>
-            <span class="menu-card-desc">Barra infinita, regeneração automática, hitboxes ao vivo e boneco configurável</span>
+          <button class="menu-card stone-card" data-menu-mode="training" type="button" aria-label="Treino">
+            <img src="assets/ui/card_training.png?v=84" alt="Treino" draggable="false" />
           </button>
         </div>
       </section>
@@ -90,7 +93,7 @@
           <img id="story-comic-img" class="story-comic-img" alt="Quadrinho do Modo História" />
           <div class="story-topbar">
             <span id="story-page-badge" class="story-page-badge">QUADRINHO 1 / 8</span>
-            <button id="btn-story-menu" class="arcade-btn ghost" type="button">← Menu</button>
+            <button id="btn-story-menu" class="arcade-btn ghost stone-img-btn" data-stone="menu" type="button" aria-label="Menu"><img src="assets/ui/btn_menu.png?v=84" alt="Menu" draggable="false" /></button>
           </div>
           <div class="story-bottombar">
             <div class="story-advance-hint">Toque, clique ou aperte qualquer tecla para avançar ▸</div>
@@ -106,33 +109,35 @@
       <!-- CHARACTER SELECT SCREEN -->
       <section id="select-screen" class="select-screen hidden" aria-label="Seleção de Lutadores">
         <div class="select-header">
-          <button id="btn-main-menu" class="arcade-btn ghost" type="button">← Menu</button>
-          <div class="mode-group" id="versus-mode-group" role="group" aria-label="Modo de jogo">
-            <button class="seg-btn active" data-mode="cpu" type="button">1P VS CPU</button>
-            <button class="seg-btn" data-mode="pvp" type="button">1P VS 2P</button>
-            <button class="seg-btn" data-mode="team3v3" type="button">TIME 3v3</button>
-            <button class="seg-btn" data-mode="arcade" type="button">ARCADE</button>
-            <button class="seg-btn" data-mode="training" type="button">TREINO</button>
-            <button class="seg-btn" data-mode="online" type="button">🌐 ONLINE</button>
+          <button id="btn-main-menu" class="arcade-btn ghost stone-img-btn" data-stone="menu" type="button" aria-label="Voltar ao Menu"><img src="assets/ui/btn_menu.png?v=84" alt="Menu" draggable="false" /></button>
+          <div class="mode-group stone-group" id="versus-mode-group" role="group" aria-label="Modo de jogo">
+            <button class="seg-btn stone-seg active" data-mode="cpu" type="button" aria-label="1P VS CPU"><img src="assets/ui/btn_mode_cpu.png?v=84" alt="1P VS CPU" draggable="false" /></button>
+            <button class="seg-btn stone-seg" data-mode="pvp" type="button" aria-label="1P VS 2P"><img src="assets/ui/btn_mode_pvp.png?v=84" alt="1P VS 2P" draggable="false" /></button>
+            <button class="seg-btn stone-seg" data-mode="team3v3" type="button" aria-label="TIME 3v3"><img src="assets/ui/btn_mode_3v3.png?v=84" alt="TIME 3v3" draggable="false" /></button>
+            <button class="seg-btn stone-seg" data-mode="arcade" type="button" aria-label="ARCADE"><img src="assets/ui/btn_mode_arcade.png?v=84" alt="ARCADE" draggable="false" /></button>
+            <button class="seg-btn stone-seg" data-mode="training" type="button" aria-label="TREINO"><img src="assets/ui/btn_mode_treino.png?v=84" alt="TREINO" draggable="false" /></button>
+            <button class="seg-btn stone-seg" data-mode="online" type="button" aria-label="ONLINE"><img src="assets/ui/btn_mode_online.png?v=84" alt="ONLINE" draggable="false" /></button>
           </div>
           <div class="mode-group hidden" id="team-opp-group" role="group" aria-label="Oponente 3v3">
             <button class="seg-btn active" data-team-opp="cpu" type="button">VS CPU</button>
             <button class="seg-btn" data-team-opp="pvp" type="button">VS 2P</button>
           </div>
-          <div class="mode-group" id="diff-group" role="group" aria-label="Dificuldade CPU">
-            <button class="seg-btn" data-diff="easy" type="button">Fácil</button>
-            <button class="seg-btn active" data-diff="normal" type="button">Normal</button>
-            <button class="seg-btn" data-diff="snk" type="button">SNK Boss</button>
+          <div class="mode-group stone-group" id="diff-group" role="group" aria-label="Dificuldade CPU">
+            <button class="seg-btn stone-seg" data-diff="easy" type="button" aria-label="Fácil"><img src="assets/ui/btn_diff_facil.png?v=84" alt="Fácil" draggable="false" /></button>
+            <button class="seg-btn stone-seg active" data-diff="normal" type="button" aria-label="Normal"><img src="assets/ui/btn_diff_normal.png?v=84" alt="Normal" draggable="false" /></button>
+            <button class="seg-btn stone-seg" data-diff="snk" type="button" aria-label="SNK Boss"><img src="assets/ui/btn_diff_snk.png?v=84" alt="SNK Boss" draggable="false" /></button>
           </div>
-          <div class="mode-group" id="stage-group" role="group" aria-label="Cenário">
-            <button class="seg-btn active" data-stage="auto" type="button">Auto (Rival)</button>
-            <button class="seg-btn" data-stage="0" type="button">Oficina</button>
-            <button class="seg-btn" data-stage="1" type="button">Prive</button>
-            <button class="seg-btn" data-stage="2" type="button">Esgoto</button>
-            <button class="seg-btn" data-stage="3" type="button">Fazenda</button>
-            <button class="seg-btn" data-stage="4" type="button">Academia</button>
-            <button class="seg-btn" data-stage="5" type="button">Market</button>
-            <button class="seg-btn" data-stage="6" type="button">RBS Tratores</button>
+          <div class="mode-group stone-group stage-stone-group" id="stage-group" role="group" aria-label="Cenário">
+            <span class="stage-label-badge" aria-hidden="true"><img src="assets/ui/btn_mapas.png?v=84" alt="Mapas" draggable="false" /></span>
+            <button class="seg-btn stone-seg active" data-stage="random" type="button" aria-label="Aleatório"><img src="assets/ui/btn_stage_random.png?v=84" alt="Aleatório" draggable="false" /></button>
+            <button class="seg-btn stone-seg" data-stage="auto" type="button" aria-label="Auto (Rival)"><img src="assets/ui/btn_stage_auto.png?v=84" alt="Auto (Rival)" draggable="false" /></button>
+            <button class="seg-btn stone-seg stage-mini" data-stage="0" type="button" aria-label="Oficina"><img src="assets/ui/btn_stage_0.png?v=84" alt="Oficina" draggable="false" /></button>
+            <button class="seg-btn stone-seg stage-mini" data-stage="1" type="button" aria-label="Prive"><img src="assets/ui/btn_stage_1.png?v=84" alt="Prive" draggable="false" /></button>
+            <button class="seg-btn stone-seg stage-mini" data-stage="2" type="button" aria-label="Esgoto"><img src="assets/ui/btn_stage_2.png?v=84" alt="Esgoto" draggable="false" /></button>
+            <button class="seg-btn stone-seg stage-mini" data-stage="3" type="button" aria-label="Fazenda"><img src="assets/ui/btn_stage_3.png?v=84" alt="Fazenda" draggable="false" /></button>
+            <button class="seg-btn stone-seg stage-mini" data-stage="4" type="button" aria-label="Academia"><img src="assets/ui/btn_stage_4.png?v=84" alt="Academia" draggable="false" /></button>
+            <button class="seg-btn stone-seg stage-mini" data-stage="5" type="button" aria-label="Market"><img src="assets/ui/btn_stage_5.png?v=84" alt="Market" draggable="false" /></button>
+            <button class="seg-btn stone-seg stage-mini" data-stage="6" type="button" aria-label="RBS Tratores"><img src="assets/ui/btn_stage_6.png?v=84" alt="RBS Tratores" draggable="false" /></button>
           </div>
         </div>
 
@@ -167,8 +172,8 @@
         <div class="roster-bar">
           <div class="pick-hint" id="pick-hint">Escolha P1 (clique esquerdo) e P2 (clique direito ou alterne abaixo)</div>
           <div class="pick-target-row" id="pick-target-row">
-            <button id="target-p1" class="target-pill active-p1" type="button">Selecionando: P1</button>
-            <button id="target-p2" class="target-pill" type="button">Selecionar: P2 / CPU</button>
+            <button id="target-p1" class="target-pill stone-target active-p1" type="button" aria-label="Selecionando: P1"><img src="assets/ui/btn_sel_p1.png?v=84" alt="Selecionando: P1" draggable="false" /></button>
+            <button id="target-p2" class="target-pill stone-target" type="button" aria-label="Escolher CPU / P2"><img src="assets/ui/btn_sel_cpu.png?v=84" alt="Escolher CPU" draggable="false" /></button>
           </div>
           <div class="class-filter-row" id="class-filter-row" role="group" aria-label="Filtrar por categoria de lutador"></div>
           <div class="class-info-banner" id="class-info-banner" aria-live="polite"></div>
@@ -176,7 +181,7 @@
         </div>
 
         <div class="start-row">
-          <button id="btn-fight" class="fight-cta" type="button">LUTAR! (ENTER)</button>
+          <button id="btn-fight" class="fight-cta stone-cta" type="button" aria-label="LUTAR! (ENTER)"><img src="assets/ui/btn_lutar.png?v=84" alt="LUTAR! (ENTER)" draggable="false" /></button>
         </div>
       </section>
 
@@ -196,7 +201,7 @@
             <div class="tower-matchup" id="tower-matchup"></div>
             <div class="tower-scaling-box" id="tower-scaling-box"></div>
             <div class="tower-actions">
-              <button id="btn-tower-fight" class="fight-cta" type="button">LUTAR! (ENTER)</button>
+              <button id="btn-tower-fight" class="fight-cta stone-cta" type="button" aria-label="LUTAR! (ENTER)"><img src="assets/ui/btn_lutar.png?v=84" alt="LUTAR! (ENTER)" draggable="false" /></button>
               <button id="btn-tower-back" class="arcade-btn ghost" type="button">← Trocar Lutador</button>
             </div>
           </div>
@@ -319,6 +324,6 @@
     </ol>
   </dialog>
 
-  <script type="module" src="src/main.js?v=83"></script>
+  <script type="module" src="src/main.js?v=84"></script>
 </body>
 </html>
