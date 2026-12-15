@@ -151,6 +151,19 @@ def compute_anchor(img: Image.Image, mode: str) -> tuple[float, int]:
             return round(max(w * 0.20, min(w * 0.80, mid)), 1), ay
         return round(w / 2.0, 1), ay
 
+    if mode == "body_left":
+        # Anchor strictly on the fighter body on the left side (x < 50% of width)
+        # so wide/tall forward FX (like super_5 lightning) never shift ax or ay!
+        x_lim = max(1, min(w, 48))
+        ys = [y for y in range(h) for x in range(x_lim) if p[x, y][3] >= 80]
+        body_ay = (max(ys) + 1) if ys else h
+        y_start = max(0, body_ay - max(1, int(body_ay * 0.16)))
+        xs = [x for y in range(y_start, body_ay) for x in range(x_lim) if p[x, y][3] >= 80]
+        if xs:
+            mid = (min(xs) + max(xs) + 1) / 2.0
+            return round(mid, 1), body_ay
+        return round(x_lim / 2.0, 1), body_ay
+
     if mode == "feet_tight":
         # Useful when wide forward FX (lightning/cables/whip/burp) extend far to the right
         y_start = max(0, int(h * 0.84))
@@ -291,11 +304,11 @@ def build():
     for ci, raw in enumerate(rows_ws[0]):
         entries.append((f"win_{ci}", scale_sprite(raw, s_ws), "feet"))
     for ci, raw in enumerate(rows_ws[1]):
-        entries.append((f"super_{ci}", scale_sprite(raw, s_ws), "feet_tight"))
+        entries.append((f"super_{ci}", scale_sprite(raw, s_ws), "body_left"))
     for ci, raw in enumerate(rows_ws[2]):
-        entries.append((f"throw_{ci}", scale_sprite(raw, s_ws), "feet_tight"))
+        entries.append((f"throw_{ci}", scale_sprite(raw, s_ws), "body_left"))
     for ci, raw in enumerate(rows_ws[3]):
-        entries.append((f"kick_{ci}", scale_sprite(raw, s_ws), "feet_tight"))
+        entries.append((f"kick_{ci}", scale_sprite(raw, s_ws), "body_left"))
 
     atlas_img, frames_meta = pack_atlas(entries, atlas_w=1024, pad=4)
     atlas_img.save(OUT_PNG, format="PNG", optimize=True)

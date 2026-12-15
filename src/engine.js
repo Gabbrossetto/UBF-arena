@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=63';
-import { getFighterClass } from './roster.js?v=63';
+import { Fighter } from './fighter.js?v=64';
+import { getFighterClass } from './roster.js?v=64';
 import { FighterAI } from './ai.js?v=57';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -327,10 +327,11 @@ export class GameEngine {
           : frames[Math.floor(Math.random() * frames.length)];
       }
       const spread = count > 1 ? (i - (count - 1) / 2) : 0;
+      const spawnY = spec.spawnY ?? -122;
       this.projectiles.push({
         owner,
         x: owner.x + owner.facing * (54 + i * 24),
-        y: owner.y - 78 + spread * 18,
+        y: owner.y + spawnY + spread * 18,
         vx: owner.facing * (spec.speed + (count > 1 ? (i % 2) * 55 : 0)),
         vy: spread * 52,
         angle: Math.random() * Math.PI * 2,
@@ -1399,7 +1400,7 @@ export class GameEngine {
         } else {
           // Home smoothly back toward owner
           const tx = p.owner.x;
-          const ty = p.owner.y - 78;
+          const ty = p.owner.y + (p.spec.spawnY ?? -122);
           const dx = tx - p.x;
           const dy = ty - p.y;
           const dist = Math.hypot(dx, dy);
