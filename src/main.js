@@ -2,7 +2,7 @@ import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFight
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=64';
 import { ChiptuneBGM } from './bgm.js?v=58';
-import { GameEngine } from './engine.js?v=67';
+import { GameEngine } from './engine.js?v=69';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=56';
 import { initPWA } from './pwa.js?v=45';
@@ -221,7 +221,20 @@ async function loadAllAssets() {
     }
   })();
 
-  await Promise.all([...charPromises, ...stagePromises, fxPromise, gorePromise]);
+  const clashPromise = (async () => {
+    if (embedded && embedded.clashFx) {
+      const img = await loadImage(embedded.clashFx.png);
+      assets.clashFx = { data: embedded.clashFx.json, img };
+    } else {
+      const [data, img] = await Promise.all([
+        fetch('assets/fx/clash_fx.json?v=69').then((r) => r.json()),
+        loadImage('assets/fx/clash_fx.png?v=69'),
+      ]);
+      assets.clashFx = { data, img };
+    }
+  })();
+
+  await Promise.all([...charPromises, ...stagePromises, fxPromise, gorePromise, clashPromise]);
 }
 
 function getPortraitSrc(id) {
@@ -947,7 +960,7 @@ function buildMovesDialog() {
         <li><b>Agarrão &amp; Throw Tech (E / 8 · Botão AGAR):</b> Só funciona no botão dedicado com as hurtzones quase coladas (<b>10 de dano</b>, quebra defesa e sem loop); aperte Agarrão na janela inicial (~7f) para executar <b>★ TECH! ★</b> e anular.</li>
         <li><b>Anti-Aéreo &amp; Dash Parry (Esp.2 / Dash):</b> Esp.2 tem invencibilidade anti-aérea no início; dar Dash atravessando projétil ativa <b>PARRY (+18% dano / +12% vel. por 5s)</b>.</li>
         <li><b>Guard Crush &amp; Guard Cancel:</b> Defender golpes seguidos enche a barra de guarda (1.1s atordoado); defendendo com 1 Barra aperte Q/U/I (7/4/5) para repelir!</li>
-        <li><b>SUPER CLASH:</b> Quando dois SUPERs se chocam, aperte o botão de SUPER sem parar na barra em chamas — quem perder toma SUPER +50% de dano!</li>
+        <li><b>SUPER CLASH (Roleta de Reflexo):</b> Quando dois SUPERs se chocam, o ponteiro gira acelerando a cada volta! Clique ou aperte SUPER na zona colorida (<b>Vermelho 4pt &gt; Amarelo 3pt &gt; Verde 2pt &gt; Azul 1pt</b>; errar marca <b>✕</b>) — quem perder toma SUPER +50% de dano!</li>
         <li><b>Anti-Stunlock de Canto (ESCAPE DE CANTO!):</b> Ao sofrer 3 golpes seguido no canto, o lutador ativa escape automático invencível empurrando o atacante; golpes na parede também empurram o atacante para trás.</li>
         <li><b>Combo Scaling / Air Juggle / Wakeup:</b> Combos reduzem dano gradualmente (piso 50% / 60% SUPER), <b>COUNTER!</b> dá +25% em startups e há proteção limpa ao cair no chão.</li>
       </ul>
@@ -1367,6 +1380,14 @@ function bindUI() {
   }
   if (clashMashOverlayEl) {
     clashMashOverlayEl.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  if (canvas) {
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!engine || !engine.superClash) return;
+      e.preventDefault();
+      audio.init();
+      engine.triggerSuperClashMash();
+    });
   }
 
   if (btnTouchToggle) {

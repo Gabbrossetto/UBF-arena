@@ -78,6 +78,13 @@ def build():
             gore_j = json.load(f)
         embedded["goreFx"] = {"json": gore_j, "png": b64_file(gore_png_path, "image/png")}
 
+    clash_json_path = os.path.join(ROOT, "assets", "fx", "clash_fx.json")
+    clash_png_path = os.path.join(ROOT, "assets", "fx", "clash_fx.png")
+    if os.path.isfile(clash_json_path) and os.path.isfile(clash_png_path):
+        with open(clash_json_path) as f:
+            clash_j = json.load(f)
+        embedded["clashFx"] = {"json": clash_j, "png": b64_file(clash_png_path, "image/png")}
+
     sfx_dir = os.path.join(ROOT, "assets", "sfx")
     embedded["sfx"] = {}
     for ext, mime in AUDIO_MIMES.items():
