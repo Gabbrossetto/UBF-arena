@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=72';
-import { getFighterClass } from './roster.js?v=72';
+import { Fighter } from './fighter.js?v=73';
+import { getFighterClass } from './roster.js?v=73';
 import { FighterAI } from './ai.js?v=57';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -160,7 +160,7 @@ export class GameEngine {
       const SYNC_SFX = new Set([
         'hitLight', 'hitHeavy', 'block', 'parry', 'whoosh', 'special', 'superFlash',
         'ko', 'visceralExplosion', 'win', 'roundStart', 'dash', 'jump',
-        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'superClashFinish', 'electricShock',
+        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'superClashFinish', 'electricShock', 'iceFreeze', 'iceShatter',
       ]);
       this.audio = new Proxy(this._rawAudio, {
         get: (target, prop) => {
@@ -938,6 +938,10 @@ export class GameEngine {
       iv: (f.invulnTimer > 0 && f.state !== 'attack') ? 1 : 0,
       shk: f.shockTimer > 0 ? Math.round(f.shockTimer * 10) / 10 : 0,
       eb: (f.state === 'attack' && f.currentMove && f.currentMove.electricBeam && f.stateTimer >= f.currentMove.startup && f.stateTimer <= f.currentMove.startup + f.currentMove.active) ? 1 : 0,
+      frz: f.freezeTimer > 0 ? Math.round(f.freezeTimer * 10) / 10 : 0,
+      fa: (f.state === 'attack' && f.currentMove && f.currentMove.freezeAura && f.stateTimer >= f.currentMove.startup && f.stateTimer <= f.currentMove.startup + f.currentMove.active)
+        ? Math.round(((f.stateTimer - f.currentMove.startup) / Math.max(0.01, f.currentMove.active)) * 100) / 100
+        : -1,
       pu: Math.round(f.powerUpTimer * 10) / 10,
       mm: Math.round(f.maxModeTimer * 10) / 10,
       gm: Math.round(f.guardMeter),
@@ -961,6 +965,8 @@ export class GameEngine {
     f.invulnTimer = d.iv ? 0.1 : 0;
     f.shockTimer = d.shk || 0;
     f._netElectricBeam = Boolean(d.eb);
+    f.freezeTimer = d.frz || 0;
+    f._netFreezeAuraProg = (typeof d.fa === 'number' && d.fa >= 0) ? d.fa : -1;
     f.powerUpTimer = d.pu;
     f.maxModeTimer = d.mm;
     f.guardMeter = d.gm;
@@ -1369,6 +1375,7 @@ export class GameEngine {
     winner.moveHasHit = true;
     winner.moveSpawnedProj = true;
     winner.movePlayedElectric = true;
+    winner.movePlayedFreeze = true;
     if (winner.state === 'attack' && winner.currentMove) {
       winner.stateTimer = Math.max(
         winner.stateTimer,
@@ -1381,6 +1388,7 @@ export class GameEngine {
     loser.moveHasHit = true;
     loser.moveSpawnedProj = true;
     loser.movePlayedElectric = true;
+    loser.movePlayedFreeze = true;
     loser.currentMove = null;
     loser.currentMoveKey = null;
     loser.invulnTimer = 0;

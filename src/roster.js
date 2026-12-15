@@ -301,13 +301,13 @@ const RAW_ROSTER = [
     scale: 2.25,
     archetype: 'brawler',
     moves: {
-      light:    { name: 'Soco Rápido',        chip: 0,  startup: 0.06, active: 0.10, recovery: 0.13, range: 100, height: 72, knockback: 130, hitstun: 0.22, powerGain: 10, type: 'mid' },
-      heavy:    { name: 'Soco Forte',         chip: 5,  startup: 0.12, active: 0.15, recovery: 0.21, range: 124, height: 78, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 110 },
-      kick:     { name: 'Chute do Espectro',  chip: 4,  startup: 0.09, active: 0.14, recovery: 0.18, range: 118, height: 86, knockback: 190, hitstun: 0.28, powerGain: 14, type: 'mid' },
-      jump_kick:{ name: 'Voadora Foco Total', chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 100, height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Cordão Bumerangue',  baseDamage: 72,  chip: 15, startup: 0.15, active: 0.14, recovery: 0.30, range: 90,  height: 75, knockback: 185, hitstun: 0.28, powerGain: 16, type: 'special', fxColor: '#facc15', projectile: { anim: 'projectile', boomerang: true, decel: 1180, spin: 18, speed: 620, w: 72, h: 32, spawnY: -122, scale: 1.75, returnBaseDamage: 48, chip: 15, knockback: 185, color: '#facc15' } },
-      special2: { name: 'Uppercut Sensorial', baseDamage: 115, chip: 16, startup: 0.08, active: 0.20, recovery: 0.36, range: 116, height: 165, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -400 },
-      super:    { name: 'IMPULSO SENSORIAL',  baseDamage: 245, chip: 40, startup: 0.26, active: 0.46, recovery: 0.38, range: 155, height: 125, knockback: 430, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#facc15', sustainDashX: 760 },
+      light:    { name: 'Soco Rápido',             chip: 0,  startup: 0.06, active: 0.10, recovery: 0.13, range: 100, height: 72, knockback: 130, hitstun: 0.22, powerGain: 10, type: 'mid' },
+      heavy:    { name: 'Xeque-Mate',              chip: 5,  startup: 0.12, active: 0.16, recovery: 0.21, range: 132, height: 84, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 110, fxColor: '#fde68a' },
+      kick:     { name: 'Chute do Espectro',       chip: 4,  startup: 0.09, active: 0.14, recovery: 0.18, range: 118, height: 86, knockback: 190, hitstun: 0.28, powerGain: 14, type: 'mid' },
+      jump_kick:{ name: 'Voadora Foco Total',      chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 100, height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
+      special1: { name: 'Cordão Bumerangue',       baseDamage: 72,  chip: 15, startup: 0.15, active: 0.14, recovery: 0.30, range: 90,  height: 75, knockback: 185, hitstun: 0.28, powerGain: 16, type: 'special', fxColor: '#facc15', projectile: { anim: 'projectile', boomerang: true, decel: 1180, spin: 18, speed: 620, w: 72, h: 32, spawnY: -122, scale: 1.75, returnBaseDamage: 48, chip: 15, knockback: 185, color: '#facc15' } },
+      special2: { name: 'Gancho Sensorial',        baseDamage: 115, chip: 16, startup: 0.08, active: 0.20, recovery: 0.36, range: 116, height: 165, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -400 },
+      super:    { name: 'CONTATO VISUAL PROIBIDO', baseDamage: 105, chip: 20, startup: 0.24, active: 0.72, recovery: 0.36, range: 235, height: 220, knockback: 0, launchY: 0, hitstun: 0.25, powerCost: 100, type: 'super', fxColor: '#67e8f9', freezeAura: true, freezeDuration: 2.7, auraMaxRadius: 235, auraText: 'CONTATO VISUAL PROIBIDO!' },
     }
   },
   {

@@ -240,4 +240,23 @@ export class ArcadeAudio {
       this._noise(0.045, 0.16, 4200 - i * 280);
     }
   }
+  iceFreeze() {
+    // Crystalline freezing chime sweep + icy frost wind + cold lock thud
+    this._noise(0.28, 0.16, 4800);
+    this._tone(160, 52, 0.26, 'sine', 0.18, 0);
+    const notes = [1318, 1760, 2093, 2637, 3136, 3520];
+    notes.forEach((f, i) => {
+      const t = i * 0.048;
+      this._tone(f, f * 1.12, 0.22, 'triangle', 0.10, t);
+      this._tone(f * 1.5, f * 1.45, 0.14, 'sine', 0.06, t + 0.015);
+    });
+  }
+  iceShatter() {
+    // Crisp shattering ice shards burst
+    this._noise(0.16, 0.22, 5200);
+    for (let i = 0; i < 5; i++) {
+      const t = i * 0.028;
+      this._tone(2400 - i * 280, 900 - i * 110, 0.08, 'triangle', 0.11, t);
+    }
+  }
 }

@@ -1,8 +1,8 @@
-import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=72';
+import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=73';
 import { STAGES } from './stage.js?v=36';
-import { ArcadeAudio } from './audio.js?v=64';
+import { ArcadeAudio } from './audio.js?v=73';
 import { ChiptuneBGM } from './bgm.js?v=58';
-import { GameEngine } from './engine.js?v=72';
+import { GameEngine } from './engine.js?v=73';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=56';
 import { initPWA } from './pwa.js?v=45';
@@ -181,9 +181,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=68`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=68`),
-        loadImage(`assets/portraits/${char.id}.png?v=68`),
+        fetch(`assets/sprites/${char.id}.json?v=73`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=73`),
+        loadImage(`assets/portraits/${char.id}.png?v=73`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -240,7 +240,7 @@ async function loadAllAssets() {
 function getPortraitSrc(id) {
   return window.__EMBEDDED_ASSETS__
     ? window.__EMBEDDED_ASSETS__.portraits[id]
-    : `assets/portraits/${id}.png?v=68`;
+    : `assets/portraits/${id}.png?v=73`;
 }
 
 function renderClassBadge(char, compact = false) {

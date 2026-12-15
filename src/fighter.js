@@ -48,12 +48,15 @@ export class Fighter {
     this.moveHasHit = false;
     this.moveSpawnedProj = false;
     this.movePlayedElectric = false;
+    this.movePlayedFreeze = false;
 
     this.comboCount = 0;
     this.comboTimer = 0;
     this.invulnTimer = 0;
     this.flashTimer = 0;
     this.shockTimer = 0;
+    this.freezeTimer = 0;
+    this._netFreezeAuraProg = -1;
     this.dashTimer = 0;
     this.special1Cooldown = 0;
     this.parryGraceTimer = 0;
@@ -122,6 +125,13 @@ export class Fighter {
     const m = this.currentMove;
     if (m.projectile) return null; // projectile handles its own hitbox
     if (this.stateTimer < m.startup || this.stateTimer > m.startup + m.active) return null;
+    if (m.freezeAura) {
+      const prog = Math.min(1, Math.max(0, (this.stateTimer - m.startup) / Math.max(0.01, m.active)));
+      const maxR = m.auraMaxRadius || m.range || 235;
+      const r = 48 + (maxR - 48) * Math.min(1, prog * 1.15);
+      const halfH = r * 0.78;
+      return { x: this.x - r, y: this.y - 86 - halfH, w: r * 2, h: halfH * 2 };
+    }
     const hbW = m.range;
     const hbH = m.height;
     const offsetX = m.hitboxOffsetX !== undefined ? m.hitboxOffsetX : (m.range >= 180 ? -16 : 6);
@@ -175,6 +185,7 @@ export class Fighter {
     this.moveHasHit = false;
     this.moveSpawnedProj = false;
     this.movePlayedElectric = false;
+    this.movePlayedFreeze = false;
     this.moveHasSlammed = false;
     this.setAnim(moveKey, true);
     if (moveKey === 'special2') {
@@ -679,11 +690,37 @@ export class Fighter {
     engine.spawnHitSplashes(this.x - atkFacing * 10, this.y - 114, atkFacing, scaledDamage);
 
     if (this.hp <= 0) {
+      if (this.freezeTimer > 0) {
+        this.freezeTimer = 0;
+        engine.audio.iceShatter?.();
+        engine.spawnSparks(this.x, this.y - 86, '#67e8f9', 26, false);
+        engine.spawnSparks(this.x, this.y - 86, '#ffffff', 16, true);
+      }
       this.state = 'ko';
       this.vy = -340;
       this.vx = atkFacing * 260;
       this.setAnim('ko', true);
       engine.onKO(attacker, this, move.type === 'super');
+    } else if (move.freezeDuration) {
+      this.freezeTimer = Math.max(this.freezeTimer, move.freezeDuration);
+      this.vx = 0;
+      this.vy = 0;
+      this.canWallBounce = false;
+      this.state = 'hit';
+      this.stateTimer = this.freezeTimer;
+      this.setAnim('hit', true);
+      engine.audio.iceFreeze?.();
+      engine.spawnSparks(this.x, this.y - 86, '#67e8f9', 28, false);
+      engine.spawnSparks(this.x, this.y - 86, '#e0f2fe', 16, true);
+      engine.spawnFloatingText(this.x, this.y - 166, '❄ CONGELADO! ❄', '#67e8f9');
+    } else if (this.freezeTimer > 0) {
+      // Follow-up combo hit while frozen: keep locked in ice block for clean comboing!
+      this.vx = 0;
+      this.vy = 0;
+      this.canWallBounce = false;
+      this.state = 'hit';
+      this.stateTimer = Math.max(this.stateTimer, this.freezeTimer);
+      engine.spawnSparks(this.x, this.y - 86, '#bae6fd', 12, false);
     } else {
       this.state = 'hit';
       if (inCornerZone && !move.ignoreComboScaling) {
@@ -737,6 +774,19 @@ export class Fighter {
     if (this.rollCooldown > 0) this.rollCooldown = Math.max(0, this.rollCooldown - dt);
     if (this.flashTimer > 0) this.flashTimer -= dt;
     if (this.shockTimer > 0) this.shockTimer = Math.max(0, this.shockTimer - dt);
+    if (this.freezeTimer > 0) {
+      this.freezeTimer = Math.max(0, this.freezeTimer - dt);
+      this.vx = 0;
+      this.vy = 0;
+      if (this.freezeTimer <= 0) {
+        engine.audio.iceShatter?.();
+        engine.spawnSparks(this.x, this.y - 86, '#67e8f9', 22, false);
+        engine.spawnSparks(this.x, this.y - 86, '#ffffff', 12, true);
+        if (this.state === 'hit') {
+          this.stateTimer = Math.min(this.stateTimer, 0.05);
+        }
+      }
+    }
     if (this.special1Cooldown > 0) this.special1Cooldown = Math.max(0, this.special1Cooldown - dt);
     if (this.parryGraceTimer > 0) this.parryGraceTimer -= dt;
     if (this.powerUpTimer > 0) this.powerUpTimer = Math.max(0, this.powerUpTimer - dt);
@@ -756,8 +806,10 @@ export class Fighter {
       if (this.afterimages[i].alpha <= 0) this.afterimages.splice(i, 1);
     }
 
-    // Advance animation clock
-    this.animTime += dt;
+    // Advance animation clock (pause while frozen in ice!)
+    if (this.freezeTimer <= 0) {
+      this.animTime += dt;
+    }
 
     // Track newly pressed buttons
     const pressed = {};
@@ -876,6 +928,15 @@ export class Fighter {
         engine.audio.electricShock?.();
         engine.spawnSparks(this.x + this.facing * 72, this.y - 92, '#38bdf8', 18, false);
         engine.spawnSparks(this.x + this.facing * 72, this.y - 92, '#fde047', 12, true);
+      }
+
+      // Freeze aura activation audio + frost burst (CONTATO VISUAL PROIBIDO!)
+      if (m.freezeAura && !this.movePlayedFreeze && this.stateTimer >= m.startup) {
+        this.movePlayedFreeze = true;
+        engine.audio.iceFreeze?.();
+        engine.shake = Math.max(engine.shake, 11);
+        engine.spawnSparks(this.x, this.y - 96, '#67e8f9', 26, false);
+        engine.spawnSparks(this.x, this.y - 96, '#ffffff', 16, true);
       }
 
       // Friction during recovery (or after bounce)
@@ -1067,9 +1128,11 @@ export class Fighter {
       }
     }
 
-    // Physics integration
-    this.x += this.vx * dt;
-    if (!this.grounded || this.vy < 0) {
+    // Physics integration (locked in place while frozen in ice)
+    if (this.freezeTimer <= 0) {
+      this.x += this.vx * dt;
+    }
+    if (this.freezeTimer <= 0 && (!this.grounded || this.vy < 0)) {
       this.y += this.vy * dt;
       this.vy += GRAVITY * dt;
       if (this.y >= 0) {
@@ -1240,7 +1303,8 @@ export class Fighter {
 
     ctx.save();
     const isShocked = this.shockTimer > 0 && this.state !== 'ko';
-    const shockJx = isShocked ? (Math.random() - 0.5) * 10 : 0;
+    const isFrozen = this.freezeTimer > 0 && this.state !== 'ko';
+    const shockJx = isShocked ? (Math.random() - 0.5) * 10 : (isFrozen && this.flashTimer > 0 ? (Math.random() - 0.5) * 6 : 0);
     const shockJy = isShocked ? (Math.random() - 0.5) * 7 : 0;
     ctx.translate(this.x + shockJx, floorY + this.y + shockJy);
     ctx.scale(this.facing * scaleX, scaleY);
@@ -1255,6 +1319,10 @@ export class Fighter {
       } else {
         ctx.filter = 'brightness(1.8) saturate(1.8) drop-shadow(0 0 5px #fde047)';
       }
+    } else if (isFrozen) {
+      ctx.filter = this.flashTimer > 0
+        ? 'brightness(2.1) saturate(1.5) drop-shadow(0 0 8px #e0f2fe)'
+        : 'brightness(1.22) saturate(1.35) hue-rotate(165deg) drop-shadow(0 0 6px #38bdf8)';
     } else if (this.flashTimer > 0) {
       ctx.filter = 'brightness(2.2) saturate(0.4)';
     } else if (this.invulnTimer > 0 && this.state !== 'attack' && Math.floor(performance.now() / 55) % 2 === 0) {
@@ -1267,6 +1335,65 @@ export class Fighter {
       -frame.ax, -frame.ay, frame.w, frame.h
     );
     ctx.restore();
+
+    // Translucent faceted ice crystal block encasing frozen fighter!
+    if (isFrozen) {
+      ctx.save();
+      const bx = this.x;
+      const by = floorY + this.y;
+      const bw = Math.max(76, (this.config.hurtboxW || 68) + 28);
+      const bh = Math.max(168, (this.config.hurtboxH || 156) + 26);
+      const pulse = 0.92 + 0.08 * Math.sin(performance.now() * 0.012);
+
+      // Faceted hexagonal/crystalline ice prism polygon
+      ctx.beginPath();
+      ctx.moveTo(bx - bw * 0.44, by + 2);
+      ctx.lineTo(bx - bw * 0.56, by - bh * 0.35);
+      ctx.lineTo(bx - bw * 0.48, by - bh * 0.88);
+      ctx.lineTo(bx - bw * 0.12, by - bh * 1.03);
+      ctx.lineTo(bx + bw * 0.32, by - bh * 0.98);
+      ctx.lineTo(bx + bw * 0.56, by - bh * 0.62);
+      ctx.lineTo(bx + bw * 0.46, by + 2);
+      ctx.closePath();
+
+      const iceGrad = ctx.createLinearGradient(bx - bw * 0.5, by - bh, bx + bw * 0.5, by);
+      iceGrad.addColorStop(0, 'rgba(224, 242, 254, 0.58)');
+      iceGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.36)');
+      iceGrad.addColorStop(1, 'rgba(14, 116, 144, 0.46)');
+      ctx.fillStyle = iceGrad;
+      ctx.fill();
+
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 16 * pulse;
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Diagonal specular ice shine streaks
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(bx - bw * 0.32, by - bh * 0.84);
+      ctx.lineTo(bx + bw * 0.08, by - bh * 0.48);
+      ctx.moveTo(bx - bw * 0.18, by - bh * 0.52);
+      ctx.lineTo(bx + bw * 0.24, by - bh * 0.16);
+      ctx.stroke();
+
+      // Cracks appearing right before ice shatters!
+      if (this.freezeTimer < 0.75) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(bx - bw * 0.2, by - bh * 0.75);
+        ctx.lineTo(bx + bw * 0.05, by - bh * 0.55);
+        ctx.lineTo(bx - bw * 0.12, by - bh * 0.32);
+        ctx.moveTo(bx + bw * 0.05, by - bh * 0.55);
+        ctx.lineTo(bx + bw * 0.32, by - bh * 0.42);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Electrocution arcs crackling around shocked fighter!
     if (this.shockTimer > 0) {
@@ -1299,19 +1426,21 @@ export class Fighter {
       ctx.restore();
     }
 
-    // Attack VFX overlays (punch smear arc, ground stomp wave, rolling spin ring, electric beam)
+    // Attack VFX overlays (punch smear arc, ground stomp wave, rolling spin ring, electric beam, freeze aura)
+    const hasNetFreezeAura = typeof this._netFreezeAuraProg === 'number' && this._netFreezeAuraProg >= 0;
     const activeMove = (this.state === 'attack' && this.currentMove)
       ? this.currentMove
-      : (this._netElectricBeam ? this.config.moves?.super : null);
+      : ((this._netElectricBeam || hasNetFreezeAura) ? this.config.moves?.super : null);
     const inActiveVfx = Boolean(
       (this.state === 'attack' && this.currentMove && this.stateTimer >= this.currentMove.startup && this.stateTimer <= this.currentMove.startup + this.currentMove.active)
       || this._netElectricBeam
+      || hasNetFreezeAura
     );
     if (activeMove && inActiveVfx) {
       const m = activeMove;
       const prog = (this.currentMove && this.state === 'attack')
         ? (this.stateTimer - m.startup) / Math.max(0.01, m.active)
-        : 0.45;
+        : (hasNetFreezeAura ? this._netFreezeAuraProg : 0.45);
       const col = m.fxColor || this.config.accent;
       ctx.save();
       if (m.swingArc) {
@@ -1421,6 +1550,92 @@ export class Fighter {
             ctx.strokeStyle = '#082f49';
             ctx.strokeText(ch, 0, 0);
             ctx.fillStyle = (Math.floor(performance.now() / 45) + i) % 3 === 0 ? '#ffffff' : '#fde047';
+            ctx.fillText(ch, 0, 0);
+            ctx.restore();
+            cursorX += cw;
+          }
+        }
+      }
+      if (m.freezeAura) {
+        const cx = this.x;
+        const cy = floorY + this.y - 86;
+        const maxR = m.auraMaxRadius || m.range || 235;
+        const r = 48 + (maxR - 48) * Math.min(1, prog * 1.15);
+        const fade = Math.min(1, (1 - prog) * 3.4 + 0.35);
+        const now = performance.now() * 0.004;
+
+        ctx.globalAlpha = fade;
+        // Expanding radial glacial mist
+        const auraGrad = ctx.createRadialGradient(cx, cy, r * 0.25, cx, cy, r);
+        auraGrad.addColorStop(0, 'rgba(224, 242, 254, 0.06)');
+        auraGrad.addColorStop(0.68, 'rgba(56, 189, 248, 0.26)');
+        auraGrad.addColorStop(0.92, 'rgba(186, 230, 253, 0.62)');
+        auraGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = auraGrad;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, r, r * 0.78, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer crystalline ring + inner pulse ring
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 18;
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, r, r * 0.78, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, r * 0.74, r * 0.58, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Orbiting frost diamond crystals around the expanding perimeter
+        for (let k = 0; k < 10; k++) {
+          const ang = (k / 10) * Math.PI * 2 + now;
+          const sx = cx + Math.cos(ang) * r;
+          const sy = cy + Math.sin(ang) * (r * 0.78);
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(ang + now * 2);
+          ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#67e8f9';
+          ctx.beginPath();
+          ctx.moveTo(0, -10);
+          ctx.lineTo(5, 0);
+          ctx.lineTo(0, 10);
+          ctx.lineTo(-5, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Giant trembling letters ABOVE the character ("CONTATO VISUAL PROIBIDO!")
+        const label = m.auraText || m.name;
+        if (label) {
+          const textY = Math.max(82, floorY + this.y - 248);
+          ctx.font = 'italic 900 28px Impact, "Arial Black", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const chars = Array.from(label);
+          const widths = chars.map((ch) => ctx.measureText(ch).width);
+          const totalW = widths.reduce((a, b) => a + b, 0);
+          let cursorX = cx - totalW * 0.5;
+          for (let i = 0; i < chars.length; i++) {
+            const ch = chars[i];
+            const cw = widths[i];
+            const jx = (Math.random() - 0.5) * 6.5;
+            const jy = (Math.random() - 0.5) * 8.5;
+            const rot = (Math.random() - 0.5) * 0.20;
+            ctx.save();
+            ctx.translate(cursorX + cw * 0.5 + jx, textY + jy);
+            ctx.rotate(rot);
+            ctx.shadowColor = i % 2 === 0 ? '#38bdf8' : '#e0f2fe';
+            ctx.shadowBlur = 16;
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = '#082f49';
+            ctx.strokeText(ch, 0, 0);
+            ctx.fillStyle = (Math.floor(performance.now() / 55) + i) % 3 === 0 ? '#ffffff' : '#bae6fd';
             ctx.fillText(ch, 0, 0);
             ctx.restore();
             cursorX += cw;
