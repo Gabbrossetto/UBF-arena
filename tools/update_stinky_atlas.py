@@ -117,6 +117,64 @@ def split_largest_two_components(cell: Image.Image) -> tuple[Image.Image, Image.
     return first, second
 
 
+def fix_head_proportion(
+    cell: Image.Image,
+    neck_frac: float = 0.36,
+    head_scale: float = 0.72,
+    body_scale: float = 1.08,
+    head_x_window: tuple[float, float] | None = None,
+) -> Image.Image:
+    """Proportionally shrink only the head region while keeping raised hands/props intact."""
+    bbox = cell.getbbox()
+    raw = cell.crop(bbox) if bbox else cell
+    w, h = raw.size
+    ny = max(2, min(h - 2, int(round(h * neck_frac))))
+
+    # Separate head pixels (y < ny and within head_x_window) from body+arms+props
+    hx0 = int(round(w * head_x_window[0])) if head_x_window else 0
+    hx1 = int(round(w * head_x_window[1])) if head_x_window else w
+
+    head_layer = Image.new("RGBA", (w, ny), (0, 0, 0, 0))
+    body_layer = raw.copy()
+    rp = raw.load()
+    hp = head_layer.load()
+    bp = body_layer.load()
+    for y in range(ny):
+        for x in range(hx0, hx1):
+            if rp[x, y][3] > 0:
+                hp[x, y] = rp[x, y]
+                bp[x, y] = (0, 0, 0, 0)
+
+    h_bb = head_layer.getbbox()
+    if not h_bb:
+        return raw
+    head_crop = head_layer.crop(h_bb)
+    tw = max(1, int(round(head_crop.width * head_scale)))
+    th = max(1, int(round(head_crop.height * head_scale)))
+    head_r = head_crop.resize((tw, th), Image.Resampling.LANCZOS)
+
+    bw = max(1, int(round(w * body_scale)))
+    bh = max(1, int(round(h * body_scale)))
+    body_r = body_layer.resize((bw, bh), Image.Resampling.LANCZOS)
+
+    # Anchor resized head centered horizontally on original head center, resting on scaled neck line
+    orig_cx = (h_bb[0] + h_bb[2]) * 0.5
+    target_cx = orig_cx * body_scale
+    target_neck_y = ny * body_scale
+    ox = int(round(target_cx - tw * 0.5))
+    oy = int(round(target_neck_y - th)) + 1
+
+    pad_top = max(0, -oy)
+    pad_left = max(0, -ox)
+    cw = max(bw + pad_left, ox + pad_left + tw)
+    ch = max(bh + pad_top, oy + pad_top + th)
+    canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    canvas.paste(body_r, (pad_left, pad_top), body_r)
+    canvas.paste(head_r, (ox + pad_left, oy + pad_top), head_r)
+    out_bbox = canvas.getbbox()
+    return canvas.crop(out_bbox) if out_bbox else canvas
+
+
 def scale_sprite(cell: Image.Image, scale: float, crop_tight: bool = True) -> Image.Image:
     if crop_tight:
         bbox = cell.getbbox()
@@ -301,8 +359,18 @@ def build():
     rows_ws = extract_rows_by_alpha(im_ws)
     assert len(rows_ws) == 4, f"Expected 4 rows in SHEET_WIN_SUP, got {len(rows_ws)}"
     s_ws = 76.0 / 120.0
+    win_specs = [
+        (0.36, (0.0, 1.0)),   # win_0: arms down
+        (0.36, (0.0, 0.72)),  # win_1: keep raised fist on right intact
+        (0.36, (0.0, 0.68)),  # win_2: keep thumbs-up on right intact
+        (0.38, (0.0, 0.62)),  # win_3: keep raised battery on right intact
+        (0.36, (0.0, 1.0)),   # win_4: laughing with stink lines
+        (0.42, (0.28, 0.72)), # win_5: hands on hips + keep outer green aura seamless
+    ]
     for ci, raw in enumerate(rows_ws[0]):
-        entries.append((f"win_{ci}", scale_sprite(raw, s_ws), "feet"))
+        nf, hwin = win_specs[ci] if ci < len(win_specs) else (0.36, (0.0, 1.0))
+        fixed = fix_head_proportion(raw, neck_frac=nf, head_scale=0.72, body_scale=1.08, head_x_window=hwin)
+        entries.append((f"win_{ci}", scale_sprite(fixed, s_ws), "feet"))
     for ci, raw in enumerate(rows_ws[1]):
         entries.append((f"super_{ci}", scale_sprite(raw, s_ws), "body_left"))
     for ci, raw in enumerate(rows_ws[2]):
