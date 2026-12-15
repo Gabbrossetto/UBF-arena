@@ -38,9 +38,9 @@ export class FighterAI {
     }
     this._techRolled = false;
 
-    // Tactical Substitution Escape when frozen or caught in a multi-hit combo
-    if (self.subCharges >= 1 && self.subCooldown <= 0
-        && (self.freezeTimer > 0.4 || (self.state === 'hit' && opp.comboCount >= 2))) {
+    // Tactical Substitution Escape when caught in a multi-hit combo (cannot escape while frozen!)
+    if (self.subCharges >= 1 && self.subCooldown <= 0 && self.freezeTimer <= 0
+        && self.state === 'hit' && opp.comboCount >= 2) {
       this.decisionTimer -= dt;
       if (this.decisionTimer <= 0) {
         this.decisionTimer = cfg.react * 1.1;

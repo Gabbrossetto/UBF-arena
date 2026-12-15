@@ -5140,7 +5140,7 @@ class Fighter {
   }
 
   _triggerSubstitution(opponent, engine) {
-    if (this.subCharges < 1 || this.subCooldown > 0) return false;
+    if (this.subCharges < 1 || this.subCooldown > 0 || this.freezeTimer > 0) return false;
     this.subCharges = Math.max(0, this.subCharges - 1);
     this.subCooldown = 0.45;
 
@@ -5507,8 +5507,8 @@ class Fighter {
       pressed[k] = Boolean(input[k] && !this._prevButtons[k]);
       this._prevButtons[k] = Boolean(input[k]);
     }
-    // Substitution Escape Teleport — usable anytime (including hitstun/combo/freeze) if 1+ charge is ready!
-    if (canAct && pressed.sub && this.subCharges >= 1 && this.subCooldown <= 0
+    // Substitution Escape Teleport — usable anytime (except while frozen/KO/grabbed) if 1+ charge is ready!
+    if (canAct && pressed.sub && this.subCharges >= 1 && this.subCooldown <= 0 && this.freezeTimer <= 0
         && this.state !== 'ko' && this.state !== 'win' && this.state !== 'grabbed' && this.state !== 'grabbing') {
       if (this._triggerSubstitution(opponent, engine)) {
         return;
@@ -6410,9 +6410,9 @@ class FighterAI {
     }
     this._techRolled = false;
 
-    // Tactical Substitution Escape when frozen or caught in a multi-hit combo
-    if (self.subCharges >= 1 && self.subCooldown <= 0
-        && (self.freezeTimer > 0.4 || (self.state === 'hit' && opp.comboCount >= 2))) {
+    // Tactical Substitution Escape when caught in a multi-hit combo (cannot escape while frozen!)
+    if (self.subCharges >= 1 && self.subCooldown <= 0 && self.freezeTimer <= 0
+        && self.state === 'hit' && opp.comboCount >= 2) {
       this.decisionTimer -= dt;
       if (this.decisionTimer <= 0) {
         this.decisionTimer = cfg.react * 1.1;
@@ -6978,14 +6978,17 @@ class GameEngine {
       { x: newX, y: newY - 76, timer: 0, duration: 0.34, scale: 1.42 }
     );
 
-    // Spawn 1 random decoy at origin that pops slightly, falls with gravity, and fades out slowly
+    // Spawn 1 random decoy at origin that pops at a random angle, tumbles with gravity, and fades out slowly
     if (decoyIdx >= 0 && decoys[decoyIdx]) {
+      const tiltDir = Math.random() < 0.5 ? -1 : 1;
       this.subDecoys.push({
         frameKey: decoys[decoyIdx],
         x: oldX,
-        y: Math.min(oldY, -18),
-        vx: (Math.random() - 0.5) * 90,
-        vy: -210,
+        y: Math.min(oldY, -22),
+        vx: (Math.random() - 0.5) * 190,
+        vy: -195 - Math.random() * 95,
+        rot: (Math.random() - 0.5) * 1.15,
+        vRot: tiltDir * (2.6 + Math.random() * 4.8),
         facing,
         life: 2.4,
         maxLife: 2.4,
@@ -8311,15 +8314,18 @@ class GameEngine {
       dc.x += dc.vx * dt;
       dc.vy += 1350 * dt;
       dc.y += dc.vy * dt;
+      dc.rot = (dc.rot || 0) + (dc.vRot || 0) * dt;
       if (dc.y >= 0) {
         dc.y = 0;
         if (Math.abs(dc.vy) > 95 && dc.bounces < 2) {
           dc.vy = -Math.abs(dc.vy) * 0.28;
           dc.vx *= 0.65;
+          dc.vRot = (dc.vRot || 0) * 0.35;
           dc.bounces += 1;
         } else {
           dc.vy = 0;
           dc.vx *= Math.pow(0.05, dt);
+          dc.vRot = (dc.vRot || 0) * Math.pow(0.02, dt);
         }
       }
       dc.life -= dt;
@@ -8504,7 +8510,7 @@ class GameEngine {
         const f = subFrames[dc.frameKey];
         if (!f) continue;
         const alpha = dc.life < dc.fadeDur ? Math.max(0, dc.life / dc.fadeDur) : 1;
-        const sc = 1.28;
+        const sc = 1.02;
         const dw = f.w * sc;
         const dh = f.h * sc;
         ctx.save();
@@ -8512,12 +8518,13 @@ class GameEngine {
         // Soft ground shadow under decoy
         ctx.fillStyle = `rgba(0, 0, 0, ${0.32 * alpha})`;
         ctx.beginPath();
-        ctx.ellipse(dc.x, fy + 2, dw * 0.36, 7, 0, 0, Math.PI * 2);
+        ctx.ellipse(dc.x, fy + 2, dw * 0.36, 6, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.translate(dc.x, fy + dc.y);
+        ctx.translate(dc.x, fy + dc.y - dh * 0.5);
+        ctx.rotate(dc.rot || 0);
         ctx.scale(dc.facing || 1, 1);
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(subImg, f.x, f.y, f.w, f.h, -dw * 0.5, -dh, dw, dh);
+        ctx.drawImage(subImg, f.x, f.y, f.w, f.h, -dw * 0.5, -dh * 0.5, dw, dh);
         ctx.restore();
       }
       const smokeKeys = (subData && subData.smokeFrames) || [];

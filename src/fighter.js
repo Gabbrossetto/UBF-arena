@@ -473,7 +473,7 @@ export class Fighter {
   }
 
   _triggerSubstitution(opponent, engine) {
-    if (this.subCharges < 1 || this.subCooldown > 0) return false;
+    if (this.subCharges < 1 || this.subCooldown > 0 || this.freezeTimer > 0) return false;
     this.subCharges = Math.max(0, this.subCharges - 1);
     this.subCooldown = 0.45;
 
@@ -840,8 +840,8 @@ export class Fighter {
       pressed[k] = Boolean(input[k] && !this._prevButtons[k]);
       this._prevButtons[k] = Boolean(input[k]);
     }
-    // Substitution Escape Teleport — usable anytime (including hitstun/combo/freeze) if 1+ charge is ready!
-    if (canAct && pressed.sub && this.subCharges >= 1 && this.subCooldown <= 0
+    // Substitution Escape Teleport — usable anytime (except while frozen/KO/grabbed) if 1+ charge is ready!
+    if (canAct && pressed.sub && this.subCharges >= 1 && this.subCooldown <= 0 && this.freezeTimer <= 0
         && this.state !== 'ko' && this.state !== 'win' && this.state !== 'grabbed' && this.state !== 'grabbing') {
       if (this._triggerSubstitution(opponent, engine)) {
         return;

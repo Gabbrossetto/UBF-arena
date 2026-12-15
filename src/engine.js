@@ -1,7 +1,7 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=78';
+import { Fighter } from './fighter.js?v=79';
 import { getFighterClass } from './roster.js?v=73';
-import { FighterAI } from './ai.js?v=78';
+import { FighterAI } from './ai.js?v=79';
 import { STAGES, drawStageBackground } from './stage.js';
 
 export class GameEngine {
@@ -453,14 +453,17 @@ export class GameEngine {
       { x: newX, y: newY - 76, timer: 0, duration: 0.34, scale: 1.42 }
     );
 
-    // Spawn 1 random decoy at origin that pops slightly, falls with gravity, and fades out slowly
+    // Spawn 1 random decoy at origin that pops at a random angle, tumbles with gravity, and fades out slowly
     if (decoyIdx >= 0 && decoys[decoyIdx]) {
+      const tiltDir = Math.random() < 0.5 ? -1 : 1;
       this.subDecoys.push({
         frameKey: decoys[decoyIdx],
         x: oldX,
-        y: Math.min(oldY, -18),
-        vx: (Math.random() - 0.5) * 90,
-        vy: -210,
+        y: Math.min(oldY, -22),
+        vx: (Math.random() - 0.5) * 190,
+        vy: -195 - Math.random() * 95,
+        rot: (Math.random() - 0.5) * 1.15,
+        vRot: tiltDir * (2.6 + Math.random() * 4.8),
         facing,
         life: 2.4,
         maxLife: 2.4,
@@ -1786,15 +1789,18 @@ export class GameEngine {
       dc.x += dc.vx * dt;
       dc.vy += 1350 * dt;
       dc.y += dc.vy * dt;
+      dc.rot = (dc.rot || 0) + (dc.vRot || 0) * dt;
       if (dc.y >= 0) {
         dc.y = 0;
         if (Math.abs(dc.vy) > 95 && dc.bounces < 2) {
           dc.vy = -Math.abs(dc.vy) * 0.28;
           dc.vx *= 0.65;
+          dc.vRot = (dc.vRot || 0) * 0.35;
           dc.bounces += 1;
         } else {
           dc.vy = 0;
           dc.vx *= Math.pow(0.05, dt);
+          dc.vRot = (dc.vRot || 0) * Math.pow(0.02, dt);
         }
       }
       dc.life -= dt;
@@ -1979,7 +1985,7 @@ export class GameEngine {
         const f = subFrames[dc.frameKey];
         if (!f) continue;
         const alpha = dc.life < dc.fadeDur ? Math.max(0, dc.life / dc.fadeDur) : 1;
-        const sc = 1.28;
+        const sc = 1.02;
         const dw = f.w * sc;
         const dh = f.h * sc;
         ctx.save();
@@ -1987,12 +1993,13 @@ export class GameEngine {
         // Soft ground shadow under decoy
         ctx.fillStyle = `rgba(0, 0, 0, ${0.32 * alpha})`;
         ctx.beginPath();
-        ctx.ellipse(dc.x, fy + 2, dw * 0.36, 7, 0, 0, Math.PI * 2);
+        ctx.ellipse(dc.x, fy + 2, dw * 0.36, 6, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.translate(dc.x, fy + dc.y);
+        ctx.translate(dc.x, fy + dc.y - dh * 0.5);
+        ctx.rotate(dc.rot || 0);
         ctx.scale(dc.facing || 1, 1);
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(subImg, f.x, f.y, f.w, f.h, -dw * 0.5, -dh, dw, dh);
+        ctx.drawImage(subImg, f.x, f.y, f.w, f.h, -dw * 0.5, -dh * 0.5, dw, dh);
         ctx.restore();
       }
       const smokeKeys = (subData && subData.smokeFrames) || [];
