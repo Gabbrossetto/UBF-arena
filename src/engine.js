@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=64';
-import { getFighterClass } from './roster.js?v=67';
+import { Fighter } from './fighter.js?v=72';
+import { getFighterClass } from './roster.js?v=72';
 import { FighterAI } from './ai.js?v=57';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -1609,6 +1609,38 @@ export class GameEngine {
         if (this._rectsOverlap(pBox, tHit) || this._rectsOverlap(pBox, target.hurtbox)) {
           this._startSuperClash(p.x, p.y);
           return;
+        }
+      }
+
+      // Kazan's Bola Giratória bounces backward off enemy non-super projectiles without taking damage!
+      if (!p.hitDone && !isSuperProj && this.phase === 'fight'
+          && target.state === 'attack' && target.currentMove && target.currentMove.bounceOnProjectile
+          && !target.moveHasHit) {
+        const hitTarget = this._rectsOverlap(pBox, target.hurtbox)
+          || (target.activeHitbox && this._rectsOverlap(pBox, target.activeHitbox));
+        if (hitTarget) {
+          target.moveHasHit = true;
+          target.invulnTimer = Math.max(target.invulnTimer, 0.24);
+          target.vx = -target.facing * 260;
+          target.vy = -255;
+          this.audio.clash();
+          this.shake = Math.max(this.shake, 8);
+          this.spawnSparks(p.x, p.y, '#fbbf24', 18, false);
+          this.spawnSparks(p.x, p.y, '#ffffff', 10, true);
+          this.spawnFloatingText(target.x, target.y - 130, '★ QUICOU! ★', '#fbbf24');
+          if (p.spec.reboundOnHit && !p.returning) {
+            p.hitDone = true;
+            p.hasConnected = true;
+            p.returning = true;
+            p.returnStartDx = Math.max(80, Math.abs(p.owner.x - p.x));
+            const toOwnerDir = p.owner.x >= p.x ? 1 : -1;
+            if (p.spec.flipOnReturn) p.facing = toOwnerDir;
+            p.vx = toOwnerDir * ((p.spec.speed || 540) * 0.7);
+            p.vy = p.spec.arcReturn ? -240 : -120;
+          } else {
+            this.projectiles.splice(i, 1);
+          }
+          continue;
         }
       }
 

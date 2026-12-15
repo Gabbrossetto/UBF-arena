@@ -1234,12 +1234,16 @@ export class Fighter {
     const frame = this.getCurrentFrame();
     if (!frame) return;
 
+    const animMove = this.config.moves && this.config.moves[this.anim];
+    const scaleX = scale * (animMove && animMove.drawScaleX ? animMove.drawScaleX : 1);
+    const scaleY = scale * (animMove && animMove.drawScaleY ? animMove.drawScaleY : 1);
+
     ctx.save();
     const isShocked = this.shockTimer > 0 && this.state !== 'ko';
     const shockJx = isShocked ? (Math.random() - 0.5) * 10 : 0;
     const shockJy = isShocked ? (Math.random() - 0.5) * 7 : 0;
     ctx.translate(this.x + shockJx, floorY + this.y + shockJy);
-    ctx.scale(this.facing * scale, scale);
+    ctx.scale(this.facing * scaleX, scaleY);
     ctx.imageSmoothingEnabled = false;
 
     if (isShocked) {

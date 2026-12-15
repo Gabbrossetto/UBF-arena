@@ -31,8 +31,8 @@ export const FIGHTER_CLASSES = {
     description: 'Rushdown: mais rápidos no chão, pulo/hop em 3f, golpes mais ágeis, +15% Power e hurtbox menor.',
     defaults: {
       maxHp: 880,
-      walkSpeed: 268,
-      dashSpeed: 545,
+      walkSpeed: 281,
+      dashSpeed: 572,
       jumpForce: 725,
       hopForce: 515,
       jumpStartupFrames: 3,
@@ -229,7 +229,7 @@ const RAW_ROSTER = [
       heavy:    { name: 'Gancho Brutal',         fixedDamage: 75, chip: 7,  startup: 0.12, active: 0.16, recovery: 0.22, range: 158, height: 138, hitboxOffsetX: 16,  hitboxOffsetY: 20, knockback: 260, launchY: -220, hitstun: 0.36, powerGain: 18, type: 'mid', dashX: 170, fxColor: '#fbbf24', swingArc: true },
       kick:     { name: 'Pisão Esmagador',       fixedDamage: 80, chip: 5,  startup: 0.11, active: 0.16, recovery: 0.21, range: 102, height: 82,  hitboxOffsetX: 4,   hitboxOffsetY: 4,  knockback: 235, hitstun: 0.32, powerGain: 16, type: 'low', fxColor: '#f59e0b', groundWave: true },
       jump_kick:{ name: 'Mergulho Pesado',       chip: 0,  startup: 0.08, active: 0.24, recovery: 0.14, range: 130, height: 100, hitboxOffsetX: -28, hitboxOffsetY: 16, knockback: 195, hitstun: 0.30, powerGain: 14, type: 'high', fxColor: '#fbbf24' },
-      special1: { name: 'Bola Giratória',        baseDamage: 112, chip: 20, startup: 0.13, active: 0.54, recovery: 0.31, hasCooldown: true, cooldown: 1.1, range: 156, height: 126, hitboxOffsetX: -62, hitboxOffsetY: 12, knockback: 340, launchY: -240, hitstun: 0.44, powerGain: 24, type: 'special', fxColor: '#fbbf24', sustainDashX: 620, bounceOnHit: true },
+      special1: { name: 'Bola Giratória',        baseDamage: 112, chip: 20, startup: 0.13, active: 0.54, recovery: 0.31, hasCooldown: true, cooldown: 1.1, range: 156, height: 126, hitboxOffsetX: -62, hitboxOffsetY: 12, knockback: 340, launchY: -240, hitstun: 0.44, powerGain: 24, type: 'special', fxColor: '#fbbf24', sustainDashX: 620, bounceOnHit: true, bounceOnProjectile: true },
       special2: { name: 'Salto Sísmico',         baseDamage: 115, chip: 20, startup: 0.14, active: 0.26, recovery: 0.36, range: 146, height: 130, hitboxOffsetX: -42, hitboxOffsetY: 8,  knockback: 270, launchY: -440, hitstun: 0.44, powerGain: 22, type: 'special', fxColor: '#f59e0b', dashX: 220, dashY: -420, groundWave: true, slamOnLand: true },
       super:    { name: 'BARRIGADA SUPREMA',     baseDamage: 245, chip: 40, startup: 0.18, active: 0.48, recovery: 0.38, range: 176, height: 118, hitboxOffsetX: -56, hitboxOffsetY: 8,  knockback: 440, launchY: -420, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#f97316', sustainDashX: 560, dashY: -310, groundWave: true, slamOnLand: true },
     }
@@ -267,9 +267,9 @@ const RAW_ROSTER = [
       heavy:    { name: 'Direto Longo',     chip: 4,  startup: 0.12, active: 0.14, recovery: 0.20, range: 102, height: 88,  hitboxOffsetX: 10,  hitboxOffsetY: 84, knockback: 225, hitstun: 0.31, powerGain: 15, type: 'mid' },
       kick:     { name: 'Vômito Vaginal',   baseDamage: 66, chip: 4, startup: 0.09, active: 0.18, recovery: 0.18, range: 110, height: 112, hitboxOffsetX: 12,  hitboxOffsetY: 6,  knockback: 210, hitstun: 0.30, powerGain: 15, type: 'low', fxColor: '#bef264' },
       jump_kick:{ name: 'Voadora Seca',     chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 80,  height: 72,  hitboxOffsetX: 0,   hitboxOffsetY: 36, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Pescoçada Elástica',baseDamage: 108, chip: 18, startup: 0.14, active: 0.24, recovery: 0.38, range: 380, height: 85,  hitboxOffsetX: 16,  hitboxOffsetY: 108, knockback: 270, hitstun: 0.28, powerGain: 20, type: 'special', fxColor: '#38bdf8' },
+      special1: { name: 'Pescoçada Elástica',baseDamage: 108, chip: 18, startup: 0.14, active: 0.24, recovery: 0.38, range: 266, height: 78,  hitboxOffsetX: 12,  hitboxOffsetY: 108, knockback: 270, hitstun: 0.28, powerGain: 20, type: 'special', fxColor: '#38bdf8', drawScaleX: 0.72 },
       special2: { name: 'Cabeçada Celeste', baseDamage: 115, chip: 15, startup: 0.08, active: 0.24, recovery: 0.36, range: 104, height: 205, hitboxOffsetX: -36, hitboxOffsetY: 30, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#7dd3fc', dashX: 135, dashY: -400 },
-      super:    { name: 'FÚRIA DO PESCOÇO', baseDamage: 245, chip: 38, startup: 0.24, active: 0.44, recovery: 0.38, range: 170, height: 135, hitboxOffsetX: -10, hitboxOffsetY: 45, knockback: 410, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#fde047' },
+      super:    { name: 'FÚRIA DO PESCOÇO', baseDamage: 245, chip: 38, startup: 0.24, active: 0.44, recovery: 0.38, range: 187, height: 149, hitboxOffsetX: -11, hitboxOffsetY: 45, knockback: 410, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#fde047', drawScaleX: 1.10, drawScaleY: 1.10 },
     }
   },
   {
