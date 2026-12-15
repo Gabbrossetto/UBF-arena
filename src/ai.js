@@ -13,17 +13,17 @@ export class FighterAI {
       left: false, right: false, up: false, down: false,
       light: false, heavy: false, kick: false,
       special1: false, special2: false, super: false,
-      throw: false,
+      throw: false, sub: false,
     };
 
     const dist = Math.abs(opp.x - self.x);
     const dirToOpp = opp.x >= self.x ? 1 : -1;
 
     const cfg = {
-      easy:   { react: 0.34, blockChance: 0.22, aggro: 0.38, superChance: 0.25 },
-      normal: { react: 0.20, blockChance: 0.48, aggro: 0.62, superChance: 0.55 },
-      snk:    { react: 0.11, blockChance: 0.72, aggro: 0.82, superChance: 0.85 },
-    }[this.difficulty] || { react: 0.20, blockChance: 0.48, aggro: 0.62, superChance: 0.55 };
+      easy:   { react: 0.34, blockChance: 0.22, aggro: 0.38, superChance: 0.25, subChance: 0.08 },
+      normal: { react: 0.20, blockChance: 0.48, aggro: 0.62, superChance: 0.55, subChance: 0.22 },
+      snk:    { react: 0.11, blockChance: 0.72, aggro: 0.82, superChance: 0.85, subChance: 0.42 },
+    }[this.difficulty] || { react: 0.20, blockChance: 0.48, aggro: 0.62, superChance: 0.55, subChance: 0.22 };
 
     if (self.state === 'grabbed') {
       this.actionHold = 0;
@@ -37,6 +37,20 @@ export class FighterAI {
       return input;
     }
     this._techRolled = false;
+
+    // Tactical Substitution Escape when frozen or caught in a multi-hit combo
+    if (self.subCharges >= 1 && self.subCooldown <= 0
+        && (self.freezeTimer > 0.4 || (self.state === 'hit' && opp.comboCount >= 2))) {
+      this.decisionTimer -= dt;
+      if (this.decisionTimer <= 0) {
+        this.decisionTimer = cfg.react * 1.1;
+        if (Math.random() < cfg.subChance) {
+          input.sub = true;
+          this.actionHold = 0;
+          return input;
+        }
+      }
+    }
 
     // Hold ongoing movement/guard action
     if (this.actionHold > 0) {

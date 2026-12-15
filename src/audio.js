@@ -259,4 +259,11 @@ export class ArcadeAudio {
       this._tone(2400 - i * 280, 900 - i * 110, 0.08, 'triangle', 0.11, t);
     }
   }
+  subPoof() {
+    // Classic substitution jutsu "POOF!" + crisp wooden pop + airy smoke burst
+    this._tone(420, 140, 0.09, 'triangle', 0.22, 0);
+    this._tone(780, 310, 0.06, 'sine', 0.14, 0.015);
+    this._noise(0.18, 0.24, 1650);
+    this._noise(0.12, 0.14, 3200);
+  }
 }

@@ -1,5 +1,5 @@
 // Service Worker for Ultimate Beradeiros Fighters (UBF 98) PWA
-const CORE_CACHE = 'ubf98-core-v36';
+const CORE_CACHE = 'ubf98-core-v37';
 const AUDIO_CACHE = 'ubf98-audio-v3';
 
 const CHAR_IDS = [
@@ -53,6 +53,8 @@ const GAME_ASSETS = [
   './assets/fx/gore_fx.png',
   './assets/fx/clash_fx.json',
   './assets/fx/clash_fx.png',
+  './assets/fx/sub_fx.json',
+  './assets/fx/sub_fx.png',
   './assets/sfx/super_ko.mp3',
   './assets/story/arcade_tower.jpg',
   './assets/story/comic_01.jpg',

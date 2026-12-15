@@ -85,6 +85,13 @@ def build():
             clash_j = json.load(f)
         embedded["clashFx"] = {"json": clash_j, "png": b64_file(clash_png_path, "image/png")}
 
+    sub_json_path = os.path.join(ROOT, "assets", "fx", "sub_fx.json")
+    sub_png_path = os.path.join(ROOT, "assets", "fx", "sub_fx.png")
+    if os.path.isfile(sub_json_path) and os.path.isfile(sub_png_path):
+        with open(sub_json_path) as f:
+            sub_j = json.load(f)
+        embedded["subFx"] = {"json": sub_j, "png": b64_file(sub_png_path, "image/png")}
+
     sfx_dir = os.path.join(ROOT, "assets", "sfx")
     embedded["sfx"] = {}
     for ext, mime in AUDIO_MIMES.items():

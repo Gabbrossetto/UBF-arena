@@ -57,6 +57,9 @@ export class Fighter {
     this.shockTimer = 0;
     this.freezeTimer = 0;
     this._netFreezeAuraProg = -1;
+    this.maxSubCharges = 3;
+    this.subCharges = 3.0;
+    this.subCooldown = 0;
     this.dashTimer = 0;
     this.special1Cooldown = 0;
     this.parryGraceTimer = 0;
@@ -466,46 +469,60 @@ export class Fighter {
       this.state = 'hit';
       this.stateTimer = 0.62;
       this.setAnim('hit', true);
-      if ((cornerThrowIntoLeft || cornerThrowIntoRight) && this.cornerHitCount >= 3) {
-        this._triggerCornerEscape(cornerThrowIntoLeft ? 1 : -1, attacker, engine);
-      }
     }
   }
 
-  _triggerCornerEscape(escapeDir, attacker, engine) {
-    this.cornerHitCount = 0;
-    this.cornerHitWindow = 0;
-    this.state = 'hit';
-    this.stateTimer = 0.24;
-    this.vx = escapeDir * 300;
-    this.vy = -270;
-    this.invulnTimer = Math.max(this.invulnTimer, 0.72);
-    this.throwInvulnTimer = Math.max(this.throwInvulnTimer, 0.95);
-    this.canWallBounce = false;
-    this.wallBounced = true;
-    this.juggleCount = 0;
-    this.guardCrushStun = false;
-    this.setAnim('retreat', true);
+  _triggerSubstitution(opponent, engine) {
+    if (this.subCharges < 1 || this.subCooldown > 0) return false;
+    this.subCharges = Math.max(0, this.subCharges - 1);
+    this.subCooldown = 0.45;
 
-    if (attacker && attacker.state !== 'ko' && Math.abs(attacker.x - this.x) < 260) {
-      attacker.vx = escapeDir * 640;
+    const oldX = this.x;
+    const oldY = this.y;
+    const leftWall = 70;
+    const rightWall = engine.stageWidth - 70;
+
+    // Teleport behind the opponent at a safe distance; if opponent is pinned against a wall,
+    // teleport to the open side at a safe distance instead of squeezing into the corner!
+    const behindDir = opponent ? (opponent.x >= this.x ? 1 : -1) : -this.facing;
+    const safeDist = 185;
+    let destX = opponent ? (opponent.x + behindDir * safeDist) : (this.x - this.facing * safeDist);
+    destX = Math.max(leftWall + 24, Math.min(rightWall - 24, destX));
+    if (opponent && Math.abs(destX - opponent.x) < 115) {
+      destX = Math.max(leftWall + 24, Math.min(rightWall - 24, opponent.x - behindDir * 195));
     }
 
-    engine.audio.guardCancel();
-    engine.hitStop = Math.max(engine.hitStop, 0.08);
-    engine.shake = Math.max(engine.shake, 9);
-    engine.groundWaves.push({
-      x: this.x,
-      y: engine.stage.floorY + 2,
-      r: 18,
-      maxR: 185,
-      color: '#38bdf8',
-      life: 0.34,
-      maxLife: 0.34,
-    });
-    engine.spawnSparks(this.x, this.y - 88, '#38bdf8', 22, false);
-    engine.spawnSparks(this.x, this.y - 88, '#ffffff', 12, true);
-    engine.spawnFloatingText(this.x + escapeDir * 24, this.y - 166, '★ ESCAPE DE CANTO! ★', '#38bdf8');
+    // Clear hitstun, freeze, shock, guard crush, and active attack cleanly
+    this.freezeTimer = 0;
+    this.shockTimer = 0;
+    this.guardCrushStun = false;
+    this.cornerHitCount = 0;
+    this.cornerHitWindow = 0;
+    this.juggleCount = 0;
+    this.canWallBounce = false;
+    this.wallBounced = false;
+    this.currentMove = null;
+    this.currentMoveKey = null;
+    this.moveHasHit = false;
+    this.vx = 0;
+    this.vy = 0;
+    this.y = 0;
+    this.x = destX;
+    if (opponent) {
+      this.facing = opponent.x >= this.x ? 1 : -1;
+    }
+    this.state = 'idle';
+    this.stateTimer = 0;
+    this.setAnim('idle', true);
+
+    // Brief invulnerability window right after teleporting
+    this.invulnTimer = Math.max(this.invulnTimer, 0.36);
+    this.throwInvulnTimer = Math.max(this.throwInvulnTimer, 0.42);
+
+    engine.spawnSubstitutionFX?.(oldX, oldY, this.x, this.y, this.facing);
+    engine.audio.subPoof?.();
+    engine.shake = Math.max(engine.shake, 5);
+    return true;
   }
 
   takeHit(move, attacker, engine) {
@@ -654,6 +671,9 @@ export class Fighter {
       }
     }
     this.addPower(Math.round(scaledDamage * 0.14));
+    if (this.subCharges < this.maxSubCharges) {
+      this.subCharges = Math.min(this.maxSubCharges, this.subCharges + 0.13);
+    }
 
     const isHeavy = isHeavyNormal || scaledDamage >= 80 || move.type === 'special' || move.type === 'super' || isCounter;
     if (isCounter) {
@@ -743,9 +763,6 @@ export class Fighter {
       if (this.juggleCount >= 3) {
         this.invulnTimer = 0.48;
       }
-      if (inCornerZone && !move.ignoreComboScaling && !move.isVolley && this.cornerHitCount >= 3) {
-        this._triggerCornerEscape(escapeDir, attacker, engine);
-      }
     }
     return true;
   }
@@ -790,6 +807,10 @@ export class Fighter {
       }
     }
     if (this.special1Cooldown > 0) this.special1Cooldown = Math.max(0, this.special1Cooldown - dt);
+    if (this.subCooldown > 0) this.subCooldown = Math.max(0, this.subCooldown - dt);
+    if (canAct && this.state !== 'ko' && this.state !== 'win' && this.subCharges < this.maxSubCharges) {
+      this.subCharges = Math.min(this.maxSubCharges, this.subCharges + 0.068 * dt);
+    }
     if (this.parryGraceTimer > 0) this.parryGraceTimer -= dt;
     if (this.powerUpTimer > 0) this.powerUpTimer = Math.max(0, this.powerUpTimer - dt);
     if (this.maxModeTimer > 0) this.maxModeTimer = Math.max(0, this.maxModeTimer - dt);
@@ -815,9 +836,16 @@ export class Fighter {
 
     // Track newly pressed buttons
     const pressed = {};
-    for (const k of ['light', 'heavy', 'kick', 'special1', 'special2', 'super', 'maxMode', 'throw', 'up']) {
+    for (const k of ['light', 'heavy', 'kick', 'special1', 'special2', 'super', 'maxMode', 'throw', 'up', 'sub']) {
       pressed[k] = Boolean(input[k] && !this._prevButtons[k]);
       this._prevButtons[k] = Boolean(input[k]);
+    }
+    // Substitution Escape Teleport — usable anytime (including hitstun/combo/freeze) if 1+ charge is ready!
+    if (canAct && pressed.sub && this.subCharges >= 1 && this.subCooldown <= 0
+        && this.state !== 'ko' && this.state !== 'win' && this.state !== 'grabbed' && this.state !== 'grabbing') {
+      if (this._triggerSubstitution(opponent, engine)) {
+        return;
+      }
     }
     // Also allow Light + Heavy pressed together to trigger MAX Mode (classic KOF BC!)
     const maxModeTrig = pressed.maxMode || (input.light && input.heavy && (pressed.light || pressed.heavy));

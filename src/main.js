@@ -1,10 +1,10 @@
 import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=73';
 import { STAGES } from './stage.js?v=36';
-import { ArcadeAudio } from './audio.js?v=73';
+import { ArcadeAudio } from './audio.js?v=78';
 import { ChiptuneBGM } from './bgm.js?v=58';
-import { GameEngine } from './engine.js?v=77';
+import { GameEngine } from './engine.js?v=78';
 import { OnlineClient } from './net.js?v=36';
-import { createTouchController } from './touch.js?v=56';
+import { createTouchController } from './touch.js?v=78';
 import { initPWA } from './pwa.js?v=45';
 
 const STORY_COMICS = [
@@ -38,7 +38,7 @@ const state = {
   storyTransitioning: false,
 };
 
-const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null, goreFx: null };
+const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null, goreFx: null, clashFx: null, subFx: null };
 let engine = null;
 let net = null;
 let touchController = null;
@@ -234,7 +234,20 @@ async function loadAllAssets() {
     }
   })();
 
-  await Promise.all([...charPromises, ...stagePromises, fxPromise, gorePromise, clashPromise]);
+  const subPromise = (async () => {
+    if (embedded && embedded.subFx) {
+      const img = await loadImage(embedded.subFx.png);
+      assets.subFx = { data: embedded.subFx.json, img };
+    } else {
+      const [data, img] = await Promise.all([
+        fetch('assets/fx/sub_fx.json?v=78').then((r) => r.json()),
+        loadImage('assets/fx/sub_fx.png?v=78'),
+      ]);
+      assets.subFx = { data, img };
+    }
+  })();
+
+  await Promise.all([...charPromises, ...stagePromises, fxPromise, gorePromise, clashPromise, subPromise]);
 }
 
 function getPortraitSrc(id) {
@@ -961,7 +974,7 @@ function buildMovesDialog() {
         <li><b>Anti-Aéreo &amp; Dash Parry (Esp.2 / Dash):</b> Esp.2 tem invencibilidade anti-aérea no início; dar Dash atravessando projétil ativa <b>PARRY (+18% dano / +12% vel. por 5s)</b>.</li>
         <li><b>Guard Crush &amp; Guard Cancel:</b> Defender golpes seguidos enche a barra de guarda (1.1s atordoado); defendendo com 1 Barra aperte Q/U/I (7/4/5) para repelir!</li>
         <li><b>SUPER CLASH (Roleta de Reflexo):</b> Quando dois SUPERs se chocam, o ponteiro gira acelerando a cada volta! Clique ou aperte SUPER na zona colorida (<b>Vermelho 4pt &gt; Amarelo 3pt &gt; Verde 2pt &gt; Azul 1pt</b>; errar marca <b>✕</b>) — quem perder toma SUPER +50% de dano!</li>
-        <li><b>Anti-Stunlock de Canto (ESCAPE DE CANTO!):</b> Ao sofrer 3 golpes seguido no canto, o lutador ativa escape automático invencível empurrando o atacante; golpes na parede também empurram o atacante para trás.</li>
+        <li><b>Escape / Substituição (Shift / P · 9 / Shift Dir. · Botão SUB):</b> Teleporta para trás do rival a distância segura com breve invencibilidade, deixando fumaça e um item/boneco aleatório no lugar! Cada lutador tem <b>3 cargas</b> (ícones de fumaça abaixo da vida) que recarregam devagar com o tempo e ao sofrer golpes.</li>
         <li><b>Combo Scaling / Air Juggle / Wakeup:</b> Combos reduzem dano gradualmente (piso 50% / 60% SUPER), <b>COUNTER!</b> dá +25% em startups e há proteção limpa ao cair no chão.</li>
       </ul>
     </div>

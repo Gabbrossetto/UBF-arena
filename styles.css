@@ -1355,13 +1355,18 @@ body {
   background: radial-gradient(circle at 30% 30%, rgba(234, 88, 12, 0.9), rgba(124, 45, 18, 0.95));
 }
 .touch-btn.max,
-.touch-btn.thr {
+.touch-btn.thr,
+.touch-btn.sub {
   width: clamp(46px, 12vw, 56px);
   height: clamp(46px, 12vw, 56px);
   border-color: #fb923c;
 }
 .touch-btn.thr {
   border-color: #2dd4bf;
+}
+.touch-btn.sub {
+  border-color: #cbd5e1;
+  background: radial-gradient(circle at 35% 30%, rgba(226, 232, 240, 0.22), rgba(15, 23, 42, 0.88));
 }
 
 .touch-btn.pressed {
@@ -1692,7 +1697,8 @@ body.editing-touch-layout {
     height: clamp(47px, 13vw, 56px);
   }
   .touch-btn.max,
-  .touch-btn.thr {
+  .touch-btn.thr,
+  .touch-btn.sub {
     width: clamp(44px, 11.8vw, 50px);
     height: clamp(44px, 11.8vw, 50px);
   }
@@ -2086,8 +2092,10 @@ body.editing-touch-layout {
 
   body.in-arena .touch-btn.max,
   body.in-arena .touch-btn.thr,
+  body.in-arena .touch-btn.sub,
   body.editing-touch-layout .touch-btn.max,
-  body.editing-touch-layout .touch-btn.thr {
+  body.editing-touch-layout .touch-btn.thr,
+  body.editing-touch-layout .touch-btn.sub {
     width: clamp(48px, 12.6dvh, 58px);
     height: clamp(48px, 12.6dvh, 58px);
   }
@@ -2165,7 +2173,8 @@ body.editing-touch-layout {
     height: 62px;
   }
   .touch-btn.max,
-  .touch-btn.thr {
+  .touch-btn.thr,
+  .touch-btn.sub {
     width: 54px;
     height: 54px;
   }

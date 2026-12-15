@@ -1,7 +1,7 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=77';
+import { Fighter } from './fighter.js?v=78';
 import { getFighterClass } from './roster.js?v=73';
-import { FighterAI } from './ai.js?v=57';
+import { FighterAI } from './ai.js?v=78';
 import { STAGES, drawStageBackground } from './stage.js';
 
 export class GameEngine {
@@ -53,6 +53,8 @@ export class GameEngine {
     this.floatingTexts = [];
     this.groundWaves = [];
     this.groundRemains = [];
+    this.subSmokes = [];
+    this.subDecoys = [];
     this.brutalEnabled = true;
     this.showHitboxes = false;
     this.dummyMode = 'stand'; // 'stand' | 'block' | 'cpu'
@@ -160,7 +162,7 @@ export class GameEngine {
       const SYNC_SFX = new Set([
         'hitLight', 'hitHeavy', 'block', 'parry', 'whoosh', 'special', 'superFlash',
         'ko', 'visceralExplosion', 'win', 'roundStart', 'dash', 'jump',
-        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'superClashFinish', 'electricShock', 'iceFreeze', 'iceShatter',
+        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'superClashFinish', 'electricShock', 'iceFreeze', 'iceShatter', 'subPoof',
       ]);
       this.audio = new Proxy(this._rawAudio, {
         get: (target, prop) => {
@@ -253,6 +255,8 @@ export class GameEngine {
     this.floatingTexts = [];
     this.groundWaves = [];
     this.groundRemains = [];
+    this.subSmokes = [];
+    this.subDecoys = [];
     this.superClash = null;
     this._queuedTouchClashTaps = 0;
     this._notifySuperClashState();
@@ -420,6 +424,48 @@ export class GameEngine {
         color: 'rgba(226, 232, 240, 0.6)',
         life: 0.28 + Math.random() * 0.15,
         maxLife: 0.4,
+      });
+    }
+  }
+
+  spawnSubstitutionFX(oldX, oldY, newX, newY, facing = 1, forcedDecoyIdx = null) {
+    const subFx = this.assets && this.assets.subFx;
+    const decoys = (subFx && subFx.data && subFx.data.decoys) || [];
+    const decoyIdx = forcedDecoyIdx !== null && forcedDecoyIdx >= 0
+      ? forcedDecoyIdx
+      : (decoys.length > 0 ? Math.floor(Math.random() * decoys.length) : -1);
+
+    if (this.netRole === 'host') {
+      this._netEvents.push({
+        k: 'sub',
+        ox: Math.round(oldX),
+        oy: Math.round(oldY),
+        nx: Math.round(newX),
+        ny: Math.round(newY),
+        f: facing,
+        di: decoyIdx,
+      });
+    }
+
+    // Animated 6-frame smoke puff at origin AND destination!
+    this.subSmokes.push(
+      { x: oldX, y: oldY - 76, timer: 0, duration: 0.36, scale: 1.48 },
+      { x: newX, y: newY - 76, timer: 0, duration: 0.34, scale: 1.42 }
+    );
+
+    // Spawn 1 random decoy at origin that pops slightly, falls with gravity, and fades out slowly
+    if (decoyIdx >= 0 && decoys[decoyIdx]) {
+      this.subDecoys.push({
+        frameKey: decoys[decoyIdx],
+        x: oldX,
+        y: Math.min(oldY, -18),
+        vx: (Math.random() - 0.5) * 90,
+        vy: -210,
+        facing,
+        life: 2.4,
+        maxLife: 2.4,
+        fadeDur: 1.25,
+        bounces: 0,
       });
     }
   }
@@ -684,6 +730,7 @@ export class GameEngine {
       super:    k.has('KeyO') || k.has('KeyY') || k.has('Space') || Boolean(t.super),
       maxMode:  k.has('KeyQ') || Boolean(t.maxMode),
       throw:    k.has('KeyE') || Boolean(t.throw),
+      sub:      k.has('ShiftLeft') || k.has('KeyP') || Boolean(t.sub),
     };
   }
 
@@ -702,6 +749,7 @@ export class GameEngine {
       super:    k.has('Numpad6') || k.has('Digit6') || k.has('Enter'),
       maxMode:  k.has('Numpad7') || k.has('Digit7'),
       throw:    k.has('Numpad8') || k.has('Digit8'),
+      sub:      k.has('Numpad9') || k.has('Digit9') || k.has('ShiftRight'),
     };
   }
 
@@ -946,6 +994,7 @@ export class GameEngine {
       mm: Math.round(f.maxModeTimer * 10) / 10,
       gm: Math.round(f.guardMeter),
       cc: f.comboCount,
+      sub: Math.round((f.subCharges ?? 3) * 100) / 100,
       ex: f.exploded ? 1 : 0,
     };
   }
@@ -971,6 +1020,7 @@ export class GameEngine {
     f.maxModeTimer = d.mm;
     f.guardMeter = d.gm;
     f.comboCount = d.cc;
+    if (typeof d.sub === 'number') f.subCharges = d.sub;
     f.exploded = Boolean(d.ex);
   }
 
@@ -1103,6 +1153,8 @@ export class GameEngine {
         this.spawnGroundSlam(ev.x, Boolean(ev.s));
       } else if (ev.k === 've') {
         this.spawnVisceralExplosion(ev.x, ev.y, ev.dir);
+      } else if (ev.k === 'sub') {
+        this.spawnSubstitutionFX(ev.ox, ev.oy, ev.nx, ev.ny, ev.f, ev.di);
       } else if (ev.k === 'superKoSfx') {
         this._rawAudio.playCustomSuperKO(
           () => this.bgm && this.bgm.fadeOutAndPause(450),
@@ -1724,6 +1776,30 @@ export class GameEngine {
       ft.life -= dt;
       if (ft.life <= 0) this.floatingTexts.splice(i, 1);
     }
+    for (let i = this.subSmokes.length - 1; i >= 0; i--) {
+      const sm = this.subSmokes[i];
+      sm.timer += dt;
+      if (sm.timer >= sm.duration) this.subSmokes.splice(i, 1);
+    }
+    for (let i = this.subDecoys.length - 1; i >= 0; i--) {
+      const dc = this.subDecoys[i];
+      dc.x += dc.vx * dt;
+      dc.vy += 1350 * dt;
+      dc.y += dc.vy * dt;
+      if (dc.y >= 0) {
+        dc.y = 0;
+        if (Math.abs(dc.vy) > 95 && dc.bounces < 2) {
+          dc.vy = -Math.abs(dc.vy) * 0.28;
+          dc.vx *= 0.65;
+          dc.bounces += 1;
+        } else {
+          dc.vy = 0;
+          dc.vx *= Math.pow(0.05, dt);
+        }
+      }
+      dc.life -= dt;
+      if (dc.life <= 0) this.subDecoys.splice(i, 1);
+    }
   }
 
   _draw() {
@@ -1890,6 +1966,50 @@ export class GameEngine {
         ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
       }
       ctx.restore();
+    }
+
+    // Draw falling/fading substitution decoys & animated smoke puffs
+    const subFx = this.assets && this.assets.subFx;
+    const subImg = subFx && subFx.img;
+    const subData = subFx && subFx.data;
+    const subFrames = subData && subData.frames;
+    if (subImg && subFrames) {
+      const fy = this.stage.floorY;
+      for (const dc of this.subDecoys) {
+        const f = subFrames[dc.frameKey];
+        if (!f) continue;
+        const alpha = dc.life < dc.fadeDur ? Math.max(0, dc.life / dc.fadeDur) : 1;
+        const sc = 1.28;
+        const dw = f.w * sc;
+        const dh = f.h * sc;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        // Soft ground shadow under decoy
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.32 * alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(dc.x, fy + 2, dw * 0.36, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.translate(dc.x, fy + dc.y);
+        ctx.scale(dc.facing || 1, 1);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(subImg, f.x, f.y, f.w, f.h, -dw * 0.5, -dh, dw, dh);
+        ctx.restore();
+      }
+      const smokeKeys = (subData && subData.smokeFrames) || [];
+      if (smokeKeys.length > 0) {
+        for (const sm of this.subSmokes) {
+          const frac = Math.min(0.999, Math.max(0, sm.timer / Math.max(0.01, sm.duration)));
+          const idx = Math.floor(frac * smokeKeys.length);
+          const f = subFrames[smokeKeys[idx]];
+          if (!f) continue;
+          const dw = f.w * (sm.scale || 1.4);
+          const dh = f.h * (sm.scale || 1.4);
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(subImg, f.x, f.y, f.w, f.h, sm.x - dw * 0.5, fy + sm.y - dh * 0.5, dw, dh);
+          ctx.restore();
+        }
+      }
     }
 
     // Draw floating guard/chip text
@@ -2626,6 +2746,10 @@ export class GameEngine {
       this._drawWinOrbs(ctx, p2X + 12, topY + barH + 17, this.p2.wins);
     }
 
+    // Substitution Escape Charges (3 mini smoke icons right below each player's health bar)
+    this._drawSubCharges(ctx, p1X, topY + barH + 29, this.p1, false);
+    this._drawSubCharges(ctx, p2X + barW, topY + barH + 29, this.p2, true);
+
     // KOF Power Gauges at bottom
     this._drawPowerBar(ctx, 28, this.height - 34, 240, 14, this.p1, false);
     this._drawPowerBar(ctx, this.width - 28 - 240, this.height - 34, 240, 14, this.p2, true);
@@ -2648,6 +2772,65 @@ export class GameEngine {
     if (this.p2.comboCount >= 2) {
       this._drawCombo(ctx, this.width - 50, 138, this.p2.comboCount, this.p2.config.accent, 'right');
     }
+  }
+
+  _drawSubCharges(ctx, x, y, fighter, alignRight) {
+    const maxC = fighter.maxSubCharges || 3;
+    const charges = Math.max(0, Math.min(maxC, fighter.subCharges ?? 0));
+    const full = Math.floor(charges);
+    const partial = charges - full;
+    const iconSize = 21;
+    const gap = 5;
+    const subFx = this.assets && this.assets.subFx;
+    const subImg = subFx && subFx.img;
+    const hudKey = (subFx && subFx.data && subFx.data.hudIcon) || 'smoke_2';
+    const f = subFx && subFx.data && subFx.data.frames && subFx.data.frames[hudKey];
+
+    ctx.save();
+    for (let i = 0; i < maxC; i++) {
+      const ix = alignRight
+        ? x - (i + 1) * iconSize - i * gap
+        : x + i * (iconSize + gap);
+      const isFull = i < full;
+      const isCharging = i === full && partial > 0.02;
+
+      // Subtle dark circular backing behind each mini smoke icon
+      ctx.fillStyle = isFull ? 'rgba(15, 23, 42, 0.72)' : 'rgba(15, 23, 42, 0.45)';
+      ctx.beginPath();
+      ctx.arc(ix + iconSize * 0.5, y + iconSize * 0.5, iconSize * 0.5 + 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (subImg && f) {
+        ctx.imageSmoothingEnabled = false;
+        // Base dimmed silhouette
+        ctx.save();
+        ctx.globalAlpha = isFull ? 1 : 0.22;
+        if (isFull) {
+          ctx.shadowColor = '#e2e8f0';
+          ctx.shadowBlur = 6;
+        }
+        ctx.drawImage(subImg, f.x, f.y, f.w, f.h, ix, y, iconSize, iconSize);
+        ctx.restore();
+
+        // Bottom-to-top clipped bright fill showing recharge progress
+        if (isCharging) {
+          ctx.save();
+          const fillH = iconSize * partial;
+          ctx.beginPath();
+          ctx.rect(ix, y + iconSize - fillH, iconSize, fillH);
+          ctx.clip();
+          ctx.globalAlpha = 0.85;
+          ctx.drawImage(subImg, f.x, f.y, f.w, f.h, ix, y, iconSize, iconSize);
+          ctx.restore();
+        }
+      } else {
+        ctx.fillStyle = isFull ? '#f8fafc' : 'rgba(148, 163, 184, 0.28)';
+        ctx.beginPath();
+        ctx.arc(ix + iconSize * 0.5, y + iconSize * 0.5, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   _drawTeamPips(ctx, x, y, team, activeIdx, flip) {
