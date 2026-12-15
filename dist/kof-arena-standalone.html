@@ -4412,7 +4412,7 @@ const RAW_ROSTER = [
       heavy:    { name: 'Pano Envenenado',   chip: 4,  startup: 0.12, active: 0.14, recovery: 0.21, range: 142, height: 78, hitboxOffsetX: 12, hitboxOffsetY: 54, knockback: 230, hitstun: 0.32, powerGain: 16, type: 'mid', fxColor: '#84cc16' },
       kick:     { name: 'Arroto de Oficina', chip: 3,  startup: 0.09, active: 0.13, recovery: 0.18, range: 138, height: 82, hitboxOffsetX: 14, hitboxOffsetY: 58, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid', fxColor: '#84cc16' },
       jump_kick:{ name: 'Voadora de Pano',   chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 96,  height: 75, knockback: 165, hitstun: 0.26, powerGain: 12, type: 'high' },
-      special1: { name: 'Bateria Aérea',     baseDamage: 105, chip: 16, startup: 0.14, active: 0.14, recovery: 0.30, range: 95, height: 80, knockback: 250, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#facc15', projectile: { anim: 'projectile', spin: 12, speed: 560, w: 54, h: 32, spawnY: -122, scale: 1.55, chip: 16, knockback: 250, color: '#facc15' } },
+      special1: { name: 'Bateria Aérea',     baseDamage: 105, chip: 16, startup: 0.14, active: 0.14, recovery: 0.30, cooldown: 1.55, range: 95, height: 80, knockback: 250, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#facc15', projectile: { anim: 'projectile', boomerang: true, singleHit: true, reboundOnHit: true, decel: 1020, spin: 12, speed: 580, w: 54, h: 32, spawnY: -122, scale: 1.55, chip: 16, knockback: 250, color: '#facc15' } },
       special2: { name: 'Sobras do Almoço',  baseDamage: 115, chip: 15, startup: 0.09, active: 0.20, recovery: 0.36, range: 115, height: 155, hitboxOffsetX: 10, hitboxOffsetY: 46, knockback: 220, launchY: -470, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#84cc16', dashX: 140, dashY: -360 },
       super:    { name: 'VAI UMA CHUPETA?',  baseDamage: 245, chip: 38, startup: 0.18, active: 0.38, recovery: 0.36, range: 350, height: 125, hitboxOffsetX: 28, hitboxOffsetY: 32, knockback: 340, launchY: -320, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#38bdf8', electricBeam: true, electricShock: true, shockText: 'VAI UMA CHUPETA?' },
     }
@@ -4450,7 +4450,7 @@ const RAW_ROSTER = [
       heavy:    { name: 'Ratada',           chip: 4,  startup: 0.12, active: 0.14, recovery: 0.20, range: 122, height: 75, knockback: 220, hitstun: 0.30, powerGain: 15, type: 'mid' },
       kick:     { name: 'Rabada',           chip: 3,  startup: 0.09, active: 0.13, recovery: 0.17, range: 114, height: 85, knockback: 180, hitstun: 0.27, powerGain: 13, type: 'mid' },
       jump_kick:{ name: 'Chute Aéreo',      chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 98,  height: 75, knockback: 160, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Rato Teleguiado',  baseDamage: 102, chip: 16, startup: 0.15, active: 0.12, recovery: 0.30, range: 80,  height: 70, knockback: 220, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#22d3ee', projectile: { anim: 'projectile', speed: 560, w: 95, h: 32, spawnY: -122, chip: 16, knockback: 230, scale: 1.55, color: '#22d3ee' } },
+      special1: { name: 'Rato Teleguiado',  baseDamage: 102, chip: 16, startup: 0.15, active: 0.12, recovery: 0.30, cooldown: 1.55, range: 80,  height: 70, knockback: 220, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#22d3ee', projectile: { anim: 'projectile', boomerang: true, arcReturn: true, flipOnReturn: true, singleHit: true, reboundOnHit: true, decel: 980, speed: 590, arcLift: 115, w: 95, h: 32, spawnY: -122, chip: 16, knockback: 230, scale: 1.55, color: '#22d3ee' } },
       special2: { name: 'Gancho',           baseDamage: 115, chip: 15, startup: 0.08, active: 0.20, recovery: 0.36, range: 112, height: 160, knockback: 205, launchY: -490, hitstun: 0.40, powerGain: 20, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -390 },
       super:    { name: 'RATO ESPIRITUAL',  baseDamage: 245, chip: 38, startup: 0.20, active: 0.18, recovery: 0.36, range: 120, height: 120, knockback: 380, launchY: -380, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#67e8f9', projectile: { anim: 'super_proj', speed: 620, w: 220, h: 112, spawnY: -64, chip: 38, knockback: 400, launchY: -360, scale: 1.45, color: '#22d3ee', piercing: true } },
     }
@@ -7601,23 +7601,48 @@ class GameEngine {
         const decel = p.spec.decel || 1150;
         if (!p.returning) {
           p.vx -= p.facing * decel * dt;
+          if (p.spec.arcReturn) {
+            const baseSpd = p.spec.speed || 580;
+            const progress = 1 - Math.max(0, Math.abs(p.vx) / baseSpd);
+            if (progress > 0.35) {
+              const lift = p.spec.arcLift || 115;
+              p.vy = -lift * 2.1 * ((progress - 0.35) / 0.65);
+            } else {
+              p.vy = 0;
+            }
+          }
           if (p.vx * p.facing <= 0) {
             p.returning = true;
+            p.returnStartDx = Math.max(80, Math.abs(p.owner.x - p.x));
+            if (p.spec.flipOnReturn) {
+              p.facing = p.owner.x >= p.x ? 1 : -1;
+            }
             if (!p.spec.singleHit) {
               p.hitDone = false; // multi-hit boomerangs can hit again on the return trip
             }
           }
         } else {
-          // Home smoothly back toward owner
+          // Home smoothly back toward owner (with optional upward arc!)
           const tx = p.owner.x;
-          const ty = p.owner.y + (p.spec.spawnY ?? -122);
+          const baseTy = p.owner.y + (p.spec.spawnY ?? -122);
           const dx = tx - p.x;
-          const dy = ty - p.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 42) {
+          const rawDy = baseTy - p.y;
+          const rawDist = Math.hypot(dx, rawDy);
+          if (rawDist < 42) {
             this.projectiles.splice(i, 1);
             continue;
           }
+          if (p.spec.flipOnReturn && Math.abs(dx) > 8) {
+            p.facing = dx >= 0 ? 1 : -1;
+          }
+          let ty = baseTy;
+          if (p.spec.arcReturn) {
+            const totalDx = Math.max(80, p.returnStartDx || 180);
+            const frac = Math.min(1, Math.abs(dx) / totalDx);
+            ty = baseTy - Math.sin(frac * Math.PI) * (p.spec.arcLift || 115);
+          }
+          const dy = ty - p.y;
+          const dist = Math.max(1, Math.hypot(dx, dy));
           const retSpeed = (p.spec.speed || 580) * 1.05;
           p.vx = (dx / dist) * retSpeed;
           p.vy = (dy / dist) * retSpeed;
@@ -7685,8 +7710,13 @@ class GameEngine {
           p.hasConnected = true;
           if (p.spec.reboundOnHit && !p.returning) {
             p.returning = true;
-            p.vx = -p.facing * ((p.spec.speed || 540) * 0.7);
-            p.vy = -120;
+            p.returnStartDx = Math.max(80, Math.abs(p.owner.x - p.x));
+            const toOwnerDir = p.owner.x >= p.x ? 1 : -1;
+            if (p.spec.flipOnReturn) {
+              p.facing = toOwnerDir;
+            }
+            p.vx = toOwnerDir * ((p.spec.speed || 540) * 0.7);
+            p.vy = p.spec.arcReturn ? -240 : -120;
           }
           if (!p.spec.piercing && !p.spec.boomerang) {
             this.projectiles.splice(i, 1);

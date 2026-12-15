@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
 import { Fighter } from './fighter.js?v=64';
-import { getFighterClass } from './roster.js?v=64';
+import { getFighterClass } from './roster.js?v=67';
 import { FighterAI } from './ai.js?v=57';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -1391,23 +1391,48 @@ export class GameEngine {
         const decel = p.spec.decel || 1150;
         if (!p.returning) {
           p.vx -= p.facing * decel * dt;
+          if (p.spec.arcReturn) {
+            const baseSpd = p.spec.speed || 580;
+            const progress = 1 - Math.max(0, Math.abs(p.vx) / baseSpd);
+            if (progress > 0.35) {
+              const lift = p.spec.arcLift || 115;
+              p.vy = -lift * 2.1 * ((progress - 0.35) / 0.65);
+            } else {
+              p.vy = 0;
+            }
+          }
           if (p.vx * p.facing <= 0) {
             p.returning = true;
+            p.returnStartDx = Math.max(80, Math.abs(p.owner.x - p.x));
+            if (p.spec.flipOnReturn) {
+              p.facing = p.owner.x >= p.x ? 1 : -1;
+            }
             if (!p.spec.singleHit) {
               p.hitDone = false; // multi-hit boomerangs can hit again on the return trip
             }
           }
         } else {
-          // Home smoothly back toward owner
+          // Home smoothly back toward owner (with optional upward arc!)
           const tx = p.owner.x;
-          const ty = p.owner.y + (p.spec.spawnY ?? -122);
+          const baseTy = p.owner.y + (p.spec.spawnY ?? -122);
           const dx = tx - p.x;
-          const dy = ty - p.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 42) {
+          const rawDy = baseTy - p.y;
+          const rawDist = Math.hypot(dx, rawDy);
+          if (rawDist < 42) {
             this.projectiles.splice(i, 1);
             continue;
           }
+          if (p.spec.flipOnReturn && Math.abs(dx) > 8) {
+            p.facing = dx >= 0 ? 1 : -1;
+          }
+          let ty = baseTy;
+          if (p.spec.arcReturn) {
+            const totalDx = Math.max(80, p.returnStartDx || 180);
+            const frac = Math.min(1, Math.abs(dx) / totalDx);
+            ty = baseTy - Math.sin(frac * Math.PI) * (p.spec.arcLift || 115);
+          }
+          const dy = ty - p.y;
+          const dist = Math.max(1, Math.hypot(dx, dy));
           const retSpeed = (p.spec.speed || 580) * 1.05;
           p.vx = (dx / dist) * retSpeed;
           p.vy = (dy / dist) * retSpeed;
@@ -1475,8 +1500,13 @@ export class GameEngine {
           p.hasConnected = true;
           if (p.spec.reboundOnHit && !p.returning) {
             p.returning = true;
-            p.vx = -p.facing * ((p.spec.speed || 540) * 0.7);
-            p.vy = -120;
+            p.returnStartDx = Math.max(80, Math.abs(p.owner.x - p.x));
+            const toOwnerDir = p.owner.x >= p.x ? 1 : -1;
+            if (p.spec.flipOnReturn) {
+              p.facing = toOwnerDir;
+            }
+            p.vx = toOwnerDir * ((p.spec.speed || 540) * 0.7);
+            p.vy = p.spec.arcReturn ? -240 : -120;
           }
           if (!p.spec.piercing && !p.spec.boomerang) {
             this.projectiles.splice(i, 1);
