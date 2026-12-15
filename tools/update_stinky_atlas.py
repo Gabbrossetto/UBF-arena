@@ -372,7 +372,20 @@ def build():
         fixed = fix_head_proportion(raw, neck_frac=nf, head_scale=0.72, body_scale=1.08, head_x_window=hwin)
         entries.append((f"win_{ci}", scale_sprite(fixed, s_ws), "feet"))
     for ci, raw in enumerate(rows_ws[1]):
-        entries.append((f"super_{ci}", scale_sprite(raw, s_ws), "body_left"))
+        img = scale_sprite(raw, s_ws)
+        if ci in (2, 3, 4):
+            # Feather the right edge of lightning arcs so they blend smoothly into the canvas beam with zero hard cut
+            img = img.copy()
+            iw, ih = img.size
+            fade_w = min(20, max(10, iw // 5))
+            px = img.load()
+            for x in range(iw - fade_w, iw):
+                factor = max(0.0, (iw - 1 - x) / float(fade_w))
+                for y in range(ih):
+                    r, g, b, a = px[x, y]
+                    if a > 0:
+                        px[x, y] = (r, g, b, int(round(a * factor)))
+        entries.append((f"super_{ci}", img, "body_left"))
     for ci, raw in enumerate(rows_ws[2]):
         entries.append((f"throw_{ci}", scale_sprite(raw, s_ws), "body_left"))
     for ci, raw in enumerate(rows_ws[3]):
@@ -401,7 +414,7 @@ def build():
             "special1":   {"frames": [f"sp1_{i}" for i in range(6)], "fps": 12, "loop": False},
             "projectile": {"frames": ["projectile_0", "projectile_1"], "fps": 10, "loop": True},
             "special2":   {"frames": [f"sp2_{i}" for i in range(6)], "fps": 12, "loop": False},
-            "super":      {"frames": [f"super_{i}" for i in range(6)], "fps": 10, "loop": False},
+            "super":      {"frames": ["super_0", "super_1", "super_2", "super_3", "super_4", "super_2", "super_1", "super_0"], "fps": 10, "loop": False},
             "throw":      {"frames": [f"throw_{i}" for i in range(6)], "fps": 12, "loop": False},
             "hit":        {"frames": ["ko_0", "ko_1"], "fps": 9, "loop": False},
             "ko":         {"frames": [f"ko_{i}" for i in range(6)], "fps": 8, "loop": False},

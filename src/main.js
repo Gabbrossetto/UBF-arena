@@ -181,9 +181,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=65`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=65`),
-        loadImage(`assets/portraits/${char.id}.png?v=65`),
+        fetch(`assets/sprites/${char.id}.json?v=66`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=66`),
+        loadImage(`assets/portraits/${char.id}.png?v=66`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -227,7 +227,7 @@ async function loadAllAssets() {
 function getPortraitSrc(id) {
   return window.__EMBEDDED_ASSETS__
     ? window.__EMBEDDED_ASSETS__.portraits[id]
-    : `assets/portraits/${id}.png?v=65`;
+    : `assets/portraits/${id}.png?v=66`;
 }
 
 function renderClassBadge(char, compact = false) {
