@@ -20,7 +20,7 @@ S2_ATK = os.path.join(UP_MAIN, "Pixel_art_character_sprite_sheet_7978a279.png_0f
 S3_SPEC = os.path.join(UP_MAIN, "Pixel_art_sprite_sheet_animation_174e6852.png_060ba5f0.png")
 S4_BASE = os.path.join(UP_MAIN, "Pixel_art_character_sprite_sheet_65af4dd0.png_1d1035e4.png")
 S5_UPPER = os.path.join(UP_UP, "Pixel_character_performing_upper…_448a09a8.png")
-PORTRAIT_SRC = os.path.join(UP_MAIN, "adicione_ao_fundo_dessa_imagem_00c2c343.jpg")
+PORTRAIT_SRC = "/home/antigravity/upload/340c2263-0f29-4f69-9f2d-40043176f6eb/Adicionar_fundo_de_xadrez_00c2c343.jpg"
 
 TARGET_STAND_H = 85.0
 
@@ -262,26 +262,23 @@ def build():
     s4[3] = [strip_ground_shadow(f, 0.14) for f in s4[3]]
     s5[0] = [strip_ground_shadow(f, 0.14) for f in s5[0]]
 
-    # Compute per-sheet standing scale factors so body proportions match 100% across all sheets!
-    # S1: standing reference is row 1 (retreat) frame 0 & row 0 (walk)
+    # Compute per-sheet scale factors matched to idle body mass/head proportion:
+    # Straight-standing idle (S4) is 85px tall; bent-knee fighting stances (S1, S2, S5)
+    # sit slightly lower (~77-80px) so their torso & head match idle 1:1!
     s1_ref_h = sum(f.height for f in s1[1]) / len(s1[1])
-    s1_scale = TARGET_STAND_H / s1_ref_h
+    s1_scale = (TARGET_STAND_H / s1_ref_h) * 0.935
 
-    # S2: standing reference is row 1 (light punch) frame 0 & 5
     s2_ref_h = (s2[1][0].height + s2[1][5].height) * 0.5
-    s2_scale = TARGET_STAND_H / s2_ref_h
+    s2_scale = (TARGET_STAND_H / s2_ref_h) * 0.945
 
-    # S3: standing reference is row 0 (win) average height (note: super_5 has huge head, so use s3 row 0 / super_0..4!)
     s3_ref_h = (s3[0][0].height + s3[0][1].height + s3[1][2].height + s3[1][3].height) / 4.0
     s3_scale = TARGET_STAND_H / s3_ref_h
 
-    # S4: standing reference is row 0 (idle) average height
     s4_ref_h = sum(f.height for f in s4[0]) / len(s4[0])
     s4_scale = TARGET_STAND_H / s4_ref_h
 
-    # S5: standing reference is frame 0 (before jumping up for uppercut!)
     s5_ref_h = s5[0][0].height
-    s5_scale = TARGET_STAND_H / s5_ref_h
+    s5_scale = (TARGET_STAND_H / s5_ref_h) * 0.89
 
     print(
         f"Sheet scales -> S1:{s1_scale:.3f} S2:{s2_scale:.3f} S3:{s3_scale:.3f} S4:{s4_scale:.3f} S5:{s5_scale:.3f}"
@@ -361,12 +358,10 @@ def build():
     with open(OUT_JSON, "w") as f:
         json.dump(manifest, f, indent=2)
 
-    # Update portrait (save crisp PNG at 360px height preserving aspect ratio)
+    # Update portrait (160x160 waist-up close-up matching the rest of the roster)
     port = Image.open(PORTRAIT_SRC).convert("RGB")
-    pw, ph = port.size
-    target_pw = 360
-    target_ph = int(round(ph * (target_pw / pw)))
-    port.resize((target_pw, target_ph), Image.Resampling.LANCZOS).save(OUT_PORTRAIT, format="PNG", optimize=True)
+    port.crop((360, 14, 650, 304)).resize((160, 160), Image.Resampling.LANCZOS).save(OUT_PORTRAIT, format="PNG", optimize=True)
+    target_pw, target_ph = 160, 160
 
     # Build visual diagnostic contact sheet in scratch
     os.makedirs(SCRATCH, exist_ok=True)
