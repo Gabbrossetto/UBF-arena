@@ -904,13 +904,14 @@ export class Fighter {
         this.stateTimer += dt;
         const dir = this.koWalkDir || this.facing || -1;
         this.facing = dir;
-        if (this.stateTimer >= 0.55) {
+        if (this.stateTimer >= 0.36) {
           this.vx = dir * 245;
-          // Loop the ear-drag walking frames (frames 7..11 at 8fps) as she carries him off-screen!
+          // Loop the 3 consistent ear-drag walking frames (frames 3..5) as she walks him straight off-screen!
           const koAnim = this.spriteData.animations.ko;
-          if (koAnim && koAnim.frames.length >= 12) {
-            const loopStart = 7 / (koAnim.fps || 8);
-            const loopEnd = 12 / (koAnim.fps || 8);
+          if (koAnim && koAnim.frames.length >= 6) {
+            const fps = koAnim.fps || 8;
+            const loopStart = 3 / fps;
+            const loopEnd = koAnim.frames.length / fps;
             if (this.animTime >= loopEnd) {
               this.animTime = loopStart + ((this.animTime - loopStart) % (loopEnd - loopStart));
             }

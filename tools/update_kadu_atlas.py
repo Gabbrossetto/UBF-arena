@@ -20,6 +20,7 @@ S2_COMB = os.path.join(UP_MAIN, "Pixel_art_sprite_sheet_animation_bb2594b2.png")
 S3_BASE = os.path.join(UP_MAIN, "Pixel_art_character_sprite_sheet_96ab8ba6.png")
 S4_KO = os.path.join(UP_MAIN, "Wife_dragging_defeated_husband_7e600af6.png")
 S5_UPHV = os.path.join(UP_UPHV, "Pixel_art_character_sprite_sheet_5c8f0f7b.png")
+S6_HIT = "/home/antigravity/upload/38c7769d-c678-4e67-b6d7-970117103dd0/Male_character_taking_hit_caba3f41.png"
 PORTRAIT_SRC = os.path.join(UP_MAIN, "Pixel_art_fighting_character_sprite_b471fc1e.jpg")
 
 TARGET_STAND_H = 85.0
@@ -213,16 +214,18 @@ def build():
     s3 = extract_rows_6(S3_BASE, 4)
     s4 = extract_rows_6(S4_KO, 2)
     s5 = extract_rows_6(S5_UPHV, 2)
+    s6 = extract_rows_6(S6_HIT, 1)
 
-    # Consistent standing height reference across all 5 sheets (TARGET_STAND_H = 85px)
+    # Consistent standing height reference across all 6 sheets (TARGET_STAND_H = 85px)
     s1_scale = TARGET_STAND_H / ((s1[0][0].height + s1[1][0].height) * 0.5)
     s2_scale = TARGET_STAND_H / ((s2[0][0].height + s2[1][0].height) * 0.5)
     s3_scale = TARGET_STAND_H / ((s3[1][0].height + s3[1][4].height) * 0.5)
     s4_scale = TARGET_STAND_H / ((s4[0][3].height + s4[1][3].height) * 0.5)
     s5_scale = TARGET_STAND_H / ((s5[0][0].height + s5[1][0].height) * 0.5)
+    s6_scale = TARGET_STAND_H / ((s6[0][0].height + s6[0][1].height) * 0.5)
 
     print(
-        f"Kadu sheet scales -> S1:{s1_scale:.3f} S2:{s2_scale:.3f} S3:{s3_scale:.3f} S4:{s4_scale:.3f} S5:{s5_scale:.3f}"
+        f"Kadu sheet scales -> S1:{s1_scale:.3f} S2:{s2_scale:.3f} S3:{s3_scale:.3f} S4:{s4_scale:.3f} S5:{s5_scale:.3f} S6:{s6_scale:.3f}"
     )
 
     items = []
@@ -262,13 +265,17 @@ def build():
     proj_im = scale_frame(proj_raw, proj_scale)
     items.append(("curse_proj", proj_im, round(proj_im.width * 0.5, 1), round(proj_im.height * 0.5, 1)))
 
-    # Sheet 4: KO (12 frames: wife grabs Kadu by the ear and drags him off-screen!)
-    ko_frames = s4[0] + s4[1]
+    # Sheet 4: KO — use consistent right-side ear-grab + walking-right drag frames (0,1,2,9,10,11)
+    # so the wife never flips back and forth from left to right!
+    ko_frames = [s4[0][0], s4[0][1], s4[0][2], s4[1][3], s4[1][4], s4[1][5]]
     ko_keys = add_row("ko", ko_frames, s4_scale, "center")
 
     # Sheet 5: special2 (anti-air uppercut, 6 frames) + heavy (drunk high kick w/ facepalm, 6 frames)
     sp2_keys = add_row("sp2", s5[0], s5_scale, "front")
     heavy_keys = add_row("heavy", s5[1], s5_scale, "front")
+
+    # Sheet 6: hit (6 frames taking damage while beer flies out!)
+    hit_keys = add_row("hit", s6[0], s6_scale, "front")
 
     atlas, frames_meta = pack_atlas(items, atlas_w=1024, pad=4)
     atlas.save(OUT_PNG, format="PNG", optimize=True)
@@ -288,7 +295,7 @@ def build():
         "projectile":{"frames": ["curse_proj"], "fps": 10, "loop": True},
         "special2":  {"frames": sp2_keys, "fps": 13, "loop": False},
         "super":     {"frames": [super_keys[0], super_keys[1], super_keys[2], super_keys[3], super_keys[4], super_keys[3], super_keys[4], super_keys[5]], "fps": 11, "loop": False},
-        "hit":       {"frames": [ko_keys[0], ko_keys[1]], "fps": 9, "loop": False},
+        "hit":       {"frames": hit_keys, "fps": 14, "loop": False},
         "ko":        {"frames": ko_keys, "fps": 8, "loop": False},
         "win":       {"frames": win_keys, "fps": 6, "loop": True},
     }
@@ -324,8 +331,8 @@ def build():
         ("sp1", sp1_keys),
         ("sp2", sp2_keys),
         ("super", super_keys),
-        ("ko_a", ko_keys[:6]),
-        ("ko_b", ko_keys[6:]),
+        ("hit", hit_keys),
+        ("ko", ko_keys),
         ("win", win_keys),
         ("proj", ["curse_proj"]),
     ]

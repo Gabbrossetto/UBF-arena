@@ -1,5 +1,5 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=81';
+import { Fighter } from './fighter.js?v=82';
 import { getFighterClass } from './roster.js?v=81';
 import { FighterAI } from './ai.js?v=80';
 import { STAGES, drawStageBackground } from './stage.js';
@@ -654,7 +654,7 @@ export class GameEngine {
       this.dramaticFocusY = Math.max(180, Math.min(this.height - 120, this.stage.floorY + Math.min(winner.y, loser.y) - 92));
     }
 
-    if (isSuperKO && this.brutalEnabled && !loser.config.koWalkOff) {
+    if (isSuperKO && this.brutalEnabled) {
       loser.exploded = true;
       this.hitStop = 0.28;
       this.shake = 28;
