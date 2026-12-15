@@ -2195,7 +2195,7 @@ export class GameEngine {
     // 5. Perspective-aware Enemy (top) & Player (bottom) Fist / Red-X Trays
     const clashFx = this.assets && this.assets.clashFx;
     const fxImg = clashFx && clashFx.img;
-    const fxFrames = clashFx && clashFx.frames;
+    const fxFrames = clashFx && (clashFx.frames || (clashFx.data && clashFx.data.frames));
 
     const localIsP2 = this.netRole === 'guest';
     const topHits = localIsP2 ? sc.p1Hits : sc.p2Hits;
@@ -2213,7 +2213,7 @@ export class GameEngine {
       const slotCount = Math.max(sc.maxRounds, hits.length);
       const slotStep = 48;
       const trayW = Math.min(486, Math.max(310, slotCount * slotStep + 132));
-      const trayH = 46;
+      const trayH = 48;
       const trayX = (this.width - trayW) / 2;
       const trayY = centerY - trayH / 2;
 
@@ -2301,7 +2301,7 @@ export class GameEngine {
           ctx.scale(popScale, popScale);
           if (fxImg && f) {
             ctx.imageSmoothingEnabled = false;
-            const drawSize = 38;
+            const drawSize = 44;
             const aspect = f.w / f.h;
             const dw = aspect >= 1 ? drawSize : drawSize * aspect;
             const dh = aspect >= 1 ? drawSize / aspect : drawSize;

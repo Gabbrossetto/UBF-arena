@@ -11,9 +11,10 @@ OUT_JSON = os.path.join(ROOT, "assets", "fx", "clash_fx.json")
 UP_DIR = "/home/antigravity/upload/a94dcb80-5362-445c-8648-41d5d36281f7"
 SCRATCH = "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/ffefe65f-5f9e-421e-945d-f64476fe00cb/scratch"
 
-WHEEL_PATH = os.path.join(UP_DIR, "760898377_1797337900939814.png")
-PTR_PATH = os.path.join(UP_DIR, "824824806_1797337908303390.png")
-FISTS_PATH = os.path.join(UP_DIR, "286650359_1797337918977181.png")
+UP_DIR_NEW = "/home/antigravity/upload/e6921f46-614b-46b9-881f-90548bc5b068"
+WHEEL_PATH = os.path.join(UP_DIR_NEW, "760898377_1797337900939814.png")
+PTR_PATH = os.path.join(UP_DIR_NEW, "824824806_1797337908303390.png")
+FISTS_PATH = os.path.join(UP_DIR_NEW, "286650359_1797337918977181.png")
 BARS_PATH = os.path.join(UP_DIR, "632134267_1797337931528236.png")
 
 

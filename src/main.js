@@ -2,7 +2,7 @@ import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFight
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=64';
 import { ChiptuneBGM } from './bgm.js?v=58';
-import { GameEngine } from './engine.js?v=69';
+import { GameEngine } from './engine.js?v=70';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=56';
 import { initPWA } from './pwa.js?v=45';
@@ -227,8 +227,8 @@ async function loadAllAssets() {
       assets.clashFx = { data: embedded.clashFx.json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch('assets/fx/clash_fx.json?v=69').then((r) => r.json()),
-        loadImage('assets/fx/clash_fx.png?v=69'),
+        fetch('assets/fx/clash_fx.json?v=70').then((r) => r.json()),
+        loadImage('assets/fx/clash_fx.png?v=70'),
       ]);
       assets.clashFx = { data, img };
     }
