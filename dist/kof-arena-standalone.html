@@ -7570,13 +7570,28 @@ class GameEngine {
     this._queuedTouchClashTaps = 0;
     this._notifySuperClashState();
 
-    // Clear colliding Super projectiles so winner isn't hit by loser's leftover blast
+    // Clear colliding Super projectiles so neither fighter is hit by leftover blasts
     this.projectiles = this.projectiles.filter((p) => !(p.spec.isSuper || p.spec.piercing));
 
+    // Mark both fighters' Super moves as already spent/resolved so no pending projectile
+    // or active hitbox fires after the minigame ends
     winner.moveHasHit = true;
+    winner.moveSpawnedProj = true;
+    winner.movePlayedElectric = true;
+    if (winner.state === 'attack' && winner.currentMove) {
+      winner.stateTimer = Math.max(
+        winner.stateTimer,
+        (winner.currentMove.startup || 0) + (winner.currentMove.active || 0) + 0.01
+      );
+    }
     winner.invulnTimer = Math.max(winner.invulnTimer, 0.55);
 
     // Ensure loser takes the full Super + 50% damage cleanly (cannot block or invuln-skip)
+    loser.moveHasHit = true;
+    loser.moveSpawnedProj = true;
+    loser.movePlayedElectric = true;
+    loser.currentMove = null;
+    loser.currentMoveKey = null;
     loser.invulnTimer = 0;
     loser._holdingBack = false;
     loser.state = 'idle';
