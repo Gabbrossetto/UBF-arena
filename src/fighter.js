@@ -649,7 +649,9 @@ export class Fighter {
     if (attacker) {
       attacker.comboCount += 1;
       attacker.comboTimer = 1.25;
-      attacker.addPower(move.powerGain || 12);
+      if (this.freezeTimer <= 0 && !move.freezeDuration) {
+        attacker.addPower(move.powerGain || 12);
+      }
     }
     this.addPower(Math.round(scaledDamage * 0.14));
 
