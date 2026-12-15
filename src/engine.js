@@ -1,7 +1,7 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=79';
+import { Fighter } from './fighter.js?v=80';
 import { getFighterClass } from './roster.js?v=73';
-import { FighterAI } from './ai.js?v=79';
+import { FighterAI } from './ai.js?v=80';
 import { STAGES, drawStageBackground } from './stage.js';
 
 export class GameEngine {
@@ -732,7 +732,7 @@ export class GameEngine {
       special2: k.has('KeyI') || k.has('KeyT') || Boolean(t.special2),
       super:    k.has('KeyO') || k.has('KeyY') || k.has('Space') || Boolean(t.super),
       maxMode:  k.has('KeyQ') || Boolean(t.maxMode),
-      throw:    k.has('KeyE') || Boolean(t.throw),
+      throw:    false,
       sub:      k.has('ShiftLeft') || k.has('KeyP') || Boolean(t.sub),
     };
   }
@@ -751,7 +751,7 @@ export class GameEngine {
       special2: k.has('Numpad5') || k.has('Digit5'),
       super:    k.has('Numpad6') || k.has('Digit6') || k.has('Enter'),
       maxMode:  k.has('Numpad7') || k.has('Digit7'),
-      throw:    k.has('Numpad8') || k.has('Digit8'),
+      throw:    false,
       sub:      k.has('Numpad9') || k.has('Digit9') || k.has('ShiftRight'),
     };
   }

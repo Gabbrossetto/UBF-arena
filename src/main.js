@@ -2,9 +2,9 @@ import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFight
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=78';
 import { ChiptuneBGM } from './bgm.js?v=58';
-import { GameEngine } from './engine.js?v=79';
+import { GameEngine } from './engine.js?v=80';
 import { OnlineClient } from './net.js?v=36';
-import { createTouchController } from './touch.js?v=78';
+import { createTouchController } from './touch.js?v=80';
 import { initPWA } from './pwa.js?v=45';
 
 const STORY_COMICS = [
@@ -967,10 +967,9 @@ function buildMovesDialog() {
       <h3 style="color:#fb923c">🔥 SISTEMAS DE COMBATE KOF</h3>
       <ul>
         <li><b>Pulo / Short Hop (W / ↑):</b> Toque rápido = <b>Short Hop</b> baixo estilo KOF; segure = pulo completo. Startup por classe: <b>3f</b> (Light), <b>4f</b> (Medium), <b>5f</b> (Heavy). No ar as pernas encolhem (<b>hurtbox reduzida</b>) para pular por cima de golpes baixos e projéteis; errar voadora no vento tem 4f de pouso.</li>
-        <li><b>Rolamento de Esquiva (J+L / 1+3):</b> Rola atravessando o rival e projéteis/golpes (vulnerável a <b>Agarrão</b> e no final do giro). Segure Trás para rolar para trás!</li>
+        <li><b>Rolamento de Esquiva (J+L / 1+3):</b> Rola atravessando o rival e projéteis/golpes (vulnerável no final do giro). Segure Trás para rolar para trás!</li>
         <li><b>Defesa Alta / Baixa &amp; Cross-up (Trás / ↓+Trás):</b> Defender em pé bloqueia <b>Overhead (Aéreo)</b> mas sofre <b>Baixos</b>; agachado bloqueia <b>Baixos</b>, passa por baixo da <b>Pescoçada Elástica</b>, mas sofre <b>Overhead!</b> Normais não tiram vida na defesa.</li>
         <li><b>MAX Mode (Q ou J+K / 7 ou 1+2 — 1 Barra):</b> 8s de aura flamejante, +20% de dano e permite <b>Super Cancel</b> (cancelar Especial direto em SUPER!).</li>
-        <li><b>Agarrão &amp; Throw Tech (E / 8 · Botão AGAR):</b> Só funciona no botão dedicado com as hurtzones quase coladas (<b>10 de dano</b>, quebra defesa e sem loop); aperte Agarrão na janela inicial (~7f) para executar <b>★ TECH! ★</b> e anular.</li>
         <li><b>Anti-Aéreo &amp; Dash Parry (Esp.2 / Dash):</b> Esp.2 tem invencibilidade anti-aérea no início; dar Dash atravessando projétil ativa <b>PARRY (+18% dano / +12% vel. por 5s)</b>.</li>
         <li><b>Guard Crush &amp; Guard Cancel:</b> Defender golpes seguidos enche a barra de guarda (1.1s atordoado); defendendo com 1 Barra aperte Q/U/I (7/4/5) para repelir!</li>
         <li><b>SUPER CLASH (Roleta de Reflexo):</b> Quando dois SUPERs se chocam, o ponteiro gira acelerando a cada volta! Clique ou aperte SUPER na zona colorida (<b>Vermelho 4pt &gt; Amarelo 3pt &gt; Verde 2pt &gt; Azul 1pt</b>; errar marca <b>✕</b>) — quem perder toma SUPER +50% de dano!</li>
@@ -999,7 +998,7 @@ function buildMovesDialog() {
         <h3 style="color:${c.accent}">${c.name}</h3>
         ${renderClassBadge(c, true)}
       </div>
-      <div class="move-card-meta">${c.subtitle} · ❤️ HP ${c.maxHp} · ⚔️ ${c.damageMult.toFixed(2)}x · ⚡ Vel ${c.walkSpeed} · 🪽 Hop ${c.jumpStartupFrames}f · 📦 ${c.hurtboxW}×${c.hurtboxH} · 🤼 Agarrão ${c.throwDamage}</div>
+      <div class="move-card-meta">${c.subtitle} · ❤️ HP ${c.maxHp} · ⚔️ ${c.damageMult.toFixed(2)}x · ⚡ Vel ${c.walkSpeed} · 🪽 Hop ${c.jumpStartupFrames}f · 📦 ${c.hurtboxW}×${c.hurtboxH}</div>
       <ul>
         <li><b>J / 1:</b> ${c.moves.light.name} (${c.moves.light.damage} dano)</li>
         <li><b>K / 2:</b> ${c.moves.heavy.name} (${c.moves.heavy.damage} dano)</li>
@@ -1636,18 +1635,37 @@ function bindUI() {
     canvas.focus();
   });
 
+  try {
+    const savedBrutal = localStorage.getItem('kof_brutal');
+    if (savedBrutal === '0' || savedBrutal === '1') {
+      state.brutalEnabled = savedBrutal === '1';
+      if (engine) engine.brutalEnabled = state.brutalEnabled;
+      btnBrutal.textContent = state.brutalEnabled ? 'Brutal: ON' : 'Brutal: OFF';
+    }
+  } catch (_) {}
+
   btnBrutal.addEventListener('click', () => {
     audio.init(); audio.menuMove();
     state.brutalEnabled = !state.brutalEnabled;
     if (engine) engine.brutalEnabled = state.brutalEnabled;
     btnBrutal.textContent = state.brutalEnabled ? 'Brutal: ON' : 'Brutal: OFF';
+    try { localStorage.setItem('kof_brutal', state.brutalEnabled ? '1' : '0'); } catch (_) {}
     syncOnlineLobby();
   });
+
+  try {
+    const savedBgm = localStorage.getItem('kof_bgm');
+    if (savedBgm === '0') {
+      bgm.enabled = false;
+      btnBgm.textContent = 'Música: OFF';
+    }
+  } catch (_) {}
 
   btnBgm.addEventListener('click', () => {
     audio.init();
     const on = bgm.toggle();
     btnBgm.textContent = on ? 'Música: ON' : 'Música: OFF';
+    try { localStorage.setItem('kof_bgm', on ? '1' : '0'); } catch (_) {}
   });
 
   const applyVolumeUI = (pctVal) => {
@@ -1660,6 +1678,12 @@ function bindUI() {
   };
 
   try {
+    const savedMuted = localStorage.getItem('kof_muted');
+    if (savedMuted === '1' && !audio.muted) {
+      audio.toggleMute();
+      bgm.syncMute();
+      btnMute.textContent = 'Som: OFF';
+    }
     const savedVol = localStorage.getItem('kof_volume');
     const parsed = (savedVol !== null && savedVol !== '') ? Number(savedVol) : NaN;
     applyVolumeUI(Number.isFinite(parsed) ? parsed : 60);
@@ -1675,6 +1699,7 @@ function bindUI() {
         audio.toggleMute();
         bgm.syncMute();
         btnMute.textContent = 'Som: ON';
+        try { localStorage.setItem('kof_muted', '0'); } catch (_) {}
       }
       applyVolumeUI(val);
       try { localStorage.setItem('kof_volume', String(val)); } catch (_) {}
@@ -1688,6 +1713,7 @@ function bindUI() {
     const muted = audio.toggleMute();
     bgm.syncMute();
     btnMute.textContent = muted ? 'Som: OFF' : 'Som: ON';
+    try { localStorage.setItem('kof_muted', muted ? '1' : '0'); } catch (_) {}
     if (volIcon) volIcon.textContent = (muted || audio.volume === 0) ? '🔇' : (audio.volume < 0.45 ? '🔉' : '🔊');
   });
 

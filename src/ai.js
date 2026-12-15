@@ -25,19 +25,6 @@ export class FighterAI {
       snk:    { react: 0.11, blockChance: 0.72, aggro: 0.82, superChance: 0.85, subChance: 0.42 },
     }[this.difficulty] || { react: 0.20, blockChance: 0.48, aggro: 0.62, superChance: 0.55, subChance: 0.22 };
 
-    if (self.state === 'grabbed') {
-      this.actionHold = 0;
-      if (!this._techRolled) {
-        this._techRolled = true;
-        const techProb = this.difficulty === 'snk' ? 0.28 : (this.difficulty === 'normal' ? 0.12 : 0);
-        if (Math.random() < techProb) {
-          input.throw = true;
-        }
-      }
-      return input;
-    }
-    this._techRolled = false;
-
     // Tactical Substitution Escape when caught in a multi-hit combo (cannot escape while frozen!)
     if (self.subCharges >= 1 && self.subCooldown <= 0 && self.freezeTimer <= 0
         && self.state === 'hit' && opp.comboCount >= 2) {

@@ -291,6 +291,7 @@ export class Fighter {
   }
 
   tryThrow(opponent, engine, allowWhiff = false) {
+    return false;
     if (!this.grounded || this.throwCooldown > 0) return false;
     const myHurt = this.hurtbox;
     const oppHurt = opponent ? opponent.hurtbox : null;
