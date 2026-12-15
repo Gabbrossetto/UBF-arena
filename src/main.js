@@ -2,7 +2,7 @@ import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFight
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=73';
 import { ChiptuneBGM } from './bgm.js?v=58';
-import { GameEngine } from './engine.js?v=73';
+import { GameEngine } from './engine.js?v=76';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=56';
 import { initPWA } from './pwa.js?v=45';

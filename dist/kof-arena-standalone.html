@@ -6260,36 +6260,53 @@ class Fighter {
           ctx.restore();
         }
 
-        // Giant trembling letters ABOVE the character ("CONTATO VISUAL PROIBIDO!")
+        // Giant trembling letters ABOVE the character (2 clean spaced lines for crisp readability)
         const label = m.auraText || m.name;
         if (label) {
-          const textY = Math.max(82, floorY + this.y - 248);
-          ctx.font = 'italic 900 28px Impact, "Arial Black", sans-serif';
+          const words = label.trim().split(/\s+/);
+          const lines = words.length >= 3
+            ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')]
+            : [label];
+          const baseTextY = Math.max(92, floorY + this.y - 262);
+          const lineGap = 32;
+          const letterGap = 4.2;
+
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          const chars = Array.from(label);
-          const widths = chars.map((ch) => ctx.measureText(ch).width);
-          const totalW = widths.reduce((a, b) => a + b, 0);
-          let cursorX = cx - totalW * 0.5;
-          for (let i = 0; i < chars.length; i++) {
-            const ch = chars[i];
-            const cw = widths[i];
-            const jx = (Math.random() - 0.5) * 6.5;
-            const jy = (Math.random() - 0.5) * 8.5;
-            const rot = (Math.random() - 0.5) * 0.20;
-            ctx.save();
-            ctx.translate(cursorX + cw * 0.5 + jx, textY + jy);
-            ctx.rotate(rot);
-            ctx.shadowColor = i % 2 === 0 ? '#38bdf8' : '#e0f2fe';
-            ctx.shadowBlur = 16;
-            ctx.lineWidth = 6;
-            ctx.strokeStyle = '#082f49';
-            ctx.strokeText(ch, 0, 0);
-            ctx.fillStyle = (Math.floor(performance.now() / 55) + i) % 3 === 0 ? '#ffffff' : '#bae6fd';
-            ctx.fillText(ch, 0, 0);
-            ctx.restore();
-            cursorX += cw;
-          }
+
+          lines.forEach((line, li) => {
+            const fontSize = li === 0 ? 24 : 28;
+            ctx.font = `italic 900 ${fontSize}px "Arial Black", Impact, sans-serif`;
+            const chars = Array.from(line);
+            const widths = chars.map((ch) => (ch === ' ' ? fontSize * 0.42 : ctx.measureText(ch).width + letterGap));
+            const totalW = widths.reduce((a, b) => a + b, 0) - letterGap;
+            const lineY = baseTextY + li * lineGap;
+            let cursorX = cx - totalW * 0.5;
+
+            for (let i = 0; i < chars.length; i++) {
+              const ch = chars[i];
+              const cw = widths[i];
+              if (ch !== ' ') {
+                const jx = (Math.random() - 0.5) * 3.0;
+                const jy = (Math.random() - 0.5) * 5.2;
+                const rot = (Math.random() - 0.5) * 0.11;
+                ctx.save();
+                ctx.translate(cursorX + (cw - letterGap) * 0.5 + jx, lineY + jy);
+                ctx.rotate(rot);
+                ctx.lineJoin = 'round';
+                ctx.shadowColor = '#0284c7';
+                ctx.shadowBlur = 12;
+                ctx.lineWidth = 6;
+                ctx.strokeStyle = '#041826';
+                ctx.strokeText(ch, 0, 0);
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = (Math.floor(performance.now() / 65) + i + li) % 4 === 0 ? '#7dd3fc' : '#ffffff';
+                ctx.fillText(ch, 0, 0);
+                ctx.restore();
+              }
+              cursorX += cw;
+            }
+          });
         }
       }
       ctx.restore();
