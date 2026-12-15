@@ -2,7 +2,7 @@
   "id": "longneck",
   "atlas": "assets/sprites/longneck.png",
   "atlasWidth": 1024,
-  "atlasHeight": 589,
+  "atlasHeight": 677,
   "frames": {
     "idle_0": {
       "x": 4,
@@ -643,6 +643,54 @@
       "h": 90,
       "ax": 15.4,
       "ay": 90
+    },
+    "retreat_0": {
+      "x": 801,
+      "y": 493,
+      "w": 40,
+      "h": 83,
+      "ax": 19.0,
+      "ay": 83
+    },
+    "retreat_1": {
+      "x": 845,
+      "y": 493,
+      "w": 45,
+      "h": 82,
+      "ax": 22.5,
+      "ay": 82
+    },
+    "retreat_2": {
+      "x": 894,
+      "y": 493,
+      "w": 52,
+      "h": 84,
+      "ax": 26.0,
+      "ay": 84
+    },
+    "retreat_3": {
+      "x": 950,
+      "y": 493,
+      "w": 33,
+      "h": 82,
+      "ax": 16.5,
+      "ay": 82
+    },
+    "retreat_4": {
+      "x": 4,
+      "y": 589,
+      "w": 46,
+      "h": 81,
+      "ax": 23.0,
+      "ay": 81
+    },
+    "retreat_5": {
+      "x": 54,
+      "y": 589,
+      "w": 50,
+      "h": 84,
+      "ax": 25.0,
+      "ay": 84
     }
   },
   "animations": {
@@ -691,10 +739,12 @@
     },
     "retreat": {
       "frames": [
-        "walk_4",
-        "walk_3",
-        "walk_2",
-        "walk_1"
+        "retreat_0",
+        "retreat_1",
+        "retreat_2",
+        "retreat_3",
+        "retreat_4",
+        "retreat_5"
       ],
       "fps": 10,
       "loop": true

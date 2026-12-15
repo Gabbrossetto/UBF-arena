@@ -2,7 +2,7 @@
   "id": "stinky",
   "atlas": "assets/sprites/stinky.png",
   "atlasWidth": 1024,
-  "atlasHeight": 533,
+  "atlasHeight": 615,
   "frames": {
     "idle_0": {
       "x": 4,
@@ -691,6 +691,54 @@
       "h": 79,
       "ax": 21.5,
       "ay": 79
+    },
+    "retreat_0": {
+      "x": 817,
+      "y": 450,
+      "w": 47,
+      "h": 77,
+      "ax": 20.5,
+      "ay": 77
+    },
+    "retreat_1": {
+      "x": 868,
+      "y": 450,
+      "w": 48,
+      "h": 77,
+      "ax": 20.5,
+      "ay": 77
+    },
+    "retreat_2": {
+      "x": 920,
+      "y": 450,
+      "w": 47,
+      "h": 77,
+      "ax": 23.5,
+      "ay": 77
+    },
+    "retreat_3": {
+      "x": 971,
+      "y": 450,
+      "w": 46,
+      "h": 77,
+      "ax": 23.0,
+      "ay": 77
+    },
+    "retreat_4": {
+      "x": 4,
+      "y": 533,
+      "w": 43,
+      "h": 78,
+      "ax": 15.5,
+      "ay": 78
+    },
+    "retreat_5": {
+      "x": 51,
+      "y": 533,
+      "w": 47,
+      "h": 77,
+      "ax": 22.0,
+      "ay": 77
     }
   },
   "animations": {
@@ -732,12 +780,12 @@
     },
     "retreat": {
       "frames": [
-        "walk_5",
-        "walk_4",
-        "walk_3",
-        "walk_2",
-        "walk_1",
-        "walk_0"
+        "retreat_0",
+        "retreat_1",
+        "retreat_2",
+        "retreat_3",
+        "retreat_4",
+        "retreat_5"
       ],
       "fps": 9,
       "loop": true
