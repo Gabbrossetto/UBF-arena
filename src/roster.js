@@ -206,13 +206,13 @@ const RAW_ROSTER = [
     scale: 2.35,
     archetype: 'brawler',
     moves: {
-      light:    { name: 'Jab de Graxa',            chip: 0,  startup: 0.06, active: 0.11, recovery: 0.13, range: 98,  height: 70, knockback: 130, hitstun: 0.22, powerGain: 10, type: 'mid' },
-      heavy:    { name: 'Direto de Oficina',       chip: 4,  startup: 0.12, active: 0.14, recovery: 0.21, range: 118, height: 75, knockback: 230, hitstun: 0.32, powerGain: 16, type: 'mid' },
-      kick:     { name: 'Chute de Botina',         chip: 3,  startup: 0.09, active: 0.13, recovery: 0.18, range: 112, height: 85, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid' },
-      jump_kick:{ name: 'Voadora Mecânica',        chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 96,  height: 75, knockback: 165, hitstun: 0.26, powerGain: 12, type: 'high' },
-      special1: { name: 'Arremesso de Ferramenta', baseDamage: 105, chip: 16, startup: 0.14, active: 0.14, recovery: 0.30, range: 95, height: 80, knockback: 250, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'tools', randomFrame: true, spin: 14, speed: 560, w: 54, h: 54, scale: 1.85, chip: 16, knockback: 250, color: '#f97316' } },
-      special2: { name: 'Gancho de Fuligem',       baseDamage: 115, chip: 15, startup: 0.09, active: 0.20, recovery: 0.36, range: 115, height: 155, knockback: 220, launchY: -470, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#f97316', dashX: 140, dashY: -360 },
-      super:    { name: 'CHUVA DE FERRAMENTAS',    baseDamage: 245, chip: 38, startup: 0.20, active: 0.32, recovery: 0.36, range: 180, height: 130, knockback: 340, launchY: -320, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#fb923c', projectile: { anim: 'tools', randomFrame: true, spin: 18, volley: 5, speed: 630, w: 54, h: 54, scale: 1.9, baseDamage: 62, chip: 10, knockback: 210, launchY: -220, color: '#fb923c', isSuper: true } },
+      light:    { name: 'Jab de Graxa',      chip: 0,  startup: 0.06, active: 0.11, recovery: 0.13, range: 98,  height: 70, knockback: 130, hitstun: 0.22, powerGain: 10, type: 'mid' },
+      heavy:    { name: 'Pano Envenenado',   chip: 4,  startup: 0.12, active: 0.14, recovery: 0.21, range: 118, height: 75, knockback: 230, hitstun: 0.32, powerGain: 16, type: 'mid', fxColor: '#84cc16' },
+      kick:     { name: 'Arroto de Oficina', chip: 3,  startup: 0.09, active: 0.13, recovery: 0.18, range: 112, height: 85, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid', fxColor: '#84cc16' },
+      jump_kick:{ name: 'Voadora de Pano',   chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 96,  height: 75, knockback: 165, hitstun: 0.26, powerGain: 12, type: 'high' },
+      special1: { name: 'Bateria Aérea',     baseDamage: 105, chip: 16, startup: 0.14, active: 0.14, recovery: 0.30, range: 95, height: 80, knockback: 250, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#facc15', projectile: { anim: 'projectile', spin: 12, speed: 560, w: 54, h: 46, scale: 1.55, chip: 16, knockback: 250, color: '#facc15' } },
+      special2: { name: 'Sobras do Almoço',  baseDamage: 115, chip: 15, startup: 0.09, active: 0.20, recovery: 0.36, range: 115, height: 155, knockback: 220, launchY: -470, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#84cc16', dashX: 140, dashY: -360 },
+      super:    { name: 'VAI UMA CHUPETA?',  baseDamage: 245, chip: 38, startup: 0.18, active: 0.38, recovery: 0.36, range: 350, height: 125, hitboxOffsetX: 28, hitboxOffsetY: 32, knockback: 340, launchY: -320, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#38bdf8', electricBeam: true, electricShock: true, shockText: 'VAI UMA CHUPETA?' },
     }
   },
   {

@@ -47,11 +47,13 @@ export class Fighter {
     this.currentMoveKey = null;
     this.moveHasHit = false;
     this.moveSpawnedProj = false;
+    this.movePlayedElectric = false;
 
     this.comboCount = 0;
     this.comboTimer = 0;
     this.invulnTimer = 0;
     this.flashTimer = 0;
+    this.shockTimer = 0;
     this.dashTimer = 0;
     this.special1Cooldown = 0;
     this.parryGraceTimer = 0;
@@ -172,6 +174,7 @@ export class Fighter {
     this.stateTimer = 0;
     this.moveHasHit = false;
     this.moveSpawnedProj = false;
+    this.movePlayedElectric = false;
     this.moveHasSlammed = false;
     this.setAnim(moveKey, true);
     if (moveKey === 'special2') {
@@ -556,8 +559,14 @@ export class Fighter {
       this.setAnim(isCrouching ? 'crouch' : 'retreat');
       this.addPower(6);
       if (attacker) attacker.addPower((move.powerGain || 10) * 0.4);
-      engine.audio.block();
-      engine.spawnSparks(this.x + this.facing * 26, this.y - 95, '#93c5fd', 10, true);
+      if (move.electricShock) {
+        engine.audio.electricShock?.();
+        engine.spawnSparks(this.x + this.facing * 24, this.y - 95, '#38bdf8', 16, false);
+        engine.spawnSparks(this.x + this.facing * 24, this.y - 95, '#fde047', 10, true);
+      } else {
+        engine.audio.block();
+        engine.spawnSparks(this.x + this.facing * 26, this.y - 95, '#93c5fd', 10, true);
+      }
       engine.spawnFloatingText(this.x, this.y - 145, chip > 0 ? `DEFESA -${chip}` : 'DEFESA!', '#93c5fd');
       engine.hitStop = 0.04;
 
@@ -661,6 +670,12 @@ export class Fighter {
 
     const sparkColor = move.fxColor || (isHeavy ? '#fbbf24' : '#ffffff');
     engine.spawnSparks(this.x - atkFacing * 18, this.y - 95, sparkColor, isHeavy ? 18 : 10, false);
+    if (move.electricShock) {
+      this.shockTimer = 0.85;
+      engine.audio.electricShock?.();
+      engine.spawnSparks(this.x, this.y - 92, '#38bdf8', 22, false);
+      engine.spawnSparks(this.x, this.y - 92, '#fde047', 16, true);
+    }
     engine.spawnHitSplashes(this.x - atkFacing * 10, this.y - 114, atkFacing, scaledDamage);
 
     if (this.hp <= 0) {
@@ -721,6 +736,7 @@ export class Fighter {
     }
     if (this.rollCooldown > 0) this.rollCooldown = Math.max(0, this.rollCooldown - dt);
     if (this.flashTimer > 0) this.flashTimer -= dt;
+    if (this.shockTimer > 0) this.shockTimer = Math.max(0, this.shockTimer - dt);
     if (this.special1Cooldown > 0) this.special1Cooldown = Math.max(0, this.special1Cooldown - dt);
     if (this.parryGraceTimer > 0) this.parryGraceTimer -= dt;
     if (this.powerUpTimer > 0) this.powerUpTimer = Math.max(0, this.powerUpTimer - dt);
@@ -852,6 +868,14 @@ export class Fighter {
       if (m.projectile && !this.moveSpawnedProj && this.stateTimer >= m.startup) {
         this.moveSpawnedProj = true;
         engine.spawnProjectile(this, m.projectile);
+      }
+
+      // Electric beam discharge audio + muzzle sparks on activation
+      if (m.electricBeam && !this.movePlayedElectric && this.stateTimer >= m.startup) {
+        this.movePlayedElectric = true;
+        engine.audio.electricShock?.();
+        engine.spawnSparks(this.x + this.facing * 72, this.y - 92, '#38bdf8', 18, false);
+        engine.spawnSparks(this.x + this.facing * 72, this.y - 92, '#fde047', 12, true);
       }
 
       // Friction during recovery (or after bounce)
@@ -1211,11 +1235,23 @@ export class Fighter {
     if (!frame) return;
 
     ctx.save();
-    ctx.translate(this.x, floorY + this.y);
+    const isShocked = this.shockTimer > 0 && this.state !== 'ko';
+    const shockJx = isShocked ? (Math.random() - 0.5) * 10 : 0;
+    const shockJy = isShocked ? (Math.random() - 0.5) * 7 : 0;
+    ctx.translate(this.x + shockJx, floorY + this.y + shockJy);
     ctx.scale(this.facing * scale, scale);
     ctx.imageSmoothingEnabled = false;
 
-    if (this.flashTimer > 0) {
+    if (isShocked) {
+      const flick = Math.floor(performance.now() / 42) % 3;
+      if (flick === 0) {
+        ctx.filter = 'brightness(2.5) saturate(0.2) drop-shadow(0 0 6px #38bdf8)';
+      } else if (flick === 1) {
+        ctx.filter = 'brightness(1.4) hue-rotate(175deg) saturate(3.2) contrast(1.4)';
+      } else {
+        ctx.filter = 'brightness(1.8) saturate(1.8) drop-shadow(0 0 5px #fde047)';
+      }
+    } else if (this.flashTimer > 0) {
       ctx.filter = 'brightness(2.2) saturate(0.4)';
     } else if (this.invulnTimer > 0 && this.state !== 'attack' && Math.floor(performance.now() / 55) % 2 === 0) {
       ctx.globalAlpha = 0.58;
@@ -1228,54 +1264,166 @@ export class Fighter {
     );
     ctx.restore();
 
-    // Attack VFX overlays (punch smear arc, ground stomp wave, rolling spin ring)
-    if (this.state === 'attack' && this.currentMove) {
-      const m = this.currentMove;
-      if (this.stateTimer >= m.startup && this.stateTimer <= m.startup + m.active) {
-        const prog = (this.stateTimer - m.startup) / Math.max(0.01, m.active);
-        const col = m.fxColor || this.config.accent;
-        ctx.save();
-        if (m.swingArc) {
-          ctx.translate(this.x + this.facing * 52, floorY + this.y - 86);
-          ctx.scale(this.facing, 1);
-          ctx.strokeStyle = col;
-          ctx.globalAlpha = 0.85 * (1 - prog * 0.5);
-          ctx.lineWidth = 7 * (1 - prog * 0.4);
-          ctx.beginPath();
-          ctx.arc(0, 0, 34 + prog * 18, -0.9, 0.85);
-          ctx.stroke();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(4, 0, 28 + prog * 16, -0.7, 0.7);
-          ctx.stroke();
+    // Electrocution arcs crackling around shocked fighter!
+    if (this.shockTimer > 0) {
+      ctx.save();
+      const cx = this.x;
+      const cy = floorY + this.y - 86;
+      const alpha = Math.min(1, this.shockTimer * 2.2);
+      ctx.globalAlpha = alpha;
+      for (let b = 0; b < 4; b++) {
+        const ang0 = (b / 4) * Math.PI * 2 + performance.now() * 0.025;
+        let px = cx + Math.cos(ang0) * (18 + Math.random() * 24);
+        let py = cy + Math.sin(ang0) * (34 + Math.random() * 44);
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        for (let s = 1; s <= 4; s++) {
+          const a = ang0 + s * 0.75 + (Math.random() - 0.5) * 0.6;
+          px = cx + Math.cos(a) * (20 + Math.random() * 34);
+          py = cy + Math.sin(a) * (36 + Math.random() * 48);
+          ctx.lineTo(px, py);
         }
-        if (m.groundWave && this.grounded) {
-          const r = 36 + prog * 88;
-          ctx.strokeStyle = col;
-          ctx.globalAlpha = 0.9 * (1 - prog);
-          ctx.lineWidth = 5;
-          ctx.beginPath();
-          ctx.ellipse(this.x + this.facing * 24, floorY - 2, r, 14, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        if (m.bounceOnHit) {
-          ctx.translate(this.x, floorY + this.y - 56);
-          ctx.strokeStyle = col;
-          ctx.globalAlpha = 0.7;
-          ctx.lineWidth = 4;
-          const rot = this.stateTimer * 24;
-          ctx.beginPath();
-          ctx.arc(0, 0, 56, rot, rot + Math.PI * 1.25);
-          ctx.stroke();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, 48, rot + Math.PI, rot + Math.PI * 2.1);
-          ctx.stroke();
-        }
-        ctx.restore();
+        ctx.strokeStyle = b % 2 === 0 ? '#38bdf8' : '#fde047';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
       }
+      ctx.restore();
+    }
+
+    // Attack VFX overlays (punch smear arc, ground stomp wave, rolling spin ring, electric beam)
+    const activeMove = (this.state === 'attack' && this.currentMove)
+      ? this.currentMove
+      : (this._netElectricBeam ? this.config.moves?.super : null);
+    const inActiveVfx = Boolean(
+      (this.state === 'attack' && this.currentMove && this.stateTimer >= this.currentMove.startup && this.stateTimer <= this.currentMove.startup + this.currentMove.active)
+      || this._netElectricBeam
+    );
+    if (activeMove && inActiveVfx) {
+      const m = activeMove;
+      const prog = (this.currentMove && this.state === 'attack')
+        ? (this.stateTimer - m.startup) / Math.max(0.01, m.active)
+        : 0.45;
+      const col = m.fxColor || this.config.accent;
+      ctx.save();
+      if (m.swingArc) {
+        ctx.translate(this.x + this.facing * 52, floorY + this.y - 86);
+        ctx.scale(this.facing, 1);
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = 0.85 * (1 - prog * 0.5);
+        ctx.lineWidth = 7 * (1 - prog * 0.4);
+        ctx.beginPath();
+        ctx.arc(0, 0, 34 + prog * 18, -0.9, 0.85);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(4, 0, 28 + prog * 16, -0.7, 0.7);
+        ctx.stroke();
+      }
+      if (m.groundWave && this.grounded) {
+        const r = 36 + prog * 88;
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = 0.9 * (1 - prog);
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.ellipse(this.x + this.facing * 24, floorY - 2, r, 14, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (m.bounceOnHit) {
+        ctx.translate(this.x, floorY + this.y - 56);
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = 0.7;
+        ctx.lineWidth = 4;
+        const rot = this.stateTimer * 24;
+        ctx.beginPath();
+        ctx.arc(0, 0, 56, rot, rot + Math.PI * 1.25);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 48, rot + Math.PI, rot + Math.PI * 2.1);
+        ctx.stroke();
+      }
+      if (m.electricBeam) {
+        const startX = this.x + this.facing * 72;
+        const beamLen = (m.range || 350) - 24;
+        const endX = startX + this.facing * beamLen;
+        const beamY = floorY + this.y - 96;
+        const fade = Math.min(1, (1 - prog) * 3.2 + 0.35);
+        ctx.globalAlpha = fade;
+
+        // Soft glowing plasma core along the discharge
+        const grad = ctx.createLinearGradient(startX, beamY, endX, beamY);
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
+        grad.addColorStop(0.55, 'rgba(253, 224, 71, 0.36)');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse((startX + endX) * 0.5, beamY, Math.abs(beamLen) * 0.52, 42 + Math.random() * 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 4 crackling high-voltage jagged lightning bolts
+        const segs = 11;
+        for (let b = 0; b < 4; b++) {
+          ctx.beginPath();
+          ctx.moveTo(startX, beamY + (b - 1.5) * 9);
+          for (let s = 1; s <= segs; s++) {
+            const t = s / segs;
+            const bx = startX + (endX - startX) * t;
+            const spread = Math.sin(t * Math.PI) * (34 + b * 6);
+            const by = beamY + (Math.random() - 0.5) * 2 * spread;
+            ctx.lineTo(bx, by);
+          }
+          ctx.shadowColor = b % 2 === 0 ? '#38bdf8' : '#fde047';
+          ctx.shadowBlur = 16;
+          ctx.strokeStyle = b % 2 === 0 ? '#38bdf8' : '#fde047';
+          ctx.lineWidth = b === 0 ? 6.5 : 4.2;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = b === 0 ? 2.6 : 1.5;
+          ctx.stroke();
+        }
+
+        // Trembling electric move name inside the lightning beam ("VAI UMA CHUPETA?")
+        const label = m.shockText || m.name;
+        if (label) {
+          const midX = (startX + endX) * 0.5;
+          const midY = beamY - 2;
+          ctx.font = 'italic 900 22px Impact, "Arial Black", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const chars = Array.from(label);
+          const widths = chars.map((ch) => ctx.measureText(ch).width);
+          const totalW = widths.reduce((a, b) => a + b, 0);
+          let cursorX = midX - totalW * 0.5;
+          for (let i = 0; i < chars.length; i++) {
+            const ch = chars[i];
+            const cw = widths[i];
+            const jx = (Math.random() - 0.5) * 5.5;
+            const jy = (Math.random() - 0.5) * 7.5;
+            const rot = (Math.random() - 0.5) * 0.22;
+            ctx.save();
+            ctx.translate(cursorX + cw * 0.5 + jx, midY + jy);
+            ctx.rotate(rot);
+            ctx.shadowColor = i % 2 === 0 ? '#38bdf8' : '#fde047';
+            ctx.shadowBlur = 14;
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = '#082f49';
+            ctx.strokeText(ch, 0, 0);
+            ctx.fillStyle = (Math.floor(performance.now() / 45) + i) % 3 === 0 ? '#ffffff' : '#fde047';
+            ctx.fillText(ch, 0, 0);
+            ctx.restore();
+            cursorX += cw;
+          }
+        }
+      }
+      ctx.restore();
     }
 
     // P1 / P2 subtle foot indicator

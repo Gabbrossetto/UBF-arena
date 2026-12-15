@@ -229,4 +229,15 @@ export class ArcadeAudio {
     this._tone(1320, 380, 0.32, 'triangle', 0.16, 0.04);
     this._tone(95, 24, 0.65, 'sawtooth', 0.22, 0.16);
   }
+  electricShock() {
+    // High-voltage arcade electrocution buzz + crackling arc bursts
+    this._noise(0.12, 0.22, 3400);
+    this._tone(120, 95, 0.42, 'sawtooth', 0.16, 0);
+    this._tone(60, 54, 0.46, 'square', 0.14, 0.01);
+    for (let i = 0; i < 6; i++) {
+      const t = i * 0.065;
+      this._tone(1600 + (i % 2) * 750, 420 + (i % 3) * 260, 0.048, 'square', 0.11, t);
+      this._noise(0.045, 0.16, 4200 - i * 280);
+    }
+  }
 }

@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=61';
-import { getFighterClass } from './roster.js?v=61';
+import { Fighter } from './fighter.js?v=63';
+import { getFighterClass } from './roster.js?v=63';
 import { FighterAI } from './ai.js?v=57';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -160,7 +160,7 @@ export class GameEngine {
       const SYNC_SFX = new Set([
         'hitLight', 'hitHeavy', 'block', 'parry', 'whoosh', 'special', 'superFlash',
         'ko', 'visceralExplosion', 'win', 'roundStart', 'dash', 'jump',
-        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'superClashFinish',
+        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'superClashFinish', 'electricShock',
       ]);
       this.audio = new Proxy(this._rawAudio, {
         get: (target, prop) => {
@@ -935,6 +935,8 @@ export class GameEngine {
       at: Math.round(f.animTime * 100) / 100,
       fl: f.flashTimer > 0 ? 1 : 0,
       iv: (f.invulnTimer > 0 && f.state !== 'attack') ? 1 : 0,
+      shk: f.shockTimer > 0 ? Math.round(f.shockTimer * 10) / 10 : 0,
+      eb: (f.state === 'attack' && f.currentMove && f.currentMove.electricBeam && f.stateTimer >= f.currentMove.startup && f.stateTimer <= f.currentMove.startup + f.currentMove.active) ? 1 : 0,
       pu: Math.round(f.powerUpTimer * 10) / 10,
       mm: Math.round(f.maxModeTimer * 10) / 10,
       gm: Math.round(f.guardMeter),
@@ -956,6 +958,8 @@ export class GameEngine {
     f.animTime = d.at;
     f.flashTimer = d.fl ? 0.1 : 0;
     f.invulnTimer = d.iv ? 0.1 : 0;
+    f.shockTimer = d.shk || 0;
+    f._netElectricBeam = Boolean(d.eb);
     f.powerUpTimer = d.pu;
     f.maxModeTimer = d.mm;
     f.guardMeter = d.gm;
