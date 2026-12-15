@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=80';
-import { getFighterClass } from './roster.js?v=73';
+import { Fighter } from './fighter.js?v=81';
+import { getFighterClass } from './roster.js?v=81';
 import { FighterAI } from './ai.js?v=80';
 import { STAGES, drawStageBackground } from './stage.js';
 
@@ -343,6 +343,8 @@ export class GameEngine {
         frameKey,
         spec,
         life: spec.boomerang ? 3.0 : 2.2,
+        traveled: 0,
+        alpha: 1,
         returning: false,
         hasConnected: false,
         hitDone: false,
@@ -652,7 +654,7 @@ export class GameEngine {
       this.dramaticFocusY = Math.max(180, Math.min(this.height - 120, this.stage.floorY + Math.min(winner.y, loser.y) - 92));
     }
 
-    if (isSuperKO && this.brutalEnabled) {
+    if (isSuperKO && this.brutalEnabled && !loser.config.koWalkOff) {
       loser.exploded = true;
       this.hitStop = 0.28;
       this.shake = 28;
@@ -993,6 +995,7 @@ export class GameEngine {
       fa: (f.state === 'attack' && f.currentMove && f.currentMove.freezeAura && f.stateTimer >= f.currentMove.startup && f.stateTimer <= f.currentMove.startup + f.currentMove.active)
         ? Math.round(((f.stateTimer - f.currentMove.startup) / Math.max(0.01, f.currentMove.active)) * 100) / 100
         : -1,
+      ot: (f.state === 'attack' && f.currentMove && f.currentMove.overheadText && f.stateTimer >= f.currentMove.startup && f.stateTimer <= f.currentMove.startup + f.currentMove.active) ? 1 : 0,
       pu: Math.round(f.powerUpTimer * 10) / 10,
       mm: Math.round(f.maxModeTimer * 10) / 10,
       gm: Math.round(f.guardMeter),
@@ -1019,6 +1022,7 @@ export class GameEngine {
     f._netElectricBeam = Boolean(d.eb);
     f.freezeTimer = d.frz || 0;
     f._netFreezeAuraProg = (typeof d.fa === 'number' && d.fa >= 0) ? d.fa : -1;
+    f._netOverheadText = Boolean(d.ot);
     f.powerUpTimer = d.pu;
     f.maxModeTimer = d.mm;
     f.guardMeter = d.gm;
@@ -1638,10 +1642,22 @@ export class GameEngine {
           p.vy = (dy / dist) * retSpeed;
         }
       }
-      p.x += p.vx * dt;
+      const stepX = p.vx * dt;
+      p.x += stepX;
+      p.traveled = (p.traveled || 0) + Math.abs(stepX);
       if (p.vy) p.y += p.vy * dt;
       if (p.spec.spin) p.angle = (p.angle || 0) + p.spec.spin * dt;
       p.life -= dt;
+      if (p.spec.fadeOut && p.spec.maxRange) {
+        const fadeR = p.spec.fadeRange || 100;
+        const rem = p.spec.maxRange - p.traveled;
+        if (rem <= 0) {
+          this.projectiles.splice(i, 1);
+          continue;
+        }
+        p.alpha = rem < fadeR ? Math.max(0, rem / fadeR) : 1;
+        if (p.alpha < 0.25) p.hitDone = true;
+      }
 
       if (p.spec.shape === 'exhaust_cloud' && Math.random() < 0.7) {
         this.particles.push({
@@ -1899,6 +1915,9 @@ export class GameEngine {
         ctx.arc(16, -2, 16, -1.2, 1.4);
         ctx.stroke();
       } else {
+        if (typeof p.alpha === 'number' && p.alpha < 1) {
+          ctx.globalAlpha *= Math.max(0, p.alpha);
+        }
         if (p.spec.spin) {
           ctx.rotate(p.facing * (p.angle || 0));
         }

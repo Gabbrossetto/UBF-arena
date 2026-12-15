@@ -313,20 +313,21 @@ const RAW_ROSTER = [
   {
     id: 'kadu',
     name: 'CARL BIGHOUSE',
-    subtitle: 'Fúria do Estresse',
+    subtitle: 'Fúria Conjugal',
     weightClass: 'medium',
     accent: '#ef4444',
     accentDark: '#7f1d1d',
     scale: 2.25,
     archetype: 'brawler',
+    koWalkOff: true,
     moves: {
-      light:    { name: 'Soco Impaciente',     chip: 0,  startup: 0.06, active: 0.10, recovery: 0.13, range: 100, height: 72, knockback: 130, hitstun: 0.22, powerGain: 10, type: 'mid' },
-      heavy:    { name: 'Soco Estressado',     chip: 5,  startup: 0.12, active: 0.15, recovery: 0.21, range: 126, height: 78, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 100 },
-      kick:     { name: 'Cruzado Nervoso',     baseDamage: 66, chip: 4, startup: 0.09, active: 0.14, recovery: 0.18, range: 120, height: 84, knockback: 195, hitstun: 0.28, powerGain: 14, type: 'mid', fxColor: '#ef4444' },
-      jump_kick:{ name: 'Voadora do Surto',    chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 100, height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Xingo Explosivo',     baseDamage: 105, chip: 18, startup: 0.17, active: 0.18, recovery: 0.30, range: 90,  height: 75, knockback: 255, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#ef4444', projectile: { anim: 'projectile', speed: 590, w: 112, h: 32, spawnY: -122, scale: 1.35, chip: 18, knockback: 255, color: '#ef4444' } },
-      special2: { name: 'Uppercut Preocupado', baseDamage: 115, chip: 16, startup: 0.08, active: 0.22, recovery: 0.36, range: 118, height: 170, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#f87171', dashX: 140, dashY: -400 },
-      super:    { name: 'SURTO TOTAL',         baseDamage: 245, chip: 40, startup: 0.18, active: 0.46, recovery: 0.38, range: 230, height: 135, knockback: 440, launchY: -410, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#ef4444', sustainDashX: 400, dashY: -360, groundWave: true, slamOnLand: true },
+      light:    { name: 'Tapão da Doutora',    chip: 0,  startup: 0.06, active: 0.11, recovery: 0.13, range: 112, height: 82, hitboxOffsetX: 6,   hitboxOffsetY: 56, knockback: 135, hitstun: 0.22, powerGain: 10, type: 'mid', fxColor: '#fca5a5' },
+      heavy:    { name: 'Chute Bêbado',        chip: 5,  startup: 0.12, active: 0.16, recovery: 0.21, range: 128, height: 92, hitboxOffsetX: 10,  hitboxOffsetY: 42, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 90, fxColor: '#f87171' },
+      kick:     { name: 'Chute da Esposa',     baseDamage: 66, chip: 4, startup: 0.09, active: 0.15, recovery: 0.18, range: 138, height: 94, hitboxOffsetX: 14, hitboxOffsetY: 48, knockback: 205, hitstun: 0.28, powerGain: 14, type: 'mid', fxColor: '#ef4444' },
+      jump_kick:{ name: 'Voadora Conjugal',    chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 106, height: 78, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
+      special1: { name: 'Xingo Explosivo',     baseDamage: 105, chip: 18, startup: 0.17, active: 0.16, recovery: 0.30, cooldown: 1.55, range: 90,  height: 75, knockback: 255, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#ef4444', projectile: { anim: 'projectile', fadeOut: true, maxRange: 340, fadeRange: 105, speed: 540, w: 74, h: 32, spawnY: -122, scale: 1.35, chip: 18, knockback: 255, color: '#ef4444' } },
+      special2: { name: 'Gancho da Lata',      baseDamage: 115, chip: 16, startup: 0.08, active: 0.22, recovery: 0.36, range: 118, height: 170, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#f87171', dashX: 140, dashY: -400 },
+      super:    { name: 'VAI EMBORA DAQUI',    baseDamage: 245, chip: 40, startup: 0.18, active: 0.56, recovery: 0.36, range: 190, height: 128, hitboxOffsetX: -30, hitboxOffsetY: 16, knockback: 460, launchY: -410, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#ef4444', sustainDashX: 520, overheadText: 'VAI EMBORA DAQUI!' },
     }
   }
 ];

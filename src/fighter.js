@@ -57,6 +57,8 @@ export class Fighter {
     this.shockTimer = 0;
     this.freezeTimer = 0;
     this._netFreezeAuraProg = -1;
+    this._netOverheadText = false;
+    this.koWalkDir = 0;
     this.maxSubCharges = 3;
     this.subCharges = 3.0;
     this.subCooldown = 0;
@@ -720,8 +722,17 @@ export class Fighter {
         engine.spawnSparks(this.x, this.y - 86, '#ffffff', 16, true);
       }
       this.state = 'ko';
-      this.vy = -340;
-      this.vx = atkFacing * 260;
+      this.stateTimer = 0;
+      if (this.config.koWalkOff) {
+        this.y = 0;
+        this.vy = 0;
+        this.vx = 0;
+        this.koWalkDir = (attacker && attacker.x >= this.x) ? -1 : 1;
+        this.facing = this.koWalkDir;
+      } else {
+        this.vy = -340;
+        this.vx = atkFacing * 260;
+      }
       this.setAnim('ko', true);
       engine.onKO(attacker, this, move.type === 'super');
     } else if (move.freezeDuration) {
@@ -889,7 +900,27 @@ export class Fighter {
 
     // State machine
     if (this.state === 'ko' || this.state === 'win') {
-      this.vx *= Math.pow(0.05, dt);
+      if (this.state === 'ko' && this.config.koWalkOff) {
+        this.stateTimer += dt;
+        const dir = this.koWalkDir || this.facing || -1;
+        this.facing = dir;
+        if (this.stateTimer >= 0.55) {
+          this.vx = dir * 245;
+          // Loop the ear-drag walking frames (frames 7..11 at 8fps) as she carries him off-screen!
+          const koAnim = this.spriteData.animations.ko;
+          if (koAnim && koAnim.frames.length >= 12) {
+            const loopStart = 7 / (koAnim.fps || 8);
+            const loopEnd = 12 / (koAnim.fps || 8);
+            if (this.animTime >= loopEnd) {
+              this.animTime = loopStart + ((this.animTime - loopStart) % (loopEnd - loopStart));
+            }
+          }
+        } else {
+          this.vx = 0;
+        }
+      } else {
+        this.vx *= Math.pow(0.05, dt);
+      }
     } else if (this.state === 'hit' || this.state === 'block') {
       this.stateTimer -= dt;
       // Guard Cancel (CD Blowback) while blocking!
@@ -1203,10 +1234,10 @@ export class Fighter {
       }
     }
 
-    // Arena walls + Wall Bounce!
+    // Arena walls + Wall Bounce! (Skip wall clamp during Kadu's KO ear-drag off-screen exit)
     const leftWall = 70;
     const rightWall = engine.stageWidth - 70;
-    if (this.x <= leftWall || this.x >= rightWall) {
+    if (!(this.state === 'ko' && this.config.koWalkOff) && (this.x <= leftWall || this.x >= rightWall)) {
       const hitLeft = this.x <= leftWall;
       this.x = hitLeft ? leftWall : rightWall;
       if (this.state === 'hit' && this.canWallBounce && !this.wallBounced && Math.abs(this.vx) >= 195) {
@@ -1457,15 +1488,16 @@ export class Fighter {
       ctx.restore();
     }
 
-    // Attack VFX overlays (punch smear arc, ground stomp wave, rolling spin ring, electric beam, freeze aura)
+    // Attack VFX overlays (punch smear arc, ground stomp wave, rolling spin ring, electric beam, freeze aura, overhead text)
     const hasNetFreezeAura = typeof this._netFreezeAuraProg === 'number' && this._netFreezeAuraProg >= 0;
     const activeMove = (this.state === 'attack' && this.currentMove)
       ? this.currentMove
-      : ((this._netElectricBeam || hasNetFreezeAura) ? this.config.moves?.super : null);
+      : ((this._netElectricBeam || hasNetFreezeAura || this._netOverheadText) ? this.config.moves?.super : null);
     const inActiveVfx = Boolean(
       (this.state === 'attack' && this.currentMove && this.stateTimer >= this.currentMove.startup && this.stateTimer <= this.currentMove.startup + this.currentMove.active)
       || this._netElectricBeam
       || hasNetFreezeAura
+      || this._netOverheadText
     );
     if (activeMove && inActiveVfx) {
       const m = activeMove;
@@ -1689,6 +1721,53 @@ export class Fighter {
             }
           });
         }
+      }
+      if (m.overheadText) {
+        const cx = this.x;
+        const words = m.overheadText.trim().split(/\s+/);
+        const lines = words.length >= 3
+          ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')]
+          : [m.overheadText];
+        const baseTextY = Math.max(92, floorY + this.y - 252);
+        const lineGap = 32;
+        const letterGap = 4.2;
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        lines.forEach((line, li) => {
+          const fontSize = li === 0 ? 25 : 29;
+          ctx.font = `italic 900 ${fontSize}px "Arial Black", Impact, sans-serif`;
+          const chars = Array.from(line);
+          const widths = chars.map((ch) => (ch === ' ' ? fontSize * 0.42 : ctx.measureText(ch).width + letterGap));
+          const totalW = widths.reduce((a, b) => a + b, 0) - letterGap;
+          const lineY = baseTextY + li * lineGap;
+          let cursorX = cx - totalW * 0.5;
+
+          for (let i = 0; i < chars.length; i++) {
+            const ch = chars[i];
+            const cw = widths[i];
+            if (ch !== ' ') {
+              const jx = (Math.random() - 0.5) * 3.4;
+              const jy = (Math.random() - 0.5) * 5.8;
+              const rot = (Math.random() - 0.5) * 0.13;
+              ctx.save();
+              ctx.translate(cursorX + (cw - letterGap) * 0.5 + jx, lineY + jy);
+              ctx.rotate(rot);
+              ctx.lineJoin = 'round';
+              ctx.shadowColor = '#ef4444';
+              ctx.shadowBlur = 14;
+              ctx.lineWidth = 6;
+              ctx.strokeStyle = '#3b0707';
+              ctx.strokeText(ch, 0, 0);
+              ctx.shadowBlur = 0;
+              ctx.fillStyle = (Math.floor(performance.now() / 55) + i + li) % 3 === 0 ? '#ffffff' : '#fde047';
+              ctx.fillText(ch, 0, 0);
+              ctx.restore();
+            }
+            cursorX += cw;
+          }
+        });
       }
       ctx.restore();
     }
