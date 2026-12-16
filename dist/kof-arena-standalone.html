@@ -3586,16 +3586,18 @@ body {
 }
 
 /* ============================================================
-   SCREEN RESIZE BUTTON & FLOATING TOOLBAR (PC + MOBILE)
+   SCREEN RESIZE BUTTON, CRT SHADER & ZERO-SCROLL FIT (v=87)
    ============================================================ */
-#btn-resize {
-  font-size: 11px;
-  padding: 5px 8px;
+#btn-resize,
+#btn-crt {
+  font-size: 12px;
+  padding: 5px 9px;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-#btn-resize.active-toggle {
+#btn-resize.active-toggle,
+#btn-crt.active-toggle {
   border-color: var(--gold);
   color: var(--gold);
   background: rgba(245, 185, 34, 0.14);
@@ -3653,35 +3655,281 @@ body {
   font-size: 11px !important;
 }
 
-body.has-custom-size {
+/* Lock outer viewport to zero scrollbars on PC & Mobile */
+html,
+body {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+body {
   justify-content: center;
   align-items: center;
   background: radial-gradient(circle at 50% 0%, #1c2230 0%, #05070c 75%);
 }
 
-body.has-custom-size .cabinet-shell {
+.cabinet-shell {
   width: calc(var(--app-scale, 1) * 100vw);
+  width: calc(var(--app-scale, 1) * 100dvw);
   height: calc(var(--app-scale, 1) * 100dvh);
-  min-height: calc(var(--app-scale, 1) * 100dvh);
+  min-height: 0;
   max-height: calc(var(--app-scale, 1) * 100dvh);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+body.has-custom-size .cabinet-shell {
   border: 1px solid rgba(245, 185, 34, 0.35);
   border-radius: 10px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
-  overflow: auto;
 }
 
-body.in-arena.has-custom-size .cabinet-shell,
-body.in-arena.has-custom-size .stage-frame,
-body.in-arena.has-custom-size .arena-screen,
-body.in-arena.has-custom-size .arena-canvas-wrap {
-  height: calc(var(--app-scale, 1) * 100dvh);
-  min-height: calc(var(--app-scale, 1) * 100dvh);
-  max-height: calc(var(--app-scale, 1) * 100dvh);
+.top-bar {
+  flex-shrink: 0;
 }
 
+.controls-strip {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  font-size: 11px;
+}
+
+/* Hide footer strip during combat so the arena canvas fills 100% of available height */
+body.in-arena .controls-strip {
+  display: none;
+}
+
+.stage-frame {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.intro-screen,
+.menu-screen,
+.story-intro-screen,
+.select-screen,
+.tower-screen,
+.arena-screen {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Arena 16:9 container-query stage box: guarantees zero clipping & exact CRT overlay alignment */
+.arena-screen {
+  display: flex;
+  flex-direction: column;
+}
+
+.arena-canvas-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  overflow: hidden;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #05070c;
+}
+
+.canvas-stage-box {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  width: min(100%, calc(100% * 16 / 9));
+  width: min(100cqi, calc(100cqb * 16 / 9));
+  height: min(100cqb, calc(100cqi * 9 / 16));
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  background: #05070c;
+}
+
+.canvas-stage-box #game-canvas {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  display: block;
+  object-fit: fill;
+}
+
+/* ============================================================
+   CRT / ARCADE SHADER OVERLAY
+   ============================================================ */
+.crt-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+body.crt-arcade .canvas-stage-box {
+  border-radius: 6px;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55);
+}
+
+body.crt-arcade #game-canvas {
+  image-rendering: pixelated;
+  filter: contrast(1.07) saturate(1.13) brightness(1.03);
+}
+
+body.crt-arcade .crt-overlay {
+  background:
+    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.44) 100%),
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 0, 0, 0.27) 2px,
+      rgba(0, 0, 0, 0.27) 4px
+    ),
+    repeating-linear-gradient(
+      to right,
+      rgba(255, 45, 45, 0.04) 0px,
+      rgba(255, 45, 45, 0.04) 1px,
+      rgba(45, 255, 45, 0.04) 1px,
+      rgba(45, 255, 45, 0.04) 2px,
+      rgba(60, 130, 255, 0.04) 2px,
+      rgba(60, 130, 255, 0.04) 3px
+    );
+  box-shadow:
+    inset 0 0 36px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+body.crt-soft .canvas-stage-box {
+  border-radius: 4px;
+}
+
+body.crt-soft #game-canvas {
+  image-rendering: pixelated;
+  filter: contrast(1.04) saturate(1.06) brightness(1.01);
+}
+
+body.crt-soft .crt-overlay {
+  background:
+    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 68%, rgba(0, 0, 0, 0.24) 100%),
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 0, 0, 0.13) 2px,
+      rgba(0, 0, 0, 0.13) 4px
+    );
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.28);
+}
+
+body.crt-off #game-canvas {
+  image-rendering: auto;
+  filter: none;
+}
+
+body.crt-off .crt-overlay {
+  display: none;
+}
+
+/* ============================================================
+   LARGER, MORE VISIBLE BUTTONS ON SELECT SCREEN & TOP BAR (PC)
+   ============================================================ */
+.stone-img-btn img {
+  height: clamp(28px, 3.6dvh, 38px);
+}
+
+.select-screen {
+  padding: clamp(8px, 1.2dvh, 14px) clamp(12px, 1.8vw, 22px);
+  gap: clamp(6px, 1dvh, 12px);
+  justify-content: space-between;
+}
+
+.select-header {
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.select-header .stone-img-btn img {
+  height: clamp(32px, 4.1dvh, 42px);
+}
+
+.mode-group.stone-group {
+  padding: 4px 6px;
+  gap: 5px;
+}
+
+.stone-seg img {
+  height: clamp(31px, 4.0dvh, 40px);
+}
+
+.stone-seg.stage-mini img {
+  height: clamp(27px, 3.5dvh, 35px);
+}
+
+.stage-label-badge img {
+  height: clamp(29px, 3.7dvh, 37px);
+}
+
+.stone-seg:not(.active) {
+  opacity: 0.86;
+  filter: brightness(0.92) saturate(0.92);
+}
+
+.stone-target img {
+  height: clamp(34px, 4.4dvh, 46px);
+}
+
+.stone-target:not(.active-p1):not(.active-p2) {
+  opacity: 0.85;
+  filter: brightness(0.92);
+}
+
+.stone-filter-btn img {
+  height: clamp(32px, 4.1dvh, 42px);
+}
+
+.stone-filter-btn:not(.active) {
+  opacity: 0.86;
+  filter: brightness(0.92);
+}
+
+.fight-cta.stone-cta img {
+  height: clamp(50px, 6.8dvh, 72px);
+}
+
+/* ============================================================
+   MOBILE PORTRAIT ZERO-SCROLL FIT
+   ============================================================ */
 @media (max-width: 760px) {
+  .top-bar {
+    flex-wrap: nowrap;
+    padding: 4px max(8px, env(safe-area-inset-right, 0px)) 4px max(8px, env(safe-area-inset-left, 0px));
+    gap: 6px;
+  }
+  .top-controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    min-width: 0;
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  .top-controls::-webkit-scrollbar {
+    display: none;
+  }
+  .stone-img-btn img {
+    height: 22px;
+  }
   .resize-bar {
-    top: 42px;
+    top: 40px;
     right: 6px;
     padding: 6px 8px;
     gap: 4px;
@@ -3689,9 +3937,335 @@ body.in-arena.has-custom-size .arena-canvas-wrap {
   .resize-slider {
     width: 82px;
   }
+  #btn-resize,
+  #btn-crt {
+    font-size: 11px;
+    padding: 4px 7px;
+  }
+
+  /* Portrait Arena: canvas box fits cleanly above touch controls with zero scroll */
+  body.in-arena .arena-canvas-wrap {
+    flex: 0 0 auto;
+    width: 100%;
+    height: min(44dvh, 56.25vw);
+    aspect-ratio: auto;
+  }
+
+  /* Portrait Select: compact vertical fit so all controls + LUTAR fit on screen */
+  .select-screen {
+    padding: 5px 8px 6px;
+    gap: 4px;
+    justify-content: space-between;
+  }
+  .select-header {
+    gap: 3px 4px;
+  }
+  .select-header .stone-img-btn img {
+    height: 22px;
+  }
+  .mode-group.stone-group {
+    padding: 2px 4px;
+    gap: 2px;
+  }
+  .stone-seg img {
+    height: 21px;
+  }
+  .stone-seg.stage-mini img {
+    height: 18px;
+  }
+  .stage-label-badge img {
+    height: 19px;
+  }
+  .matchup-preview {
+    gap: 6px;
+    margin: 0;
+  }
+  .fighter-preview {
+    min-height: 0;
+    padding: 5px 7px;
+    gap: 6px;
+  }
+  .preview-portrait {
+    width: 40px;
+    height: 40px;
+  }
+  .preview-name {
+    font-size: 13px;
+  }
+  .preview-sub,
+  .preview-moves {
+    display: none;
+  }
+  .pick-hint,
+  .class-info-banner {
+    display: none;
+  }
+  .pick-target-row {
+    gap: 8px;
+  }
+  .stone-target img {
+    height: 24px;
+  }
+  .stone-filter-btn img {
+    height: 22px;
+  }
+  .roster-bar {
+    gap: 4px;
+  }
+  .roster-card {
+    padding: 3px 2px;
+    gap: 2px;
+  }
+  .roster-card img {
+    width: 34px;
+    height: 34px;
+  }
+  .roster-name {
+    font-size: 8.5px;
+  }
+  .fight-cta.stone-cta img {
+    height: 40px;
+  }
+
+  /* Portrait Tower: fit cleanly without clipping */
+  .tower-screen {
+    padding: 6px 8px;
+  }
+  .tower-layout {
+    height: 100%;
+    gap: 6px;
+    align-content: space-between;
+  }
+  .tower-viewport {
+    width: min(240px, 68vw);
+    height: min(34dvh, 220px);
+  }
+  .tower-info-panel {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .tower-fighter-card img {
+    width: 52px;
+    height: 58px;
+  }
 }
 
+/* ============================================================
+   MOBILE LANDSCAPE ZERO-SCROLL FIT
+   ============================================================ */
+@media (max-height: 560px) {
+  body.in-arena .cabinet-shell,
+  body.in-arena .stage-frame,
+  body.in-arena .arena-screen,
+  body.in-arena .arena-canvas-wrap {
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+  }
 
+  body.in-arena .cabinet-shell {
+    height: calc(var(--app-scale, 1) * 100dvh);
+    max-height: calc(var(--app-scale, 1) * 100dvh);
+  }
+
+  .select-screen {
+    padding: 2px max(8px, env(safe-area-inset-right, 0px)) 3px max(8px, env(safe-area-inset-left, 0px));
+    gap: 2px;
+    justify-content: space-between;
+  }
+  .select-header {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  .select-header::-webkit-scrollbar {
+    display: none;
+  }
+  .select-header .mode-group.stone-group {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+  .select-header .stone-img-btn {
+    flex-shrink: 0;
+  }
+  .select-header .stone-img-btn img {
+    height: 20px;
+  }
+  .stone-seg img {
+    height: 20px;
+  }
+  .stone-seg.stage-mini img {
+    height: 17px;
+  }
+  .stage-label-badge img {
+    height: 18px;
+  }
+  .matchup-preview {
+    margin: 0;
+    gap: 6px;
+  }
+  .fighter-preview {
+    min-height: 0;
+    padding: 3px 7px;
+    gap: 6px;
+  }
+  .preview-portrait {
+    width: 34px;
+    height: 34px;
+  }
+  .preview-name {
+    font-size: 13px;
+  }
+  .preview-sub,
+  .preview-moves,
+  .pick-hint,
+  .class-info-banner {
+    display: none;
+  }
+  .roster-bar {
+    gap: 3px;
+  }
+  .pick-target-row,
+  .class-filter-row {
+    gap: 4px;
+  }
+  .stone-target img {
+    height: 21px;
+  }
+  .stone-filter-btn img {
+    height: 19px;
+  }
+  .roster-card {
+    padding: 2px;
+    gap: 1px;
+  }
+  .roster-card img {
+    width: 30px;
+    height: 30px;
+  }
+  .roster-name {
+    font-size: 8.5px;
+  }
+  .fight-cta.stone-cta img {
+    height: 32px;
+  }
+}
+
+/* ============================================================
+   UNIFIED SETTINGS MODAL & TOP-BAR CONFIG BUTTON
+   ============================================================ */
+.settings-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-color: rgba(245, 185, 34, 0.55);
+  color: #fde68a;
+  background: rgba(245, 185, 34, 0.12);
+  white-space: nowrap;
+}
+
+.settings-open-btn:hover {
+  background: rgba(245, 185, 34, 0.22);
+  border-color: var(--gold);
+}
+
+.settings-dialog {
+  width: min(560px, 94vw);
+  max-height: 88dvh;
+  overflow-y: auto;
+  border: 1.5px solid rgba(245, 185, 34, 0.45);
+}
+
+.settings-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-group {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-group h3 {
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.settings-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-label strong {
+  font-size: 13.5px;
+  color: var(--text-main);
+}
+
+.settings-label span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.settings-scale-controls,
+.settings-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.settings-dialog .stone-img-btn img {
+  height: 32px;
+}
+
+.settings-dialog .volume-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .settings-open-btn {
+    font-size: 11.5px;
+    padding: 4px 9px;
+  }
+  .settings-dialog {
+    padding: 14px;
+  }
+  .settings-group {
+    padding: 10px 12px;
+  }
+  .settings-dialog .stone-img-btn img {
+    height: 28px;
+  }
+}
 
 
 </style>
@@ -3706,33 +4280,11 @@ body.in-arena.has-custom-size .arena-canvas-wrap {
       </div>
       <div class="top-controls">
         <button id="btn-moves" class="arcade-btn ghost stone-img-btn" data-stone="golpes" type="button" aria-label="Golpes"><img src="assets/ui/btn_golpes.png?v=84" alt="Golpes" draggable="false" /></button>
-        <button id="btn-brutal" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="brutal_on" data-state-label="ON" type="button" title="Explosão visceral ao finalizar com SUPER" aria-label="Brutal: ON"><img src="assets/ui/btn_brutal_on.png?v=84" alt="Brutal: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
-        <button id="btn-bgm" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="musica_on" data-state-label="ON" type="button" aria-label="Música: ON"><img src="assets/ui/btn_musica_on.png?v=84" alt="Música: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
-        <button id="btn-mute" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="som_on" data-state-label="ON" type="button" aria-label="Som: ON"><img src="assets/ui/btn_som_on.png?v=84" alt="Som: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
-        <label class="volume-control" title="Volume geral">
-          <span class="vol-icon" id="vol-icon">🔊</span>
-          <input id="vol-slider" type="range" min="0" max="100" value="60" aria-label="Volume" />
-          <span class="vol-pct" id="vol-pct">60%</span>
-        </label>
-        <button id="btn-touch-toggle" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="touch_off" data-state-label="AUTO" type="button" title="Mostrar/ocultar controles virtuais na tela" aria-label="Touch: Auto"><img src="assets/ui/btn_touch_off.png?v=84" alt="Touch" draggable="false" /><span class="stone-state-pill">AUTO</span></button>
-        <button id="btn-touch-config" class="arcade-btn ghost stone-img-btn" data-stone="controles" type="button" title="Mover e redimensionar controles touch (pinça)" aria-label="Configurar posição e tamanho dos controles touch"><img src="assets/ui/btn_controles.png?v=84" alt="Controles" draggable="false" /></button>
-        <button id="btn-orientation" class="arcade-btn ghost hidden" type="button" title="Alternar orientação da tela no celular">Tela: Paisagem</button>
-        <button id="btn-resize" class="arcade-btn ghost" type="button" title="Redimensionar tamanho da tela (PC e Celular)" aria-label="Redimensionar tela">⤢ 100%</button>
-        <button id="btn-fullscreen" class="arcade-btn ghost" type="button" title="Tela cheia" aria-label="Tela cheia">⛶</button>
+        <button id="btn-settings" class="arcade-btn ghost settings-open-btn" type="button" title="Configurações de tela, filtro CRT, áudio e controles" aria-label="Configurações">⚙ Config</button>
         <button id="btn-install" class="arcade-btn primary hidden" type="button" title="Instalar UBF 98 como aplicativo">⬇ Instalar</button>
         <button id="btn-back" class="arcade-btn danger hidden" type="button">Seleção</button>
       </div>
     </header>
-
-    <div id="resize-bar" class="resize-bar hidden" role="dialog" aria-label="Redimensionar tamanho da tela">
-      <span class="resize-bar-title">⤢ Tamanho:</span>
-      <button id="btn-resize-down" class="arcade-btn ghost resize-step-btn" type="button" aria-label="Diminuir tela">−</button>
-      <input id="resize-slider" class="resize-slider" type="range" min="60" max="100" step="5" value="100" aria-label="Porcentagem do tamanho da tela" />
-      <button id="btn-resize-up" class="arcade-btn ghost resize-step-btn" type="button" aria-label="Aumentar tela">+</button>
-      <span id="resize-pct" class="resize-pct">100%</span>
-      <button id="btn-resize-reset" class="arcade-btn primary resize-reset-btn" type="button">Cheia</button>
-      <button id="btn-resize-close" class="arcade-btn ghost resize-close-btn" type="button" aria-label="Fechar">✕</button>
-    </div>
 
     <div id="rotate-banner" class="rotate-banner hidden" role="status">
       <span class="rotate-banner-text">📱 <b>Modo Paisagem</b> recomendado para jogar</span>
@@ -3902,7 +4454,10 @@ body.in-arena.has-custom-size .arena-canvas-wrap {
       <!-- GAMEPLAY CANVAS -->
       <section id="arena-screen" class="arena-screen hidden" aria-label="Arena de Luta">
         <div class="arena-canvas-wrap">
-          <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
+          <div class="canvas-stage-box" id="canvas-stage-box">
+            <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
+            <div class="crt-overlay" aria-hidden="true"></div>
+          </div>
           <div id="training-bar" class="training-bar hidden">
             <button id="btn-hitboxes" class="arcade-btn ghost" type="button">Hitboxes: OFF</button>
             <button id="btn-dummy" class="arcade-btn ghost" type="button">Boneco: Parado</button>
@@ -3993,6 +4548,95 @@ body.in-arena.has-custom-size .arena-canvas-wrap {
       </div>
     </footer>
   </div>
+
+  <!-- SETTINGS DIALOG -->
+  <dialog id="settings-dialog" class="moves-dialog settings-dialog" aria-label="Configurações">
+    <div class="dialog-head">
+      <h2>⚙ Configurações</h2>
+      <button id="btn-close-settings" class="arcade-btn ghost" type="button">Fechar</button>
+    </div>
+    <div class="settings-sections">
+      <div class="settings-group">
+        <h3>Tela &amp; Visual</h3>
+        <div class="settings-row">
+          <div class="settings-label">
+            <strong>Filtro CRT Arcade</strong>
+            <span>Suaviza pixels em telas maiores</span>
+          </div>
+          <button id="btn-crt" class="arcade-btn ghost active-toggle" type="button" title="Filtro CRT Arcade (melhora o visual em telas grandes)" aria-label="Filtro CRT: Arcade">📺 CRT: ON</button>
+        </div>
+        <div class="settings-row settings-row-stack">
+          <div class="settings-label">
+            <strong>Tamanho da Tela</strong>
+            <span>Ajuste de escala (padrão 90%)</span>
+          </div>
+          <div class="settings-scale-controls">
+            <button id="btn-resize-down" class="arcade-btn ghost resize-step-btn" type="button" aria-label="Diminuir tela">−</button>
+            <input id="resize-slider" class="resize-slider" type="range" min="60" max="100" step="5" value="90" aria-label="Porcentagem do tamanho da tela" />
+            <button id="btn-resize-up" class="arcade-btn ghost resize-step-btn" type="button" aria-label="Aumentar tela">+</button>
+            <span id="resize-pct" class="resize-pct">90%</span>
+            <button id="btn-resize-reset" class="arcade-btn primary resize-reset-btn" type="button">Cheia</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label">
+            <strong>Tela Cheia</strong>
+            <span>Modo fullscreen do navegador</span>
+          </div>
+          <div class="settings-inline-actions">
+            <button id="btn-fullscreen" class="arcade-btn ghost" type="button" title="Tela cheia" aria-label="Tela cheia">⛶ Tela Cheia</button>
+            <button id="btn-orientation" class="arcade-btn ghost hidden" type="button" title="Alternar orientação da tela no celular">Tela: Paisagem</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h3>Áudio</h3>
+        <div class="settings-row">
+          <div class="settings-label">
+            <strong>Música &amp; Efeitos</strong>
+            <span>Ligar ou silenciar trilha e SFX</span>
+          </div>
+          <div class="settings-inline-actions">
+            <button id="btn-bgm" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="musica_on" data-state-label="ON" type="button" aria-label="Música: ON"><img src="assets/ui/btn_musica_on.png?v=84" alt="Música: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
+            <button id="btn-mute" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="som_on" data-state-label="ON" type="button" aria-label="Som: ON"><img src="assets/ui/btn_som_on.png?v=84" alt="Som: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label">
+            <strong>Volume Geral</strong>
+            <span>Controle de volume principal</span>
+          </div>
+          <label class="volume-control" title="Volume geral">
+            <span class="vol-icon" id="vol-icon">🔊</span>
+            <input id="vol-slider" type="range" min="0" max="100" value="60" aria-label="Volume" />
+            <span class="vol-pct" id="vol-pct">60%</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h3>Jogabilidade &amp; Botões</h3>
+        <div class="settings-row">
+          <div class="settings-label">
+            <strong>Modo Brutal</strong>
+            <span>Explosão visceral ao finalizar com SUPER</span>
+          </div>
+          <button id="btn-brutal" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="brutal_on" data-state-label="ON" type="button" title="Explosão visceral ao finalizar com SUPER" aria-label="Brutal: ON"><img src="assets/ui/btn_brutal_on.png?v=84" alt="Brutal: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label">
+            <strong>Controles Virtuais (Touch)</strong>
+            <span>Exibição e posição dos botões na tela</span>
+          </div>
+          <div class="settings-inline-actions">
+            <button id="btn-touch-toggle" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="touch_off" data-state-label="AUTO" type="button" title="Mostrar/ocultar controles virtuais na tela" aria-label="Touch: Auto"><img src="assets/ui/btn_touch_off.png?v=84" alt="Touch" draggable="false" /><span class="stone-state-pill">AUTO</span></button>
+            <button id="btn-touch-config" class="arcade-btn ghost stone-img-btn" data-stone="controles" type="button" title="Mover e redimensionar controles touch (pinça)" aria-label="Configurar posição e tamanho dos controles touch"><img src="assets/ui/btn_controles.png?v=84" alt="Controles" draggable="false" /></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
 
   <!-- MOVE LIST DIALOG -->
   <dialog id="moves-dialog" class="moves-dialog">
@@ -5436,7 +6080,7 @@ const RAW_ROSTER = [
       heavy:    { name: 'Chute Bêbado',        chip: 5,  startup: 0.12, active: 0.16, recovery: 0.21, range: 128, height: 92, hitboxOffsetX: 10,  hitboxOffsetY: 42, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 90, fxColor: '#f87171' },
       kick:     { name: 'Chute da Esposa',     baseDamage: 66, chip: 4, startup: 0.09, active: 0.15, recovery: 0.18, range: 138, height: 94, hitboxOffsetX: 14, hitboxOffsetY: 48, knockback: 205, hitstun: 0.28, powerGain: 14, type: 'mid', fxColor: '#ef4444' },
       jump_kick:{ name: 'Voadora Conjugal',    chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 106, height: 78, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Xingo Explosivo',     baseDamage: 105, chip: 18, startup: 0.17, active: 0.16, recovery: 0.30, cooldown: 1.55, range: 90,  height: 75, knockback: 255, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#ef4444', projectile: { anim: 'projectile', fadeOut: true, maxRange: 340, fadeRange: 105, speed: 540, w: 74, h: 32, spawnY: -122, scale: 1.35, chip: 18, knockback: 255, color: '#ef4444' } },
+      special1: { name: 'Xingo Explosivo',     baseDamage: 105, chip: 18, startup: 0.17, active: 0.16, recovery: 0.30, cooldown: 1.55, range: 90,  height: 75, knockback: 255, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#ef4444', projectile: { anim: 'projectile', fadeOut: true, maxRange: 255, fadeRange: 79, speed: 540, w: 74, h: 32, spawnY: -122, scale: 1.35, chip: 18, knockback: 255, color: '#ef4444' } },
       special2: { name: 'Gancho da Lata',      baseDamage: 115, chip: 16, startup: 0.08, active: 0.22, recovery: 0.36, range: 118, height: 170, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#f87171', dashX: 140, dashY: -400 },
       super:    { name: 'VAI EMBORA DAQUI',    baseDamage: 245, chip: 40, startup: 0.18, active: 0.56, recovery: 0.36, range: 190, height: 128, hitboxOffsetX: -30, hitboxOffsetY: 16, knockback: 460, launchY: -410, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#ef4444', sustainDashX: 520, overheadText: 'VAI EMBORA DAQUI!' },
     }
@@ -5676,8 +6320,9 @@ class Fighter {
       const prog = Math.min(1, Math.max(0, (this.stateTimer - m.startup) / Math.max(0.01, m.active)));
       const maxR = m.auraMaxRadius || m.range || 235;
       const r = 48 + (maxR - 48) * Math.min(1, prog * 1.15);
-      const halfH = r * 0.78;
-      return { x: this.x - r, y: this.y - 86 - halfH, w: r * 2, h: halfH * 2 };
+      const halfH = Math.max(36, r * Math.sin(0.54));
+      const x = this.facing === 1 ? this.x : this.x - r;
+      return { x, y: this.y - 104 - halfH, w: r, h: halfH * 2 };
     }
     const hbW = m.range;
     const hbH = m.height;
@@ -7164,44 +7809,71 @@ class Fighter {
       }
       if (m.freezeAura) {
         const cx = this.x;
-        const cy = floorY + this.y - 86;
+        const ox = this.x + this.facing * 8;
+        const oy = floorY + this.y - 104;
         const maxR = m.auraMaxRadius || m.range || 235;
         const r = 48 + (maxR - 48) * Math.min(1, prog * 1.15);
         const fade = Math.min(1, (1 - prog) * 3.4 + 0.35);
         const now = performance.now() * 0.004;
+        const baseAngle = this.facing === 1 ? 0 : Math.PI;
+        const halfAngle = 0.54;
+        const startAng = baseAngle - halfAngle;
+        const endAng = baseAngle + halfAngle;
 
         ctx.globalAlpha = fade;
-        // Expanding radial glacial mist
-        const auraGrad = ctx.createRadialGradient(cx, cy, r * 0.25, cx, cy, r);
-        auraGrad.addColorStop(0, 'rgba(224, 242, 254, 0.06)');
-        auraGrad.addColorStop(0.68, 'rgba(56, 189, 248, 0.26)');
-        auraGrad.addColorStop(0.92, 'rgba(186, 230, 253, 0.62)');
-        auraGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = auraGrad;
+        // Expanding forward glacial cone mist
+        const coneGrad = ctx.createRadialGradient(ox, oy, 10, ox, oy, r);
+        coneGrad.addColorStop(0, 'rgba(224, 242, 254, 0.52)');
+        coneGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.32)');
+        coneGrad.addColorStop(0.86, 'rgba(186, 230, 253, 0.64)');
+        coneGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = coneGrad;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, r, r * 0.78, 0, 0, Math.PI * 2);
+        ctx.moveTo(ox, oy);
+        ctx.arc(ox, oy, r, startAng, endAng);
+        ctx.closePath();
         ctx.fill();
 
-        // Outer crystalline ring + inner pulse ring
+        // Glowing cone side beams + leading crystalline shockwave arc
         ctx.shadowColor = '#38bdf8';
         ctx.shadowBlur = 18;
         ctx.strokeStyle = '#e0f2fe';
         ctx.lineWidth = 4.5;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, r, r * 0.78, 0, 0, Math.PI * 2);
+        ctx.arc(ox, oy, r, startAng, endAng);
         ctx.stroke();
 
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ox + Math.cos(startAng) * r, oy + Math.sin(startAng) * r);
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ox + Math.cos(endAng) * r, oy + Math.sin(endAng) * r);
+        ctx.stroke();
+
+        // Inner pulsing wave arcs inside the forward cone
         ctx.strokeStyle = '#67e8f9';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, r * 0.74, r * 0.58, 0, 0, Math.PI * 2);
+        ctx.arc(ox, oy, r * 0.72, startAng * 0.98 + baseAngle * 0.02, endAng * 0.98 + baseAngle * 0.02);
         ctx.stroke();
 
-        // Orbiting frost diamond crystals around the expanding perimeter
-        for (let k = 0; k < 10; k++) {
-          const ang = (k / 10) * Math.PI * 2 + now;
-          const sx = cx + Math.cos(ang) * r;
-          const sy = cy + Math.sin(ang) * (r * 0.78);
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.65)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(ox, oy, r * 0.44, startAng, endAng);
+        ctx.stroke();
+
+        // Sweeping frost diamond crystals along the leading cone arc (forward only)
+        const crystalCount = 7;
+        for (let k = 0; k < crystalCount; k++) {
+          const t = crystalCount === 1 ? 0.5 : k / (crystalCount - 1);
+          const wobble = Math.sin(now * 2.2 + k * 1.3) * 0.04;
+          const ang = startAng + (endAng - startAng) * t + wobble;
+          const dist = r * (0.86 + 0.14 * Math.sin(now * 3 + k));
+          const sx = ox + Math.cos(ang) * dist;
+          const sy = oy + Math.sin(ang) * dist;
           ctx.save();
           ctx.translate(sx, sy);
           ctx.rotate(ang + now * 2);
@@ -11501,6 +12173,10 @@ const btnBack = document.getElementById('btn-back');
 const btnTouchToggle = document.getElementById('btn-touch-toggle');
 const btnTouchConfig = document.getElementById('btn-touch-config');
 const btnOrientation = document.getElementById('btn-orientation');
+const btnSettings = document.getElementById('btn-settings');
+const settingsDialog = document.getElementById('settings-dialog');
+const btnCloseSettings = document.getElementById('btn-close-settings');
+const btnCrt = document.getElementById('btn-crt');
 const btnResize = document.getElementById('btn-resize');
 const resizeBar = document.getElementById('resize-bar');
 const btnResizeDown = document.getElementById('btn-resize-down');
@@ -11510,11 +12186,18 @@ const resizePct = document.getElementById('resize-pct');
 const btnResizeReset = document.getElementById('btn-resize-reset');
 const btnResizeClose = document.getElementById('btn-resize-close');
 const btnFullscreen = document.getElementById('btn-fullscreen');
-let appScalePct = 100;
+let appScalePct = 90;
 try {
   const savedScale = Number(localStorage.getItem('kof_app_scale'));
   if (Number.isFinite(savedScale) && savedScale >= 60 && savedScale <= 100) {
     appScalePct = Math.round(savedScale / 5) * 5;
+  }
+} catch (_) {}
+let crtMode = 'arcade'; // 'arcade' | 'soft' | 'off'
+try {
+  const savedCrt = localStorage.getItem('kof_crt_mode');
+  if (savedCrt === 'arcade' || savedCrt === 'soft' || savedCrt === 'off') {
+    crtMode = savedCrt;
   }
 } catch (_) {}
 const rotateBanner = document.getElementById('rotate-banner');
@@ -12907,6 +13590,7 @@ function bindUI() {
   if (btnTouchConfig) {
     btnTouchConfig.addEventListener('click', () => {
       audio.init(); audio.menuSelect();
+      if (settingsDialog && settingsDialog.open) settingsDialog.close();
       openTouchLayoutEditor();
     });
   }
@@ -13016,52 +13700,73 @@ function bindUI() {
   };
   applyAppScale(appScalePct, false);
 
-  if (btnResize && resizeBar) {
-    btnResize.addEventListener('click', (e) => {
-      e.stopPropagation();
+  const CRT_MODES = ['arcade', 'soft', 'off'];
+  const CRT_LABELS = { arcade: '📺 CRT: ON', soft: '📺 CRT: SUAVE', off: '📺 CRT: OFF' };
+  const applyCrtMode = (mode, persist = true) => {
+    crtMode = CRT_MODES.includes(mode) ? mode : 'arcade';
+    document.body.classList.remove('crt-arcade', 'crt-soft', 'crt-off');
+    document.body.classList.add(`crt-${crtMode}`);
+    if (btnCrt) {
+      btnCrt.textContent = CRT_LABELS[crtMode];
+      btnCrt.classList.toggle('active-toggle', crtMode !== 'off');
+      btnCrt.setAttribute('aria-label', `Filtro ${CRT_LABELS[crtMode]}`);
+    }
+    if (persist) {
+      try { localStorage.setItem('kof_crt_mode', crtMode); } catch (_) {}
+    }
+  };
+  applyCrtMode(crtMode, false);
+  if (btnCrt) {
+    btnCrt.addEventListener('click', () => {
       audio.init(); audio.menuMove();
-      resizeBar.classList.toggle('hidden');
+      const next = CRT_MODES[(CRT_MODES.indexOf(crtMode) + 1) % CRT_MODES.length];
+      applyCrtMode(next, true);
     });
-    if (btnResizeDown) {
-      btnResizeDown.addEventListener('click', () => {
+  }
+
+  if (btnResizeDown) {
+    btnResizeDown.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      applyAppScale(appScalePct - 5);
+    });
+  }
+  if (btnResizeUp) {
+    btnResizeUp.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      applyAppScale(appScalePct + 5);
+    });
+  }
+  if (resizeSlider) {
+    resizeSlider.addEventListener('input', () => applyAppScale(resizeSlider.value));
+    resizeSlider.addEventListener('change', () => applyAppScale(resizeSlider.value));
+  }
+  if (btnResizeReset) {
+    btnResizeReset.addEventListener('click', () => {
+      audio.init(); audio.menuSelect();
+      applyAppScale(100);
+    });
+  }
+
+  if (btnSettings && settingsDialog) {
+    btnSettings.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      if (typeof settingsDialog.showModal === 'function') settingsDialog.showModal();
+    });
+    if (btnCloseSettings) {
+      btnCloseSettings.addEventListener('click', () => {
         audio.init(); audio.menuMove();
-        applyAppScale(appScalePct - 5);
+        settingsDialog.close();
       });
     }
-    if (btnResizeUp) {
-      btnResizeUp.addEventListener('click', () => {
-        audio.init(); audio.menuMove();
-        applyAppScale(appScalePct + 5);
-      });
-    }
-    if (resizeSlider) {
-      resizeSlider.addEventListener('input', () => applyAppScale(resizeSlider.value));
-      resizeSlider.addEventListener('change', () => applyAppScale(resizeSlider.value));
-    }
-    if (btnResizeReset) {
-      btnResizeReset.addEventListener('click', () => {
-        audio.init(); audio.menuSelect();
-        applyAppScale(100);
-      });
-    }
-    if (btnResizeClose) {
-      btnResizeClose.addEventListener('click', () => {
-        audio.init(); audio.menuMove();
-        resizeBar.classList.add('hidden');
-      });
-    }
-    document.addEventListener('pointerdown', (e) => {
-      if (resizeBar.classList.contains('hidden')) return;
-      if (!resizeBar.contains(e.target) && e.target !== btnResize) {
-        resizeBar.classList.add('hidden');
-      }
+    settingsDialog.addEventListener('click', (e) => {
+      if (e.target === settingsDialog) settingsDialog.close();
     });
   }
 
   if (btnFullscreen) {
     const syncFsLabel = () => {
       const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-      btnFullscreen.textContent = isFs ? '🗗' : '⛶';
+      btnFullscreen.textContent = isFs ? '🗗 Sair da Tela Cheia' : '⛶ Tela Cheia';
       btnFullscreen.title = isFs ? 'Sair da tela cheia' : 'Tela cheia';
     };
     btnFullscreen.addEventListener('click', () => {
@@ -13350,7 +14055,7 @@ function bindUI() {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (movesDialog.open) return;
+    if (movesDialog.open || (settingsDialog && settingsDialog.open)) return;
 
     // Classic Arcade Title / Intro Screen: press ANY key to enter the game!
     if (state.screen === 'intro') {

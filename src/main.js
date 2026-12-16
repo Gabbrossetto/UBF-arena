@@ -107,6 +107,10 @@ const btnBack = document.getElementById('btn-back');
 const btnTouchToggle = document.getElementById('btn-touch-toggle');
 const btnTouchConfig = document.getElementById('btn-touch-config');
 const btnOrientation = document.getElementById('btn-orientation');
+const btnSettings = document.getElementById('btn-settings');
+const settingsDialog = document.getElementById('settings-dialog');
+const btnCloseSettings = document.getElementById('btn-close-settings');
+const btnCrt = document.getElementById('btn-crt');
 const btnResize = document.getElementById('btn-resize');
 const resizeBar = document.getElementById('resize-bar');
 const btnResizeDown = document.getElementById('btn-resize-down');
@@ -116,11 +120,18 @@ const resizePct = document.getElementById('resize-pct');
 const btnResizeReset = document.getElementById('btn-resize-reset');
 const btnResizeClose = document.getElementById('btn-resize-close');
 const btnFullscreen = document.getElementById('btn-fullscreen');
-let appScalePct = 100;
+let appScalePct = 90;
 try {
   const savedScale = Number(localStorage.getItem('kof_app_scale'));
   if (Number.isFinite(savedScale) && savedScale >= 60 && savedScale <= 100) {
     appScalePct = Math.round(savedScale / 5) * 5;
+  }
+} catch (_) {}
+let crtMode = 'arcade'; // 'arcade' | 'soft' | 'off'
+try {
+  const savedCrt = localStorage.getItem('kof_crt_mode');
+  if (savedCrt === 'arcade' || savedCrt === 'soft' || savedCrt === 'off') {
+    crtMode = savedCrt;
   }
 } catch (_) {}
 const rotateBanner = document.getElementById('rotate-banner');
@@ -1513,6 +1524,7 @@ function bindUI() {
   if (btnTouchConfig) {
     btnTouchConfig.addEventListener('click', () => {
       audio.init(); audio.menuSelect();
+      if (settingsDialog && settingsDialog.open) settingsDialog.close();
       openTouchLayoutEditor();
     });
   }
@@ -1622,52 +1634,73 @@ function bindUI() {
   };
   applyAppScale(appScalePct, false);
 
-  if (btnResize && resizeBar) {
-    btnResize.addEventListener('click', (e) => {
-      e.stopPropagation();
+  const CRT_MODES = ['arcade', 'soft', 'off'];
+  const CRT_LABELS = { arcade: '📺 CRT: ON', soft: '📺 CRT: SUAVE', off: '📺 CRT: OFF' };
+  const applyCrtMode = (mode, persist = true) => {
+    crtMode = CRT_MODES.includes(mode) ? mode : 'arcade';
+    document.body.classList.remove('crt-arcade', 'crt-soft', 'crt-off');
+    document.body.classList.add(`crt-${crtMode}`);
+    if (btnCrt) {
+      btnCrt.textContent = CRT_LABELS[crtMode];
+      btnCrt.classList.toggle('active-toggle', crtMode !== 'off');
+      btnCrt.setAttribute('aria-label', `Filtro ${CRT_LABELS[crtMode]}`);
+    }
+    if (persist) {
+      try { localStorage.setItem('kof_crt_mode', crtMode); } catch (_) {}
+    }
+  };
+  applyCrtMode(crtMode, false);
+  if (btnCrt) {
+    btnCrt.addEventListener('click', () => {
       audio.init(); audio.menuMove();
-      resizeBar.classList.toggle('hidden');
+      const next = CRT_MODES[(CRT_MODES.indexOf(crtMode) + 1) % CRT_MODES.length];
+      applyCrtMode(next, true);
     });
-    if (btnResizeDown) {
-      btnResizeDown.addEventListener('click', () => {
+  }
+
+  if (btnResizeDown) {
+    btnResizeDown.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      applyAppScale(appScalePct - 5);
+    });
+  }
+  if (btnResizeUp) {
+    btnResizeUp.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      applyAppScale(appScalePct + 5);
+    });
+  }
+  if (resizeSlider) {
+    resizeSlider.addEventListener('input', () => applyAppScale(resizeSlider.value));
+    resizeSlider.addEventListener('change', () => applyAppScale(resizeSlider.value));
+  }
+  if (btnResizeReset) {
+    btnResizeReset.addEventListener('click', () => {
+      audio.init(); audio.menuSelect();
+      applyAppScale(100);
+    });
+  }
+
+  if (btnSettings && settingsDialog) {
+    btnSettings.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      if (typeof settingsDialog.showModal === 'function') settingsDialog.showModal();
+    });
+    if (btnCloseSettings) {
+      btnCloseSettings.addEventListener('click', () => {
         audio.init(); audio.menuMove();
-        applyAppScale(appScalePct - 5);
+        settingsDialog.close();
       });
     }
-    if (btnResizeUp) {
-      btnResizeUp.addEventListener('click', () => {
-        audio.init(); audio.menuMove();
-        applyAppScale(appScalePct + 5);
-      });
-    }
-    if (resizeSlider) {
-      resizeSlider.addEventListener('input', () => applyAppScale(resizeSlider.value));
-      resizeSlider.addEventListener('change', () => applyAppScale(resizeSlider.value));
-    }
-    if (btnResizeReset) {
-      btnResizeReset.addEventListener('click', () => {
-        audio.init(); audio.menuSelect();
-        applyAppScale(100);
-      });
-    }
-    if (btnResizeClose) {
-      btnResizeClose.addEventListener('click', () => {
-        audio.init(); audio.menuMove();
-        resizeBar.classList.add('hidden');
-      });
-    }
-    document.addEventListener('pointerdown', (e) => {
-      if (resizeBar.classList.contains('hidden')) return;
-      if (!resizeBar.contains(e.target) && e.target !== btnResize) {
-        resizeBar.classList.add('hidden');
-      }
+    settingsDialog.addEventListener('click', (e) => {
+      if (e.target === settingsDialog) settingsDialog.close();
     });
   }
 
   if (btnFullscreen) {
     const syncFsLabel = () => {
       const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-      btnFullscreen.textContent = isFs ? '🗗' : '⛶';
+      btnFullscreen.textContent = isFs ? '🗗 Sair da Tela Cheia' : '⛶ Tela Cheia';
       btnFullscreen.title = isFs ? 'Sair da tela cheia' : 'Tela cheia';
     };
     btnFullscreen.addEventListener('click', () => {
@@ -1956,7 +1989,7 @@ function bindUI() {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (movesDialog.open) return;
+    if (movesDialog.open || (settingsDialog && settingsDialog.open)) return;
 
     // Classic Arcade Title / Intro Screen: press ANY key to enter the game!
     if (state.screen === 'intro') {

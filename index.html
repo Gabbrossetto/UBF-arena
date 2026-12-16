@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=84" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png?v=84" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=84" />
-  <link rel="stylesheet" href="styles.css?v=86" />
+  <link rel="stylesheet" href="styles.css?v=87" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
@@ -26,33 +26,11 @@
       </div>
       <div class="top-controls">
         <button id="btn-moves" class="arcade-btn ghost stone-img-btn" data-stone="golpes" type="button" aria-label="Golpes"><img src="assets/ui/btn_golpes.png?v=84" alt="Golpes" draggable="false" /></button>
-        <button id="btn-brutal" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="brutal_on" data-state-label="ON" type="button" title="Explosão visceral ao finalizar com SUPER" aria-label="Brutal: ON"><img src="assets/ui/btn_brutal_on.png?v=84" alt="Brutal: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
-        <button id="btn-bgm" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="musica_on" data-state-label="ON" type="button" aria-label="Música: ON"><img src="assets/ui/btn_musica_on.png?v=84" alt="Música: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
-        <button id="btn-mute" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="som_on" data-state-label="ON" type="button" aria-label="Som: ON"><img src="assets/ui/btn_som_on.png?v=84" alt="Som: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
-        <label class="volume-control" title="Volume geral">
-          <span class="vol-icon" id="vol-icon">🔊</span>
-          <input id="vol-slider" type="range" min="0" max="100" value="60" aria-label="Volume" />
-          <span class="vol-pct" id="vol-pct">60%</span>
-        </label>
-        <button id="btn-touch-toggle" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="touch_off" data-state-label="AUTO" type="button" title="Mostrar/ocultar controles virtuais na tela" aria-label="Touch: Auto"><img src="assets/ui/btn_touch_off.png?v=84" alt="Touch" draggable="false" /><span class="stone-state-pill">AUTO</span></button>
-        <button id="btn-touch-config" class="arcade-btn ghost stone-img-btn" data-stone="controles" type="button" title="Mover e redimensionar controles touch (pinça)" aria-label="Configurar posição e tamanho dos controles touch"><img src="assets/ui/btn_controles.png?v=84" alt="Controles" draggable="false" /></button>
-        <button id="btn-orientation" class="arcade-btn ghost hidden" type="button" title="Alternar orientação da tela no celular">Tela: Paisagem</button>
-        <button id="btn-resize" class="arcade-btn ghost" type="button" title="Redimensionar tamanho da tela (PC e Celular)" aria-label="Redimensionar tela">⤢ 100%</button>
-        <button id="btn-fullscreen" class="arcade-btn ghost" type="button" title="Tela cheia" aria-label="Tela cheia">⛶</button>
+        <button id="btn-settings" class="arcade-btn ghost settings-open-btn" type="button" title="Configurações de tela, filtro CRT, áudio e controles" aria-label="Configurações">⚙ Config</button>
         <button id="btn-install" class="arcade-btn primary hidden" type="button" title="Instalar UBF 98 como aplicativo">⬇ Instalar</button>
         <button id="btn-back" class="arcade-btn danger hidden" type="button">Seleção</button>
       </div>
     </header>
-
-    <div id="resize-bar" class="resize-bar hidden" role="dialog" aria-label="Redimensionar tamanho da tela">
-      <span class="resize-bar-title">⤢ Tamanho:</span>
-      <button id="btn-resize-down" class="arcade-btn ghost resize-step-btn" type="button" aria-label="Diminuir tela">−</button>
-      <input id="resize-slider" class="resize-slider" type="range" min="60" max="100" step="5" value="100" aria-label="Porcentagem do tamanho da tela" />
-      <button id="btn-resize-up" class="arcade-btn ghost resize-step-btn" type="button" aria-label="Aumentar tela">+</button>
-      <span id="resize-pct" class="resize-pct">100%</span>
-      <button id="btn-resize-reset" class="arcade-btn primary resize-reset-btn" type="button">Cheia</button>
-      <button id="btn-resize-close" class="arcade-btn ghost resize-close-btn" type="button" aria-label="Fechar">✕</button>
-    </div>
 
     <div id="rotate-banner" class="rotate-banner hidden" role="status">
       <span class="rotate-banner-text">📱 <b>Modo Paisagem</b> recomendado para jogar</span>
@@ -222,7 +200,10 @@
       <!-- GAMEPLAY CANVAS -->
       <section id="arena-screen" class="arena-screen hidden" aria-label="Arena de Luta">
         <div class="arena-canvas-wrap">
-          <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
+          <div class="canvas-stage-box" id="canvas-stage-box">
+            <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
+            <div class="crt-overlay" aria-hidden="true"></div>
+          </div>
           <div id="training-bar" class="training-bar hidden">
             <button id="btn-hitboxes" class="arcade-btn ghost" type="button">Hitboxes: OFF</button>
             <button id="btn-dummy" class="arcade-btn ghost" type="button">Boneco: Parado</button>
@@ -314,6 +295,95 @@
     </footer>
   </div>
 
+  <!-- SETTINGS DIALOG -->
+  <dialog id="settings-dialog" class="moves-dialog settings-dialog" aria-label="Configurações">
+    <div class="dialog-head">
+      <h2>⚙ Configurações</h2>
+      <button id="btn-close-settings" class="arcade-btn ghost" type="button">Fechar</button>
+    </div>
+    <div class="settings-sections">
+      <div class="settings-group">
+        <h3>Tela &amp; Visual</h3>
+        <div class="settings-row">
+          <div class="settings-label">
+            <strong>Filtro CRT Arcade</strong>
+            <span>Suaviza pixels em telas maiores</span>
+          </div>
+          <button id="btn-crt" class="arcade-btn ghost active-toggle" type="button" title="Filtro CRT Arcade (melhora o visual em telas grandes)" aria-label="Filtro CRT: Arcade">📺 CRT: ON</button>
+        </div>
+        <div class="settings-row settings-row-stack">
+          <div class="settings-label">
+            <strong>Tamanho da Tela</strong>
+            <span>Ajuste de escala (padrão 90%)</span>
+          </div>
+          <div class="settings-scale-controls">
+            <button id="btn-resize-down" class="arcade-btn ghost resize-step-btn" type="button" aria-label="Diminuir tela">−</button>
+            <input id="resize-slider" class="resize-slider" type="range" min="60" max="100" step="5" value="90" aria-label="Porcentagem do tamanho da tela" />
+            <button id="btn-resize-up" class="arcade-btn ghost resize-step-btn" type="button" aria-label="Aumentar tela">+</button>
+            <span id="resize-pct" class="resize-pct">90%</span>
+            <button id="btn-resize-reset" class="arcade-btn primary resize-reset-btn" type="button">Cheia</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label">
+            <strong>Tela Cheia</strong>
+            <span>Modo fullscreen do navegador</span>
+          </div>
+          <div class="settings-inline-actions">
+            <button id="btn-fullscreen" class="arcade-btn ghost" type="button" title="Tela cheia" aria-label="Tela cheia">⛶ Tela Cheia</button>
+            <button id="btn-orientation" class="arcade-btn ghost hidden" type="button" title="Alternar orientação da tela no celular">Tela: Paisagem</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h3>Áudio</h3>
+        <div class="settings-row">
+          <div class="settings-label">
+            <strong>Música &amp; Efeitos</strong>
+            <span>Ligar ou silenciar trilha e SFX</span>
+          </div>
+          <div class="settings-inline-actions">
+            <button id="btn-bgm" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="musica_on" data-state-label="ON" type="button" aria-label="Música: ON"><img src="assets/ui/btn_musica_on.png?v=84" alt="Música: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
+            <button id="btn-mute" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="som_on" data-state-label="ON" type="button" aria-label="Som: ON"><img src="assets/ui/btn_som_on.png?v=84" alt="Som: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label">
+            <strong>Volume Geral</strong>
+            <span>Controle de volume principal</span>
+          </div>
+          <label class="volume-control" title="Volume geral">
+            <span class="vol-icon" id="vol-icon">🔊</span>
+            <input id="vol-slider" type="range" min="0" max="100" value="60" aria-label="Volume" />
+            <span class="vol-pct" id="vol-pct">60%</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h3>Jogabilidade &amp; Botões</h3>
+        <div class="settings-row">
+          <div class="settings-label">
+            <strong>Modo Brutal</strong>
+            <span>Explosão visceral ao finalizar com SUPER</span>
+          </div>
+          <button id="btn-brutal" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="brutal_on" data-state-label="ON" type="button" title="Explosão visceral ao finalizar com SUPER" aria-label="Brutal: ON"><img src="assets/ui/btn_brutal_on.png?v=84" alt="Brutal: ON" draggable="false" /><span class="stone-state-pill hidden">OFF</span></button>
+        </div>
+        <div class="settings-row">
+          <div class="settings-label">
+            <strong>Controles Virtuais (Touch)</strong>
+            <span>Exibição e posição dos botões na tela</span>
+          </div>
+          <div class="settings-inline-actions">
+            <button id="btn-touch-toggle" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="touch_off" data-state-label="AUTO" type="button" title="Mostrar/ocultar controles virtuais na tela" aria-label="Touch: Auto"><img src="assets/ui/btn_touch_off.png?v=84" alt="Touch" draggable="false" /><span class="stone-state-pill">AUTO</span></button>
+            <button id="btn-touch-config" class="arcade-btn ghost stone-img-btn" data-stone="controles" type="button" title="Mover e redimensionar controles touch (pinça)" aria-label="Configurar posição e tamanho dos controles touch"><img src="assets/ui/btn_controles.png?v=84" alt="Controles" draggable="false" /></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <!-- MOVE LIST DIALOG -->
   <dialog id="moves-dialog" class="moves-dialog">
     <div class="dialog-head">
@@ -335,6 +405,6 @@
     </ol>
   </dialog>
 
-  <script type="module" src="src/main.js?v=86"></script>
+  <script type="module" src="src/main.js?v=87"></script>
 </body>
 </html>

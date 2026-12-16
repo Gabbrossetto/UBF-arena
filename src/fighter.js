@@ -134,8 +134,9 @@ export class Fighter {
       const prog = Math.min(1, Math.max(0, (this.stateTimer - m.startup) / Math.max(0.01, m.active)));
       const maxR = m.auraMaxRadius || m.range || 235;
       const r = 48 + (maxR - 48) * Math.min(1, prog * 1.15);
-      const halfH = r * 0.78;
-      return { x: this.x - r, y: this.y - 86 - halfH, w: r * 2, h: halfH * 2 };
+      const halfH = Math.max(36, r * Math.sin(0.54));
+      const x = this.facing === 1 ? this.x : this.x - r;
+      return { x, y: this.y - 104 - halfH, w: r, h: halfH * 2 };
     }
     const hbW = m.range;
     const hbH = m.height;
@@ -1622,44 +1623,71 @@ export class Fighter {
       }
       if (m.freezeAura) {
         const cx = this.x;
-        const cy = floorY + this.y - 86;
+        const ox = this.x + this.facing * 8;
+        const oy = floorY + this.y - 104;
         const maxR = m.auraMaxRadius || m.range || 235;
         const r = 48 + (maxR - 48) * Math.min(1, prog * 1.15);
         const fade = Math.min(1, (1 - prog) * 3.4 + 0.35);
         const now = performance.now() * 0.004;
+        const baseAngle = this.facing === 1 ? 0 : Math.PI;
+        const halfAngle = 0.54;
+        const startAng = baseAngle - halfAngle;
+        const endAng = baseAngle + halfAngle;
 
         ctx.globalAlpha = fade;
-        // Expanding radial glacial mist
-        const auraGrad = ctx.createRadialGradient(cx, cy, r * 0.25, cx, cy, r);
-        auraGrad.addColorStop(0, 'rgba(224, 242, 254, 0.06)');
-        auraGrad.addColorStop(0.68, 'rgba(56, 189, 248, 0.26)');
-        auraGrad.addColorStop(0.92, 'rgba(186, 230, 253, 0.62)');
-        auraGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = auraGrad;
+        // Expanding forward glacial cone mist
+        const coneGrad = ctx.createRadialGradient(ox, oy, 10, ox, oy, r);
+        coneGrad.addColorStop(0, 'rgba(224, 242, 254, 0.52)');
+        coneGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.32)');
+        coneGrad.addColorStop(0.86, 'rgba(186, 230, 253, 0.64)');
+        coneGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = coneGrad;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, r, r * 0.78, 0, 0, Math.PI * 2);
+        ctx.moveTo(ox, oy);
+        ctx.arc(ox, oy, r, startAng, endAng);
+        ctx.closePath();
         ctx.fill();
 
-        // Outer crystalline ring + inner pulse ring
+        // Glowing cone side beams + leading crystalline shockwave arc
         ctx.shadowColor = '#38bdf8';
         ctx.shadowBlur = 18;
         ctx.strokeStyle = '#e0f2fe';
         ctx.lineWidth = 4.5;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, r, r * 0.78, 0, 0, Math.PI * 2);
+        ctx.arc(ox, oy, r, startAng, endAng);
         ctx.stroke();
 
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ox + Math.cos(startAng) * r, oy + Math.sin(startAng) * r);
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ox + Math.cos(endAng) * r, oy + Math.sin(endAng) * r);
+        ctx.stroke();
+
+        // Inner pulsing wave arcs inside the forward cone
         ctx.strokeStyle = '#67e8f9';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, r * 0.74, r * 0.58, 0, 0, Math.PI * 2);
+        ctx.arc(ox, oy, r * 0.72, startAng * 0.98 + baseAngle * 0.02, endAng * 0.98 + baseAngle * 0.02);
         ctx.stroke();
 
-        // Orbiting frost diamond crystals around the expanding perimeter
-        for (let k = 0; k < 10; k++) {
-          const ang = (k / 10) * Math.PI * 2 + now;
-          const sx = cx + Math.cos(ang) * r;
-          const sy = cy + Math.sin(ang) * (r * 0.78);
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.65)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(ox, oy, r * 0.44, startAng, endAng);
+        ctx.stroke();
+
+        // Sweeping frost diamond crystals along the leading cone arc (forward only)
+        const crystalCount = 7;
+        for (let k = 0; k < crystalCount; k++) {
+          const t = crystalCount === 1 ? 0.5 : k / (crystalCount - 1);
+          const wobble = Math.sin(now * 2.2 + k * 1.3) * 0.04;
+          const ang = startAng + (endAng - startAng) * t + wobble;
+          const dist = r * (0.86 + 0.14 * Math.sin(now * 3 + k));
+          const sx = ox + Math.cos(ang) * dist;
+          const sy = oy + Math.sin(ang) * dist;
           ctx.save();
           ctx.translate(sx, sy);
           ctx.rotate(ang + now * 2);
