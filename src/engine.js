@@ -3,7 +3,7 @@ import { Fighter } from './fighter.js?v=91';
 import { getFighterClass } from './roster.js?v=91';
 import { FighterAI } from './ai.js?v=90';
 import { STAGES, TRAINING_STAGE, drawStageBackground } from './stage.js?v=91';
-import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=89';
+import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=92';
 
 export class GameEngine {
   constructor(canvas, audio, assets, onMatchEnd, bgm = null) {

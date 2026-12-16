@@ -1,5 +1,5 @@
 // Interactive Tutorial System with Ragdoll Dummy Instructor & Undertale-Style Typewriter Dialogue
-import { ROSTER, getFighterClass } from './roster.js?v=90';
+import { ROSTER, getFighterClass } from './roster.js?v=91';
 
 const STORAGE_KEY = 'kof_tutorial_done_v1';
 
@@ -21,6 +21,66 @@ export function saveCompletedLesson(id) {
   } catch (_) {}
   return set;
 }
+
+// Detailed tactical guides for each fighter's individual tutorial (per-step coaching!)
+const CHAR_TUTORIAL_GUIDES = {
+  stinky: {
+    intro: '* PANO DE PIA (Leve · Rushdown)! Ele corre muito, faz chain rápido (J→L/K) e pressiona no canto. Passo 1: jogue a Bateria Aérea (U) — ela volta como bumerangue!',
+    stepTips: {
+      special1: '* Boa!! A Bateria (U) controla espaço e volta batendo. Passo 2: use Sobras do Almoço (I) — ótimo anti-aéreo que sobe lançando o rival pro ar!',
+      special2: '* Mandou bem!! Agora feche com chave de ouro — Passo 3: acerte o SUPER "VAI UMA CHUPETA?" (O ou Espaço) para eletrocutar de longe!',
+      super: '* ZZZAP!! Raio de bateria perfeito! Agora use J→L→I ou Bateria + Dash para sufocar os rivais!',
+    },
+  },
+  kazan: {
+    intro: '* KAZAN-SAMA (Pesado · Tanque)! Ele tem 🛡 SUPER ARMOR no Forte (K), Esp.1 (U) e Esp.2 (I), aguentando 1 golpe sem parar! Passo 1: acerte a Bola Giratória (U)!',
+    stepTips: {
+      special1: '* PESADO!! A Bola Giratória (U) atravessa a tela com Armor e quica no bloqueio. Passo 2: acerte o Salto Sísmico (I) para esmagar o chão e lançar o rival!',
+      special2: '* TERREMOTO!! Agora o golpe final — Passo 3: solte o SUPER "BARRIGADA SUPREMA" (O ou Espaço) para atravessar tudo com impacto absurdo!',
+      super: '* BOOOM!! Com Kazan, use o Armor no Forte/Especiais para atravessar ataques leves e punir pesado no canto!',
+    },
+  },
+  ratmaster: {
+    intro: '* O DOMADOR DE RATOS (Leve · Zoner)! Mantenha distância e controle a arena! Passo 1: lance o Rato Teleguiado (U) — ele vai e volta em arco pra travar o rival!',
+    stepTips: {
+      special1: '* Isso!! O Rato (U) força o rival a pular. Passo 2: quando ele chegar perto ou pular, corte com o Gancho (I) para jogar pro alto!',
+      special2: '* Na mosca!! Agora Passo 3: invoque o SUPER "RATO ESPIRITUAL" (O ou Espaço) — ele perfura projéteis e atravessa a tela inteira!',
+      super: '* ESPETACULAR!! Jogue de longe com o Rato (U), corte pulos com Gancho (I) e finalize com o Rato Espiritual!',
+    },
+  },
+  longneck: {
+    intro: '* REFLUXO-MAN / SECÃO (Leve · Footsie)! Rei do alcance! Use Chute (L) por baixo e puna de longe. Passo 1: estique o pescoço com Pescoçada Elástica (U)!',
+    stepTips: {
+      special1: '* QUE ALCANCE!! A Pescoçada (U) pune qualquer erro de longe (só cuidado com rivais agachados!). Passo 2: use Cabeçada Celeste (I) para derrubar quem pular!',
+      special2: '* PERFEITO!! Agora Passo 3: libere o SUPER "FÚRIA DO PESCOÇO" (O ou Espaço) para explodir o rival com energia!',
+      super: '* BRABO DEMAIS!! Mantenha média distância, misture o Chute baixo (L) com a Pescoçada (U) e puna pulos com (I)!',
+    },
+  },
+  jobson: {
+    intro: '* O TRICOLOR-JUDAICO (Pesado · Zoner)! Tem 🛡 SUPER ARMOR no Forte (K) e na Enterrada (I)! Passo 1: arremesse a Bola de Basquete (U) para controlar o chão!',
+    stepTips: {
+      special1: '* CESTA!! O Basquete (U) volta como bumerangue e força o rival a pular. Passo 2: acerte a Enterrada Ascendente (I) com Armor para punir de perto ou no ar!',
+      special2: '* ENTERRADA MONSTRA!! Agora Passo 3: lance o SUPER "ESTRELA DE DAVI GIGANTE" (O ou Espaço) — gigante e perfurante!',
+      super: '* IMORTAL!! Controle o neutro com a bola (U), use o Armor do Forte (K) / Enterrada (I) de perto e feche com a Estrela!',
+    },
+  },
+  superautista: {
+    intro: '* SUPER AUTISTA (Médio · Tático)! Tem Anti-Air reforçado (+12% dano no ar)! Passo 1: jogue o Cordão Bumerangue (U) — ele bate na ida E na volta!',
+    stepTips: {
+      special1: '* Hiperfoco total!! O Cordão (U) dá 2 hits se pegar voltando. Passo 2: acerte o Gancho Sensorial (I), seu anti-aéreo confiável!',
+      special2: '* EXCELENTE!! Agora Passo 3: chegue perto e ative o SUPER "CONTATO VISUAL PROIBIDO" (O ou Espaço) para CONGELAR o rival e combar livre!',
+      super: '* CONGELADO!! Quando o rival virar bloco de gelo no SUPER, você tem quase 3 segundos grátis pra encaixar seu maior combo!',
+    },
+  },
+  kadu: {
+    intro: '* CARL BIGHOUSE (Médio · Pressão)! Luta junto com a esposa em média distância! Passo 1: dispare o Xingo Explosivo (U) para abrir espaço!',
+    stepTips: {
+      special1: '* Que bronca!! O Xingo (U) é ótimo pra pressionar em média distância. Passo 2: acerte o Gancho da Lata (I) — seu anti-aéreo com bônus da classe Média!',
+      special2: '* NO QUEIXO!! Agora Passo 3: solte o SUPER "VAI EMBORA DAQUI" (O ou Espaço) para avançar varrendo o rival até o canto!',
+      super: '* MANDOU PRA FORA!! Use os golpes longos da Doutora (J/L) no neutro, pressione com Xingo (U) e puna com o SUPER!',
+    },
+  },
+};
 
 export function getTutorialLessons() {
   const core = [
@@ -73,11 +133,16 @@ export function getTutorialLessons() {
       category: 'core',
       badge: 'AVANÇADO',
       title: 'Risk Cancel & Drive Cancel',
-      shortDesc: 'Gaste 50% barra (Q / J+K) para cancelar qualquer golpe.',
+      shortDesc: 'Cancele a recuperação de qualquer golpe por 50% barra (Q / J+K): neutro = seguro, Frente+Q = ataque!',
       dummyBehavior: 'block_all',
-      goal: { type: 'riskCancel', target: 1, label: 'Faça 1 Risk Cancel ou Drive Cancel (Q durante golpe)' },
-      introText: '* Vou defender tudo! Ataque com K ou U e aperte Q (ou J+K) no meio do golpe (50% barra). Segure Frente pro DRIVE CANCEL!',
-      passText: '* GENIAL!! Com Risk Cancel nenhum golpe seu fica inseguro na defesa — e o Drive Cancel estende combos!',
+      goal: {
+        type: 'riskCancel',
+        target: 2,
+        label: 'Faça 2 Cancelamentos (aperte Q ou J+K durante um golpe K/U — tente 1 neutro e 1 segurando Frente!)',
+      },
+      introText: '* RISK CANCEL gasta só 50% barra! Bata em mim com K ou U enquanto eu defendo e aperte Q (ou J+K) NO MEIO do golpe: neutro = RISK CANCEL (fica seguro); segurando FRENTE = DRIVE CANCEL (avança pra combar)!',
+      progressText: '* ISSO!! Viu como o tempo travou e você cancelou o golpe na hora? Faça mais 1 vez (tente segurar FRENTE + Q pro DRIVE CANCEL ofensivo)!',
+      passText: '* PERFEITO!! Use RISK CANCEL (Q neutro) quando errar ou o rival defender um Especial inseguro, e DRIVE CANCEL (Frente+Q) no acerto para estender combos!',
     },
     {
       id: 'adv_parry',
@@ -138,6 +203,7 @@ export function getTutorialLessons() {
 
   const charLessons = ROSTER.map((char) => {
     const cls = getFighterClass(char);
+    const guide = CHAR_TUTORIAL_GUIDES[char.id];
     const hasArmor = Boolean(char.moves.heavy?.armor || char.moves.special1?.armor || char.moves.special2?.armor);
     const armorTip = hasArmor ? ' Ele tem 🛡 SUPER ARMOR em golpes pesados!' : '';
     return {
@@ -157,8 +223,9 @@ export function getTutorialLessons() {
         ],
         label: `Acerte Esp.1 (${char.moves.special1.name}), Esp.2 (${char.moves.special2.name}) e SUPER!`,
       },
-      introText: `* Treino de ${char.name} (${cls.ptLabel})!${armorTip} Acerte em mim: Esp.1 (U), Esp.2 (I) e o SUPER (O/Espaço)!`,
-      passText: `* EXCELENTE!! Você dominou o kit completo de ${char.name}! Pode escolher outro lutador ou lição!`,
+      introText: guide?.intro || `* Treino de ${char.name} (${cls.ptLabel})!${armorTip} Acerte em mim: Esp.1 (U), Esp.2 (I) e o SUPER (O/Espaço)!`,
+      stepTips: guide?.stepTips || null,
+      passText: guide?.stepTips?.super || `* EXCELENTE!! Você dominou o kit completo de ${char.name}! Pode escolher outro lutador ou lição!`,
     };
   });
 
@@ -186,7 +253,7 @@ export class TutorialController {
     this.fullText = '';
     this.shownChars = 0;
     this._charTimer = 0;
-    this._charDelay = 0.030;
+    this._charDelay = 0.028;
     this._voiceTick = 0;
 
     this.setDialogue(this._resolveIntroText());
@@ -275,7 +342,14 @@ export class TutorialController {
     } else if (g.type === 'counter' && type === 'counter') {
       this._markPass(engine);
     } else if (g.type === 'riskCancel' && type === 'riskCancel') {
-      this._markPass(engine);
+      this.progress = Math.min(this.target, this.progress + 1);
+      if (this.progress >= this.target) {
+        this._markPass(engine);
+      } else {
+        if (this.lesson.progressText) this.setDialogue(this.lesson.progressText);
+        if (engine?.audio?.menuConfirm) engine.audio.menuConfirm();
+        this._notify();
+      }
     } else if (g.type === 'parry' && type === 'parry') {
       this._markPass(engine);
     } else if (g.type === 'antiAir' && type === 'antiAir') {
@@ -300,6 +374,10 @@ export class TutorialController {
           this._markPass(engine);
         } else {
           if (engine?.audio?.menuConfirm) engine.audio.menuConfirm();
+          // Give live tactical coaching for the next remaining move!
+          if (this.lesson.stepTips && this.lesson.stepTips[match.key]) {
+            this.setDialogue(this.lesson.stepTips[match.key]);
+          }
           this._notify();
         }
       }
@@ -319,12 +397,10 @@ export class TutorialController {
       while (this._charTimer >= this._charDelay && this.shownChars < this.fullText.length) {
         const ch = this.fullText[this.shownChars];
         this.shownChars += 1;
-        // Slight natural pause on punctuation just like Undertale
         const punctPause = (ch === '.' || ch === '!' || ch === '?') ? 0.085 : (ch === ',' ? 0.045 : 0);
         this._charTimer -= (this._charDelay + punctPause);
         if (ch && !/\s/.test(ch) && ch !== '*') {
           this._voiceTick += 1;
-          // Play crisp vocal blip every 2 letters so it sounds musical & never harsh
           if (this._voiceTick % 2 === 1 && engine?.audio?.dummyVoiceBlip) {
             engine.audio.dummyVoiceBlip(ch.charCodeAt(0));
           }
@@ -352,7 +428,6 @@ export class TutorialController {
     if (beh === 'stand') return input;
 
     if (beh === 'block_all') {
-      // Hold back whenever P1 is near or attacking so player can practice Risk Cancel on block!
       if (p1.state === 'attack' || dist < 175) {
         if (dirToP1 === 1) input.left = true; else input.right = true;
       }
@@ -447,9 +522,9 @@ export class TutorialController {
     if (!visible) return;
 
     ctx.save();
-    ctx.font = 'bold 12.5px monospace';
+    ctx.font = 'bold 12px monospace';
 
-    const maxTextW = 290;
+    const maxTextW = 340;
     const words = visible.split(' ');
     const lines = [];
     let cur = '';
@@ -464,29 +539,26 @@ export class TutorialController {
     }
     if (cur) lines.push(cur);
 
-    const lineH = 16;
+    const lineH = 15.5;
     const padX = 12;
-    const padY = 9;
+    const padY = 8;
     const headerH = 15;
-    let contentW = 140;
+    let contentW = 160;
     for (const ln of lines) {
       contentW = Math.max(contentW, ctx.measureText(ln).width);
     }
-    const boxW = Math.min(324, Math.ceil(contentW + padX * 2));
+    const boxW = Math.min(372, Math.ceil(contentW + padX * 2));
     const boxH = headerH + lines.length * lineH + padY * 2;
 
-    // Anchor above dummy's head in screen space
     const screenDummyX = dummy.x - camX;
     const screenHeadY = floorY + dummy.y - 186;
     const boxX = Math.max(16, Math.min(canvasW - boxW - 16, Math.round(screenDummyX - boxW / 2)));
-    const boxY = Math.max(92, Math.min(260, Math.round(screenHeadY - boxH - 14)));
+    const boxY = Math.max(88, Math.min(255, Math.round(screenHeadY - boxH - 12)));
     const tailX = Math.max(boxX + 18, Math.min(boxX + boxW - 18, Math.round(screenDummyX)));
 
-    // Undertale-inspired crisp pixel-box speech bubble
     ctx.fillStyle = 'rgba(7, 10, 18, 0.94)';
     ctx.fillRect(boxX, boxY, boxW, boxH);
 
-    // Outer white crisp border + inner cyan/green accent
     ctx.strokeStyle = this.passed ? '#4ade80' : '#f8fafc';
     ctx.lineWidth = 2.5;
     ctx.strokeRect(boxX, boxY, boxW, boxH);
@@ -495,7 +567,6 @@ export class TutorialController {
     ctx.lineWidth = 1;
     ctx.strokeRect(boxX + 3, boxY + 3, boxW - 6, boxH - 6);
 
-    // Speech pointer triangle pointing to the dummy
     ctx.beginPath();
     ctx.moveTo(tailX - 8, boxY + boxH - 1);
     ctx.lineTo(tailX + 8, boxY + boxH - 1);
@@ -511,24 +582,21 @@ export class TutorialController {
     ctx.lineTo(tailX + 8, boxY + boxH);
     ctx.stroke();
 
-    // Speaker tag
     ctx.font = '900 10.5px monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillStyle = this.passed ? '#4ade80' : '#38bdf8';
     ctx.fillText(this.passed ? '✓ BONECO INSTRUTOR · PASSOU!' : '● BONECO INSTRUTOR', boxX + padX, boxY + 6);
 
-    // Typewriter lines
-    ctx.font = 'bold 12.5px monospace';
+    ctx.font = 'bold 12px monospace';
     ctx.fillStyle = '#f8fafc';
     lines.forEach((ln, idx) => {
       ctx.fillText(ln, boxX + padX, boxY + padY + headerH + idx * lineH);
     });
 
-    // Blinking end-of-line cursor
     if (this.isTypingDone() && Math.floor(performance.now() / 420) % 2 === 0) {
       ctx.fillStyle = this.passed ? '#4ade80' : '#facc15';
-      ctx.fillText('▾', boxX + boxW - 16, boxY + boxH - 16);
+      ctx.fillText('▾', boxX + boxW - 16, boxY + boxH - 15);
     }
 
     ctx.restore();

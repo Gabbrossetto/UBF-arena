@@ -333,7 +333,8 @@ const TRACKS = {
 };
 
 const CUSTOM_AUDIO_EXTS = ['m4a', 'mp3', 'ogg', 'wav'];
-const CUSTOM_AUDIO_VERSION = '91';
+const CUSTOM_AUDIO_VERSION = '92';
+const MULTI_TRACK_STAGES = new Set(['garage', 'dojo', 'sewer', 'soybean', 'gym', 'market', 'tratores']);
 const KNOWN_CUSTOM_TRACKS = {
   select:   `assets/music/select.m4a?v=${CUSTOM_AUDIO_VERSION}`,
   story:    `assets/music/story.ogg?v=${CUSTOM_AUDIO_VERSION}`,
@@ -350,6 +351,8 @@ export class ChiptuneBGM {
   constructor(audio) {
     this.audio = audio;
     this.enabled = true;
+    this._variantPoolCache = {};
+    this._lastVariantUrl = {};
     this.currentTrackId = null;
     this.step = 0;
     this._timer = null;
@@ -707,8 +710,54 @@ export class ChiptuneBGM {
     }
   }
 
+  async _resolveStagePool(trackId) {
+    if (Array.isArray(this._variantPoolCache[trackId])) {
+      return this._variantPoolCache[trackId];
+    }
+    const slots = [trackId, `${trackId}2`, `${trackId}3`];
+    const resolved = await Promise.all(slots.map((slot) => this._resolveCustomUrl(slot)));
+    const pool = resolved.filter((u) => typeof u === 'string' && u.length > 0);
+    this._variantPoolCache[trackId] = pool;
+    return pool;
+  }
+
+  _pickRandomStageUrl(trackId, pool) {
+    if (!pool || pool.length === 0) return null;
+    if (pool.length === 1) return pool[0];
+    const last = this._lastVariantUrl[trackId];
+    const candidates = pool.filter((u) => u !== last);
+    const list = candidates.length > 0 ? candidates : pool;
+    const chosen = list[Math.floor(Math.random() * list.length)];
+    this._lastVariantUrl[trackId] = chosen;
+    return chosen;
+  }
+
   async _startTrack(trackId) {
     const token = ++this._playToken;
+
+    // Fight stages support up to 3 random tracks (e.g. dojo, dojo2, dojo3)
+    if (MULTI_TRACK_STAGES.has(trackId)) {
+      const cachedPool = this._variantPoolCache[trackId];
+      if (Array.isArray(cachedPool)) {
+        const picked = this._pickRandomStageUrl(trackId, cachedPool);
+        if (picked) {
+          this._playCustomAudio(trackId, picked, token, true);
+        } else {
+          this._startLoop();
+        }
+        return;
+      }
+      const pool = await this._resolveStagePool(trackId);
+      if (token !== this._playToken || !this.enabled || this.currentTrackId !== trackId) return;
+      const picked = this._pickRandomStageUrl(trackId, pool);
+      if (picked) {
+        this._playCustomAudio(trackId, picked, token, true);
+        return;
+      }
+      this._startLoop();
+      return;
+    }
+
     const syncUrl = this._getSyncCustomUrl(trackId);
     if (syncUrl) {
       this._playCustomAudio(trackId, syncUrl, token, Boolean(KNOWN_CUSTOM_TRACKS[trackId]));

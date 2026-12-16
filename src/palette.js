@@ -104,12 +104,9 @@ function remapOutfitPixel(charId, r, g, b) {
     }
 
     case 'longneck': {
-      // White t-shirt (and its cool blue-gray shadow folds) -> Emerald Green; blue shorts -> Dark Charcoal
-      const isWarmSkin = h >= 8 && h <= 55 && chroma >= 0.06;
-      const isShirtShadow = h >= 190 && h <= 245 && sHsv <= 0.36 && l >= 0.44;
-      if (((chroma <= 0.16 && l >= 0.48) || isShirtShadow) && !isWarmSkin) {
-        const t = Math.max(0, Math.min(1, (l - 0.44) / 0.56));
-        return hslToRgb(142, 0.60 - t * 0.08, 0.22 + t * 0.36);
+      // New Secão red flannel plaid shirt -> Emerald/Forest Green plaid; blue jeans -> Dark Charcoal
+      if ((h <= 18 || h >= 338) && sHsl >= 0.24 && l >= 0.14 && l <= 0.72 && chroma >= 0.08) {
+        return hslToRgb(138, Math.min(1, sHsl * 0.95), l * 0.96);
       }
       if (h >= 185 && h <= 250 && sHsl >= 0.16 && l >= 0.12 && chroma >= 0.06) {
         return hslToRgb(220, sHsl * 0.22, l * 0.62);
