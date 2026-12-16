@@ -217,8 +217,25 @@ export class ArcadeAudio {
     this._tone(140, 42, 0.24, 'triangle', 0.20, 0);
   }
   counterHit() {
-    this._tone(880, 1320, 0.09, 'square', 0.14, 0);
-    this._tone(220, 75, 0.18, 'sawtooth', 0.18, 0.02);
+    // Crisp high-impact counter crack + sub-bass thump so counter hits sound unmistakable
+    this._noise(0.08, 0.24, 3200);
+    this._tone(1040, 1680, 0.09, 'square', 0.16, 0);
+    this._tone(520, 1280, 0.08, 'triangle', 0.14, 0.015);
+    this._tone(190, 52, 0.22, 'sawtooth', 0.22, 0.02);
+  }
+  riskCancel() {
+    // Simplified Roman Cancel / Drive Rush time-ripple chime + air burst
+    this._noise(0.11, 0.16, 2600);
+    this._tone(520, 1420, 0.14, 'triangle', 0.16, 0);
+    this._tone(780, 1860, 0.12, 'sine', 0.14, 0.03);
+    this._tone(260, 640, 0.11, 'square', 0.08, 0.01);
+  }
+  armorClang() {
+    // Heavy metallic clang when a Heavy fighter absorbs a hit with Super Armor
+    this._noise(0.09, 0.20, 1900);
+    this._tone(680, 420, 0.14, 'square', 0.16, 0);
+    this._tone(1120, 740, 0.11, 'triangle', 0.13, 0.015);
+    this._tone(140, 65, 0.16, 'sawtooth', 0.17, 0);
   }
   superClashFinish() {
     // Massive cinematic anime/KOF shockwave + sub-bass boom + roaring blast

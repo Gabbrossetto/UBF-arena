@@ -1,8 +1,9 @@
-import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=81';
+import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=90';
 import { STAGES } from './stage.js?v=36';
-import { ArcadeAudio } from './audio.js?v=84';
+import { ArcadeAudio } from './audio.js?v=90';
 import { ChiptuneBGM } from './bgm.js?v=58';
-import { GameEngine } from './engine.js?v=89';
+import { GameEngine } from './engine.js?v=90';
+import { getAIArchetypeProfile } from './ai.js?v=90';
 import { getAltPaletteInfo } from './palette.js?v=89';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=88';
@@ -453,7 +454,7 @@ function renderArcadeTowerPreview(el) {
     <div class="preview-info">
       <div class="preview-slot p2">TORRE ARCADE · ${opponents.length} LUTAS</div>
       <div class="preview-name" style="color:#e879f9">CHEFÃO FINAL</div>
-      <div class="preview-sub">Dificuldade crescente · Boss com +35% HP &amp; Aura</div>
+      <div class="preview-sub">IA evolutiva por arquétipo · Vida e dano justos (100%)</div>
       <div class="preview-specials">
         <div>Enfrente os outros ${opponents.length} lutadores em sequência até zerar o torneio!</div>
       </div>
@@ -955,12 +956,31 @@ function renderStoryHeroShowcase(char) {
 }
 
 // --- ARCADE TOWER LADDER ANIMATION ---
+const ARCADE_AI_TIERS = [
+  { label: 'Iniciante',  skill: 0.20, desc: 'Reação lenta (~21f), poucas punições e combos básicos.' },
+  { label: 'Aprendiz',   skill: 0.36, desc: 'Começa a punir erros claros e tentar anti-air.' },
+  { label: 'Tático',     skill: 0.52, desc: 'Lê padrões repetidos, encaixa combos e usa Risk Cancel.' },
+  { label: 'Avançado',   skill: 0.68, desc: 'Punições rápidas, anti-air firme e pressão no canto.' },
+  { label: 'Mestre',     skill: 0.84, desc: 'Reação afiada, combos consistentes e bom controle de espaço.' },
+  { label: 'CHEFÃO SNK', skill: 0.98, desc: 'Reação de ~10f, punições cirúrgicas, anti-air forte e Risk Cancel!' },
+];
+
 function getArcadeEnemyScaling(stepIdx, total) {
   const isBoss = stepIdx === total - 1;
-  if (isBoss) return { hpMult: 2.0, dmgMult: 2.0, boostPct: 100, isBoss: true };
-  const boostPct = stepIdx * 20;
-  const mult = 1 + stepIdx * 0.2;
-  return { hpMult: mult, dmgMult: mult, boostPct, isBoss: false };
+  const tierIdx = isBoss
+    ? ARCADE_AI_TIERS.length - 1
+    : Math.min(ARCADE_AI_TIERS.length - 2, Math.max(0, stepIdx));
+  const tier = ARCADE_AI_TIERS[tierIdx];
+  return {
+    hpMult: 1.0,
+    dmgMult: 1.0,
+    boostPct: 0,
+    isBoss,
+    aiLevel: stepIdx + 1,
+    aiSkill: tier.skill,
+    aiLabel: tier.label,
+    aiDesc: tier.desc,
+  };
 }
 
 function showArcadeTower() {
@@ -970,6 +990,7 @@ function showArcadeTower() {
   const p1 = ROSTER[state.p1Index];
   const opp = ROSTER[oppIdx];
   const sc = getArcadeEnemyScaling(step, total);
+  const oppArch = getAIArchetypeProfile(opp.id, opp.weightClass);
 
   showScreen('tower');
   towerBgImg.src = getStoryAssetSrc('arcade_tower');
@@ -987,7 +1008,7 @@ function showArcadeTower() {
     slot.style.top = `${TOWER_SLOT_TOPS[idx]}%`;
     slot.innerHTML = `
       <img src="${getPortraitSrc(f.id)}" alt="${f.name}" />
-      ${slotSc.boostPct > 0 ? `<span class="tower-slot-boost">${slotSc.isBoss ? 'BOSS' : `+${slotSc.boostPct}%`}</span>` : ''}
+      <span class="tower-slot-boost">${slotSc.isBoss ? 'BOSS' : `IA ${slotSc.aiLevel}`}</span>
     `;
     towerSlots.appendChild(slot);
   });
@@ -1045,12 +1066,9 @@ function showArcadeTower() {
     </div>
   `;
   towerScalingBox.className = `tower-scaling-box ${sc.isBoss ? 'boss' : ''}`;
-  const scaledHp = Math.round(opp.maxHp * sc.hpMult);
   towerScalingBox.innerHTML = sc.isBoss
-    ? `<b>👑 PODER DO CHEFÃO FINAL:</b> +100% Vida (${scaledHp} HP) e +100% Dano (2x mais forte que o normal)!`
-    : (sc.boostPct === 0
-      ? `<b>⚡ NÍVEL DO RIVAL:</b> Poder Normal (${scaledHp} HP · Dano 100%). Cada próximo rival fica +20% mais forte!`
-      : `<b>🔥 ESCALA DA TORRE:</b> +${sc.boostPct}% mais forte que o normal (${scaledHp} HP · Dano +${sc.boostPct}%)!`);
+    ? `<b>👑 IA ${sc.aiLabel} · ${oppArch.label}:</b> Vida e dano justos (${opp.maxHp} HP · 100%). ${sc.aiDesc}`
+    : `<b>🧠 IA Nv.${sc.aiLevel} (${sc.aiLabel}) · ${oppArch.label}:</b> Vida e dano normais (${opp.maxHp} HP). ${sc.aiDesc}`;
 
   bgm.setDucked(false);
   bgm.play('select');
@@ -1136,12 +1154,15 @@ function buildMovesDialog() {
         <li><b>Pulo / Short Hop (W / ↑):</b> Toque rápido = <b>Short Hop</b> baixo estilo KOF; segure = pulo completo. Startup por classe: <b>3f</b> (Light), <b>4f</b> (Medium), <b>5f</b> (Heavy). No ar as pernas encolhem (<b>hurtbox reduzida</b>) para pular por cima de golpes baixos e projéteis; errar voadora no vento tem 4f de pouso.</li>
         <li><b>Rolamento de Esquiva (J+L / 1+3):</b> Rola atravessando o rival e projéteis/golpes (vulnerável no final do giro). Segure Trás para rolar para trás!</li>
         <li><b>Defesa Alta / Baixa &amp; Cross-up (Trás / ↓+Trás):</b> Defender em pé bloqueia <b>Overhead (Aéreo)</b> mas sofre <b>Baixos</b>; agachado bloqueia <b>Baixos</b>, passa por baixo da <b>Pescoçada Elástica</b>, mas sofre <b>Overhead!</b> Normais não tiram vida na defesa.</li>
-        <li><b>MAX Mode (Q ou J+K / 7 ou 1+2 — 1 Barra):</b> 8s de aura flamejante, +20% de dano e permite <b>Super Cancel</b> (cancelar Especial direto em SUPER!).</li>
+        <li><b>Cancelamento de Risco / Drive Cancel (Q ou J+K / 7 ou 1+2 durante golpe — 50% Barra):</b> Gasta meia barra para cancelar a recuperação de qualquer normal ou especial (no acerto, defesa ou whiff!). Segure <b>Frente</b> para disparar um <b>DRIVE CANCEL</b> ofensivo ou neutro para ficar seguro!</li>
+        <li><b>MAX Mode (Q ou J+K / 7 ou 1+2 no neutro — 1 Barra):</b> 8s de aura flamejante, +20% de dano e permite <b>Super Cancel</b> (cancelar Especial direto em SUPER!).</li>
+        <li><b>Contra-Ataque / Counter Hit:</b> Acertar o rival durante o startup do golpe dele dá <b>+25% de dano</b>, <b>hitstop estendido (+3f)</b>, faíscas e som exclusivos, além de <b>hitstun extra</b> abrindo espaço para combos maiores!</li>
+        <li><b>Mecânicas de Peso:</b> <b>Leves</b> têm dash curto super ágil e chain rápido (Leve→Chute/Forte); <b>Médios</b> têm Anti-Air confiável no Esp.2 (+12% dano aéreo e invuln. estendida); <b>Pesados</b> têm <b>🛡 SUPER ARMOR (1 golpe)</b> em ataques de arranque (Forte / especiais pesados) e knockback forte!</li>
         <li><b>Anti-Aéreo &amp; Dash Parry (Esp.2 / Dash):</b> Esp.2 tem invencibilidade anti-aérea no início; dar Dash atravessando projétil ativa <b>PARRY (+18% dano / +12% vel. por 5s)</b>.</li>
         <li><b>Guard Crush &amp; Guard Cancel:</b> Defender golpes seguidos enche a barra de guarda (1.1s atordoado); defendendo com 1 Barra aperte Q/U/I (7/4/5) para repelir!</li>
         <li><b>SUPER CLASH (Roleta de Reflexo):</b> Quando dois SUPERs se chocam, o ponteiro gira acelerando a cada volta! Clique ou aperte SUPER na zona colorida (<b>Vermelho 4pt &gt; Amarelo 3pt &gt; Verde 2pt &gt; Azul 1pt</b>; errar marca <b>✕</b>) — quem perder toma SUPER +50% de dano!</li>
         <li><b>Escape / Substituição (Shift / P · 9 / Shift Dir. · Botão SUB):</b> Teleporta para trás do rival a distância segura com breve invencibilidade, deixando fumaça e um item/boneco aleatório no lugar! Cada lutador tem <b>3 cargas</b> (ícones de fumaça abaixo da vida) que recarregam devagar com o tempo e ao sofrer golpes.</li>
-        <li><b>Combo Scaling / Air Juggle / Wakeup:</b> Combos reduzem dano gradualmente (piso 50% / 60% SUPER), <b>COUNTER!</b> dá +25% em startups e há proteção limpa ao cair no chão.</li>
+        <li><b>Combo Scaling / Air Juggle / Wakeup:</b> Combos reduzem dano gradualmente (piso 50% / 60% SUPER) e há proteção limpa ao cair no chão.</li>
       </ul>
     </div>
   `;
@@ -1168,10 +1189,10 @@ function buildMovesDialog() {
       <div class="move-card-meta">${c.subtitle} · ❤️ HP ${c.maxHp} · ⚔️ ${c.damageMult.toFixed(2)}x · ⚡ Vel ${c.walkSpeed} · 🪽 Hop ${c.jumpStartupFrames}f · 📦 ${c.hurtboxW}×${c.hurtboxH}</div>
       <ul>
         <li><b>J / 1:</b> ${c.moves.light.name} (${c.moves.light.damage} dano)</li>
-        <li><b>K / 2:</b> ${c.moves.heavy.name} (${c.moves.heavy.damage} dano)</li>
+        <li><b>K / 2:</b> ${c.moves.heavy.name} (${c.moves.heavy.damage} dano)${c.moves.heavy.armor ? ' · <b>🛡 Armor</b>' : ''}</li>
         <li><b>L / 3:</b> ${c.moves.kick.name} (${c.moves.kick.damage} dano)</li>
-        <li><b>U / 4 (Especial 1):</b> ${c.moves.special1.name} (${c.moves.special1.damage} dano)</li>
-        <li><b>I / 5 (Especial 2):</b> ${c.moves.special2.name} (${c.moves.special2.damage} dano)</li>
+        <li><b>U / 4 (Especial 1):</b> ${c.moves.special1.name} (${c.moves.special1.damage} dano)${c.moves.special1.armor ? ' · <b>🛡 Armor</b>' : ''}</li>
+        <li><b>I / 5 (Especial 2):</b> ${c.moves.special2.name} (${c.moves.special2.damage} dano)${c.moves.special2.armor ? ' · <b>🛡 Armor</b>' : ''}</li>
         <li><b>O / Espaço / 6 (SUPER — 1 Barra):</b> ${c.moves.super.name} (${c.moves.super.damage} dano)</li>
       </ul>
     </div>
@@ -1196,13 +1217,14 @@ function launchCurrentArcadeMatch() {
     p2Config: ROSTER[oppIdx],
     mode: 'arcade',
     difficulty: diff,
+    aiSkill: sc.aiSkill,
     stageIndex: 'auto',
     brutalEnabled: state.brutalEnabled,
     arcadeStage: stageNum,
     arcadeTotal: total,
     isBoss: sc.isBoss,
-    enemyHpMult: sc.hpMult,
-    enemyDmgMult: sc.dmgMult,
+    enemyHpMult: 1.0,
+    enemyDmgMult: 1.0,
   });
   bgm.setDucked(false);
   bgm.play(engine.stage.id);

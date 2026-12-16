@@ -1,11 +1,243 @@
-// Arcade CPU AI with 3 difficulty tiers: 'easy', 'normal', 'snk'
+// Archetype-Based Fighting Game CPU AI
+// Features:
+// 1. Per-character decision weights & fighting styles (aggressive rushdown, cautious zoner, reckless bruiser, etc.)
+// 2. Human-like reaction windows (10 to 22 frames by skill) + guard/mixup/anti-air error chances
+// 3. Limited pattern reading with attention decay & adaptation lag (rewards changing rhythm!)
+// 4. Situational signature moves, whiff punishes, hit-confirm combos with human drop rates, and Risk Cancel
+
+const ARCHETYPE_PROFILES = {
+  // Pano de Pia — Light · Rushdown Agressivo (avança, pressiona no canto, combos rápidos)
+  stinky: {
+    id: 'rushdown',
+    label: 'Agressivo / Rushdown',
+    aggroBias: 1.24,
+    retreatBias: 0.65,
+    zoneBias: 0.72,
+    riskBias: 1.08,
+    cornerPressBias: 1.35,
+    jumpBias: 1.22,
+    preferredRange: 96,
+    signatureClose: ['light', 'kick', 'special2', 'heavy'],
+    signatureMid: ['special1', 'heavy', 'kick'],
+  },
+  // O Domador de Ratos — Light · Zoner Cauteloso (recua, controla espaço com rato, pune whiffs)
+  ratmaster: {
+    id: 'zoner',
+    label: 'Cauteloso / Zoner',
+    aggroBias: 0.80,
+    retreatBias: 1.38,
+    zoneBias: 1.45,
+    riskBias: 0.75,
+    cornerPressBias: 0.85,
+    jumpBias: 0.82,
+    preferredRange: 235,
+    signatureClose: ['light', 'special2', 'kick'],
+    signatureMid: ['special1', 'heavy', 'kick'],
+  },
+  // Refluxo-Man — Light · Footsie / Caçador de Whiffs (média distância, pescoçada punitiva, baixos)
+  longneck: {
+    id: 'footsie',
+    label: 'Footsie / Pune Whiff',
+    aggroBias: 0.96,
+    retreatBias: 1.15,
+    zoneBias: 1.28,
+    riskBias: 0.88,
+    cornerPressBias: 1.00,
+    jumpBias: 0.90,
+    preferredRange: 205,
+    signatureClose: ['kick', 'light', 'special2'],
+    signatureMid: ['special1', 'kick', 'heavy'],
+  },
+  // Super Autista — Medium · Tático / Anti-Air Confiável (equilibrado, controla pulos e espaço)
+  superautista: {
+    id: 'tactical',
+    label: 'Equilibrado / Anti-Air',
+    aggroBias: 1.02,
+    retreatBias: 1.02,
+    zoneBias: 1.10,
+    riskBias: 0.85,
+    cornerPressBias: 1.05,
+    jumpBias: 0.95,
+    preferredRange: 150,
+    signatureClose: ['light', 'heavy', 'special2', 'kick'],
+    signatureMid: ['special1', 'heavy', 'kick'],
+  },
+  // Carl Bighouse — Medium · Imprudente / Pressão de Média Distância (arrisca golpes fortes na abertura)
+  kadu: {
+    id: 'reckless',
+    label: 'Imprudente / Pressão',
+    aggroBias: 1.20,
+    retreatBias: 0.78,
+    zoneBias: 0.95,
+    riskBias: 1.35,
+    cornerPressBias: 1.20,
+    jumpBias: 1.12,
+    preferredRange: 128,
+    signatureClose: ['heavy', 'kick', 'light', 'special2'],
+    signatureMid: ['special1', 'heavy', 'special2'],
+  },
+  // Kazan-Sama — Heavy · Tanque Imprudente com Armor (avança com armor, pune pesado no canto)
+  kazan: {
+    id: 'tank',
+    label: 'Tanque / Armor Brutal',
+    aggroBias: 1.14,
+    retreatBias: 0.62,
+    zoneBias: 0.65,
+    riskBias: 1.28,
+    cornerPressBias: 1.32,
+    jumpBias: 0.72,
+    preferredRange: 118,
+    signatureClose: ['heavy', 'kick', 'special2', 'light'],
+    signatureMid: ['special1', 'heavy', 'special2'],
+  },
+  // O Tricolor-Judaico — Heavy · Zoner Pesado (controla com basquete e pune com enterrada/armor)
+  jobson: {
+    id: 'heavy_zoner',
+    label: 'Zoner Pesado / Controle',
+    aggroBias: 0.90,
+    retreatBias: 1.20,
+    zoneBias: 1.40,
+    riskBias: 0.95,
+    cornerPressBias: 1.00,
+    jumpBias: 0.76,
+    preferredRange: 215,
+    signatureClose: ['heavy', 'special2', 'light', 'kick'],
+    signatureMid: ['special1', 'heavy', 'kick'],
+  },
+};
+
+export function getAIArchetypeProfile(charId, weightClass = 'medium') {
+  if (ARCHETYPE_PROFILES[charId]) return ARCHETYPE_PROFILES[charId];
+  if (weightClass === 'light') return ARCHETYPE_PROFILES.stinky;
+  if (weightClass === 'heavy') return ARCHETYPE_PROFILES.kazan;
+  return ARCHETYPE_PROFILES.superautista;
+}
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * clamp(t, 0, 1);
+}
+
 export class FighterAI {
-  constructor(difficulty = 'normal') {
+  constructor(difficulty = 'normal', skillOverride = null) {
     this.difficulty = difficulty;
-    this.decisionTimer = 0;
+    // Unified skill in [0.15 .. 1.0]: used in 1v1, 3v3, and Arcade Tower progression
+    const baseByDiff = { easy: 0.24, normal: 0.56, snk: 0.90 };
+    this.skill = skillOverride !== null && skillOverride !== undefined
+      ? clamp(skillOverride, 0.15, 1.0)
+      : (baseByDiff[difficulty] ?? 0.56);
+
+    this.decisionTimer = 0.12;
     this.currentAction = null;
     this.actionHold = 0;
-    this._techRolled = false;
+
+    // Reaction window tracking (prevents 1-frame robot reactions)
+    this._oppAttackAge = 0;
+    this._oppAirAge = 0;
+    this._reactedAttackId = null;
+    this._reactedAir = false;
+    this._comboStepDone = false;
+    this._lastAttackRef = null;
+    this._riskCancelCooldown = 0;
+
+    // Limited pattern reader with attention decay & adaptation lag
+    this._habit = {
+      jumps: 0,
+      projectiles: 0,
+      closeMash: 0,
+      lows: 0,
+      lastMoveKey: null,
+      sameMoveStreak: 0,
+    };
+    this._activeFocus = null; // 'anti_air' | 'anti_zone' | 'anti_rush' | 'anti_low' | null
+    this._focusTimer = 0;
+    this._adaptCooldown = 0;
+    this._prevOppGrounded = true;
+    this._prevOppMove = null;
+  }
+
+  _getParams(profile) {
+    const s = this.skill;
+    // Reaction time: 22 frames (~0.366s) at low skill -> 10 frames (~0.166s) at Boss/SNK
+    const reactSec = lerp(22 / 60, 10 / 60, s);
+    return {
+      reactSec,
+      decisionInterval: lerp(0.32, 0.11, s),
+      // Explicit error margins so mixups, baits, and jump-ins can beat the CPU
+      blockChance: lerp(0.26, 0.76, s),
+      mixupReadChance: lerp(0.32, 0.80, s),
+      antiAirChance: clamp(lerp(0.20, 0.78, s) * (profile.id === 'tactical' ? 1.18 : 1.0), 0.12, 0.86),
+      whiffPunishChance: clamp(lerp(0.16, 0.82, s) * (profile.id === 'footsie' || profile.id === 'zoner' ? 1.16 : 1.0), 0.10, 0.88),
+      comboConfirmChance: lerp(0.18, 0.80, s),
+      comboDropChance: lerp(0.62, 0.14, s),
+      riskCancelChance: s >= 0.45 ? lerp(0.08, 0.48, (s - 0.45) / 0.55) : 0,
+      aggro: clamp(lerp(0.36, 0.78, s) * profile.aggroBias, 0.22, 0.90),
+      superChance: lerp(0.18, 0.78, s),
+      subChance: lerp(0.08, 0.44, s),
+      throwChance: lerp(0.06, 0.24, s),
+      // Attention limit: takes 2.2s–4.2s before switching read when player changes rhythm
+      adaptDelay: lerp(4.2, 2.1, s),
+    };
+  }
+
+  _updatePatternMemory(dt, self, opp, dist, params) {
+    // Decay habit counters over time (limited short-term memory)
+    const decay = Math.pow(0.76, dt);
+    this._habit.jumps *= decay;
+    this._habit.projectiles *= decay;
+    this._habit.closeMash *= decay;
+    this._habit.lows *= decay;
+
+    if (this._adaptCooldown > 0) this._adaptCooldown -= dt;
+    if (this._focusTimer > 0) {
+      this._focusTimer -= dt;
+      if (this._focusTimer <= 0) this._activeFocus = null;
+    }
+
+    // Detect fresh opponent jump
+    if (this._prevOppGrounded && !opp.grounded) {
+      this._habit.jumps += 1.0;
+    }
+    this._prevOppGrounded = opp.grounded;
+
+    // Detect fresh opponent attack
+    const curMove = opp.state === 'attack' ? opp.currentMoveKey : null;
+    if (curMove && curMove !== this._prevOppMove) {
+      if (curMove === this._habit.lastMoveKey) {
+        this._habit.sameMoveStreak = Math.min(5, this._habit.sameMoveStreak + 1);
+      } else {
+        this._habit.lastMoveKey = curMove;
+        this._habit.sameMoveStreak = 1;
+      }
+      if (opp.currentMove?.projectile) {
+        this._habit.projectiles += 1.1;
+      }
+      if (dist < 135 && (curMove === 'light' || curMove === 'kick' || curMove === 'heavy')) {
+        this._habit.closeMash += 1.0;
+      }
+      if (opp.currentMove?.type === 'low') {
+        this._habit.lows += 1.1;
+      }
+    }
+    this._prevOppMove = curMove;
+
+    // Switch attention focus only when adaptation cooldown has elapsed (creates readable CPU rhythm!)
+    if (this._adaptCooldown <= 0) {
+      let desired = null;
+      if (this._habit.jumps >= 2.2) desired = 'anti_air';
+      else if (this._habit.projectiles >= 2.2) desired = 'anti_zone';
+      else if (this._habit.lows >= 2.0) desired = 'anti_low';
+      else if (this._habit.closeMash >= 2.6) desired = 'anti_rush';
+
+      if (desired && desired !== this._activeFocus) {
+        this._activeFocus = desired;
+        this._focusTimer = 5.5;
+        this._adaptCooldown = params.adaptDelay;
+      }
+    }
   }
 
   getInput(dt, self, opp) {
@@ -13,25 +245,96 @@ export class FighterAI {
       left: false, right: false, up: false, down: false,
       light: false, heavy: false, kick: false,
       special1: false, special2: false, super: false,
-      throw: false, sub: false,
+      throw: false, sub: false, maxMode: false,
     };
 
+    const profile = getAIArchetypeProfile(self.config.id, self.config.weightClass);
+    const p = this._getParams(profile);
     const dist = Math.abs(opp.x - self.x);
     const dirToOpp = opp.x >= self.x ? 1 : -1;
+    const oppCornered = opp.x < 175 || opp.x > 1105;
 
-    const cfg = {
-      easy:   { react: 0.34, blockChance: 0.22, aggro: 0.38, superChance: 0.25, subChance: 0.08 },
-      normal: { react: 0.20, blockChance: 0.48, aggro: 0.62, superChance: 0.55, subChance: 0.22 },
-      snk:    { react: 0.11, blockChance: 0.72, aggro: 0.82, superChance: 0.85, subChance: 0.42 },
-    }[this.difficulty] || { react: 0.20, blockChance: 0.48, aggro: 0.62, superChance: 0.55, subChance: 0.22 };
+    if (this._riskCancelCooldown > 0) this._riskCancelCooldown -= dt;
+    this._updatePatternMemory(dt, self, opp, dist, p);
 
-    // Tactical Substitution Escape when caught in a multi-hit combo (cannot escape while frozen!)
+    // Track opponent attack / jump elapsed time for realistic reaction windows
+    if (opp.state === 'attack' && opp.currentMove) {
+      this._oppAttackAge += dt;
+    } else {
+      this._oppAttackAge = 0;
+      this._reactedAttackId = null;
+    }
+
+    if (!opp.grounded) {
+      this._oppAirAge += dt;
+    } else {
+      this._oppAirAge = 0;
+      this._reactedAir = false;
+    }
+
+    // Track own attack to manage hit-confirm / combo drop / Risk Cancel
+    if (self.state === 'attack' && self.currentMove) {
+      if (self.currentMove !== this._lastAttackRef) {
+        this._lastAttackRef = self.currentMove;
+        this._comboStepDone = false;
+      }
+
+      const m = self.currentMove;
+      const inRecovery = self.stateTimer > m.startup + m.active;
+
+      // 1) Hit-confirm simple combos on clean hit (with human drop chance!)
+      if (!this._comboStepDone && self.moveHasHit && self.grounded && opp.state === 'hit') {
+        this._comboStepDone = true;
+        if (Math.random() < p.comboConfirmChance && Math.random() >= p.comboDropChance) {
+          if (m.type === 'special' && self.maxModeTimer > 0 && self.power >= 100 && Math.random() < p.superChance) {
+            input.super = true;
+            return input;
+          }
+          if (m.type === 'mid' || m.type === 'low') {
+            if (self.config.weightClass === 'light' && self.currentMoveKey === 'light' && Math.random() < 0.55) {
+              input.kick = true;
+              return input;
+            }
+            if (self.power >= 100 && Math.random() < p.superChance * 0.45) {
+              input.super = true;
+              return input;
+            }
+            if (dist < 130 && Math.random() < 0.58) {
+              input.special2 = true;
+              return input;
+            }
+            input.special1 = true;
+            return input;
+          }
+        }
+      }
+
+      // 2) Risk Cancel (spend 50 power) if an unsafe special was blocked or whiffed!
+      if (inRecovery && this._riskCancelCooldown <= 0 && self.power >= 50 && self.grounded
+          && (m.type === 'special' || self.currentMoveKey === 'heavy')
+          && (opp.state === 'block' || (!self.moveHasHit && dist < 175))) {
+        this._riskCancelCooldown = 2.4;
+        if (Math.random() < p.riskCancelChance * (opp.state === 'block' ? 1.15 : 0.85)) {
+          input.maxMode = true;
+          // Aggressive archetypes dash-cancel forward; cautious ones reset safely
+          if (profile.aggroBias >= 1.05 && opp.state === 'block') {
+            if (dirToOpp === 1) input.right = true; else input.left = true;
+          }
+          return input;
+        }
+      }
+    } else {
+      this._lastAttackRef = null;
+      this._comboStepDone = false;
+    }
+
+    // Tactical Substitution Escape when caught in a multi-hit combo
     if (self.subCharges >= 1 && self.subCooldown <= 0 && self.freezeTimer <= 0
         && self.state === 'hit' && opp.comboCount >= 2) {
       this.decisionTimer -= dt;
       if (this.decisionTimer <= 0) {
-        this.decisionTimer = cfg.react * 1.1;
-        if (Math.random() < cfg.subChance) {
+        this.decisionTimer = p.reactSec * 1.15;
+        if (Math.random() < p.subChance) {
           input.sub = true;
           this.actionHold = 0;
           return input;
@@ -39,7 +342,7 @@ export class FighterAI {
       }
     }
 
-    // Hold ongoing movement/guard action
+    // Hold ongoing movement / guard action (can be interrupted by anti-air if focused!)
     if (this.actionHold > 0) {
       this.actionHold -= dt;
       if (this.currentAction === 'approach') {
@@ -56,83 +359,152 @@ export class FighterAI {
       return input;
     }
 
+    // Anti-air reaction (ONLY after reaction window elapses, never 1-frame!)
+    if (!opp.grounded && !this._reactedAir && dist < 155 && this._oppAirAge >= p.reactSec * 0.85) {
+      this._reactedAir = true;
+      const focusBonus = this._activeFocus === 'anti_air' ? 0.22 : 0;
+      const aaChance = clamp(p.antiAirChance + focusBonus, 0.12, 0.90);
+      if (Math.random() < aaChance) {
+        input.special2 = true;
+        this.decisionTimer = p.decisionInterval;
+        return input;
+      }
+    }
+
+    // Defensive reaction to opponent's attack (ONLY after reaction window elapses!)
+    const attackToken = opp.state === 'attack' ? opp.currentMove : null;
+    if (attackToken && attackToken !== this._reactedAttackId && dist < 225 && this._oppAttackAge >= p.reactSec) {
+      this._reactedAttackId = attackToken;
+      const rushBonus = this._activeFocus === 'anti_rush' ? 0.14 : 0;
+      const repeatBonus = this._habit.sameMoveStreak >= 3 ? 0.14 : 0;
+      const guardChance = clamp(p.blockChance + rushBonus + repeatBonus, 0.18, 0.88);
+
+      // Heavy armored characters sometimes challenge with armored Heavy instead of blocking!
+      if (self.config.weightClass === 'heavy' && dist < 140 && Math.random() < 0.22 * profile.riskBias * this.skill) {
+        input.heavy = true;
+        this.decisionTimer = p.decisionInterval;
+        return input;
+      }
+
+      if (Math.random() < guardChance) {
+        if (!opp.grounded || attackToken.type === 'high') {
+          // Overhead: can mistakenly crouch-block if mixup read fails
+          this.currentAction = Math.random() < p.mixupReadChance ? 'block' : 'crouch_block';
+        } else if (attackToken.type === 'low') {
+          const lowBonus = this._activeFocus === 'anti_low' ? 0.18 : 0;
+          this.currentAction = Math.random() < clamp(p.mixupReadChance + lowBonus, 0.2, 0.90) ? 'crouch_block' : 'block';
+        } else {
+          this.currentAction = Math.random() < 0.35 ? 'crouch_block' : 'block';
+        }
+        this.actionHold = 0.24 + Math.random() * 0.12;
+        return input;
+      }
+    }
+
+    // Whiff / unsafe recovery punish!
+    if (opp.state === 'attack' && opp.currentMove && self.grounded) {
+      const om = opp.currentMove;
+      const oppInRecovery = opp.stateTimer > om.startup + om.active;
+      const punishRange = self.config.id === 'longneck' ? 255 : (profile.zoneBias > 1.2 ? 230 : 165);
+      if (oppInRecovery && dist < punishRange && this._oppAttackAge >= p.reactSec) {
+        if (Math.random() < p.whiffPunishChance) {
+          this.decisionTimer = p.decisionInterval;
+          if (self.power >= 100 && dist < 210 && Math.random() < p.superChance * 0.40) {
+            input.super = true;
+            return input;
+          }
+          if (dist > 135) {
+            input.special1 = true;
+            return input;
+          }
+          input[Math.random() < 0.55 ? 'heavy' : 'kick'] = true;
+          return input;
+        }
+      }
+    }
+
     this.decisionTimer -= dt;
     if (this.decisionTimer > 0) return input;
-    this.decisionTimer = cfg.react * (0.7 + Math.random() * 0.6);
+    this.decisionTimer = p.decisionInterval * (0.72 + Math.random() * 0.56);
 
-    // Defensive reaction if opponent is attacking nearby (Overhead / Low aware)
-    if (opp.state === 'attack' && dist < 210 && Math.random() < cfg.blockChance) {
-      if (!opp.grounded) {
-        this.currentAction = 'block';
-      } else if (opp.currentMove && opp.currentMove.type === 'low') {
-        const lowReact = this.difficulty === 'snk' ? 0.88 : (this.difficulty === 'normal' ? 0.65 : 0.35);
-        this.currentAction = Math.random() < lowReact ? 'crouch_block' : 'block';
-      } else {
-        this.currentAction = Math.random() < 0.35 ? 'crouch_block' : 'block';
-      }
-      this.actionHold = 0.28;
+    // Anti-zoning focus: jump over projectiles when player spams them
+    if (this._activeFocus === 'anti_zone' && dist > 165 && dist < 340 && Math.random() < 0.42 * this.skill) {
+      this.currentAction = 'jump_approach';
+      this.actionHold = 0.18;
+      input.up = true;
+      if (dirToOpp === 1) input.right = true; else input.left = true;
       return input;
     }
 
-    // Anti-air if opponent jumps in close
-    if (!opp.grounded && dist < 135 && Math.random() < cfg.aggro * 0.7) {
-      input.special2 = true;
-      return input;
-    }
-
-    // Unleash Desperation Move when power is available!
-    if (self.power >= 100 && dist < 240 && Math.random() < cfg.superChance * 0.35) {
+    // Super Desperation Move when in range and power is ready
+    if (self.power >= 100 && dist < 235 && Math.random() < p.superChance * 0.26 * profile.riskBias) {
       input.super = true;
       return input;
     }
 
-    // Close range combat
-    if (dist < 115) {
-      const r = Math.random();
-      if (r < cfg.aggro) {
-        const pick = Math.random();
-        if (pick < 0.30) input.light = true;
-        else if (pick < 0.56) input.kick = true;
-        else if (pick < 0.78) input.heavy = true;
-        else if (pick < 0.90) input.special2 = true;
-        else input.special1 = true;
-      } else {
+    // Corner pressure multiplier for aggressive archetypes
+    const cornerBoost = oppCornered ? profile.cornerPressBias : 1.0;
+
+    // Close range combat (< 118px)
+    if (dist < 118) {
+      // Occasional throw when opponent is turtling/blocking
+      if (opp.state === 'block' && dist < 88 && Math.random() < p.throwChance * cornerBoost) {
+        input.throw = true;
+        return input;
+      }
+
+      if (Math.random() < clamp(p.aggro * cornerBoost, 0.25, 0.94)) {
+        const pool = profile.signatureClose;
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        input[chosen] = true;
+      } else if (Math.random() < 0.55 * profile.retreatBias) {
         this.currentAction = 'retreat';
-        this.actionHold = 0.25;
+        this.actionHold = 0.22;
+      } else {
+        this.currentAction = 'block';
+        this.actionHold = 0.18;
       }
       return input;
     }
 
-    // Mid range (115 - 260)
-    if (dist < 260) {
+    // Mid range (118 - 265px)
+    if (dist < 265) {
       const r = Math.random();
-      if (r < 0.36 * cfg.aggro) {
-        input.special1 = true;
-      } else if (r < 0.52 * cfg.aggro) {
+      const midSpecialRate = clamp(0.30 * p.aggro * profile.zoneBias, 0.10, 0.58);
+      const jumpRate = clamp(0.18 * p.aggro * profile.jumpBias, 0.05, 0.30);
+
+      if (r < midSpecialRate) {
+        const pool = profile.signatureMid;
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        input[chosen] = true;
+      } else if (r < midSpecialRate + jumpRate) {
         input.up = true;
         if (dirToOpp === 1) input.right = true; else input.left = true;
         const wc = self.config.weightClass;
-        const hopProb = wc === 'light' ? 0.65 : (wc === 'heavy' ? 0.30 : 0.50);
+        const hopProb = wc === 'light' ? 0.68 : (wc === 'heavy' ? 0.28 : 0.48);
         if (Math.random() >= hopProb) {
           this.currentAction = 'jump_approach';
-          this.actionHold = 0.16;
+          this.actionHold = 0.15;
         }
-      } else if (r < 0.85) {
+      } else if (dist > profile.preferredRange && Math.random() < 0.78 * profile.aggroBias) {
         this.currentAction = 'approach';
-        this.actionHold = 0.28;
-      } else {
+        this.actionHold = 0.24;
+      } else if (dist < profile.preferredRange && Math.random() < 0.55 * profile.retreatBias) {
         this.currentAction = 'retreat';
+        this.actionHold = 0.20;
+      } else {
+        this.currentAction = 'approach';
         this.actionHold = 0.22;
       }
       return input;
     }
 
-    // Far range: zone with special1 or close distance
-    if (self.config.archetype === 'zoner' && Math.random() < 0.45) {
+    // Far range (>= 265px): zoners control space, rushdown/tanks close in fast
+    if (Math.random() < clamp(0.32 * profile.zoneBias, 0.12, 0.62)) {
       input.special1 = true;
     } else {
       this.currentAction = 'approach';
-      this.actionHold = 0.38;
+      this.actionHold = 0.34;
     }
     return input;
   }

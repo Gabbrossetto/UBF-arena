@@ -28,7 +28,7 @@ export const FIGHTER_CLASSES = {
     color: '#34d399',
     bgTint: 'rgba(52, 211, 153, 0.16)',
     border: 'rgba(52, 211, 153, 0.55)',
-    description: 'Rushdown: mais rápidos no chão, pulo/hop em 3f, golpes mais ágeis, +15% Power e hurtbox menor.',
+    description: 'Leve / Rushdown: dash curto e ágil, chain rápido (Leve→Chute/Forte), pulo 3f e +15% Power, com menos vida e alcance.',
     defaults: {
       maxHp: 880,
       walkSpeed: 281,
@@ -37,6 +37,7 @@ export const FIGHTER_CLASSES = {
       hopForce: 515,
       jumpStartupFrames: 3,
       damageMult: 0.90,
+      knockbackMult: 0.96,
       frameSpeedMult: 0.88,
       powerGainMult: 1.15,
       hurtboxW: 56,
@@ -52,12 +53,12 @@ export const FIGHTER_CLASSES = {
     label: 'MEDIUM',
     ptLabel: 'Médio',
     styleLabel: 'All-Rounder',
-    tag: 'All-Rounder · Padrão',
+    tag: 'Equilibrado · Anti-Air',
     icon: '⚖',
     color: '#facc15',
     bgTint: 'rgba(250, 204, 21, 0.16)',
     border: 'rgba(250, 204, 21, 0.55)',
-    description: 'All-Rounder: equilíbrio total entre vida (1000), dano 1.00x, pulo/hop em 4f e hurtbox padrão.',
+    description: 'Médio / Equilibrado: 1000 HP, anti-air confiável (+12% dano e invuln. estendida no Esp.2) e pressão sólida de média distância.',
     defaults: {
       maxHp: 1000,
       walkSpeed: 232,
@@ -66,6 +67,7 @@ export const FIGHTER_CLASSES = {
       hopForce: 495,
       jumpStartupFrames: 4,
       damageMult: 1.00,
+      knockbackMult: 1.00,
       frameSpeedMult: 1.00,
       powerGainMult: 1.00,
       hurtboxW: 68,
@@ -80,13 +82,13 @@ export const FIGHTER_CLASSES = {
     id: 'heavy',
     label: 'HEAVY',
     ptLabel: 'Pesado',
-    styleLabel: 'Bruiser / Power',
-    tag: 'Bruiser / Power',
+    styleLabel: 'Bruiser / Armor',
+    tag: 'Pesado · Super Armor',
     icon: '🛡',
     color: '#f97316',
     bgTint: 'rgba(249, 115, 22, 0.18)',
     border: 'rgba(249, 115, 22, 0.60)',
-    description: 'Bruiser / Power: 1200 HP e 1.15x de dano com golpes pesados, pulo/hop em 5f e hurtbox larga.',
+    description: 'Pesado / Armor: 1200 HP, Super Armor (1 golpe) em ataques de arranque, 1.15x dano e knockback forte, com startup mais lento e hurtbox larga.',
     defaults: {
       maxHp: 1200,
       walkSpeed: 188,
@@ -95,6 +97,7 @@ export const FIGHTER_CLASSES = {
       hopForce: 465,
       jumpStartupFrames: 5,
       damageMult: 1.15,
+      knockbackMult: 1.12,
       frameSpeedMult: 1.14,
       powerGainMult: 1.00,
       hurtboxW: 86,
@@ -151,7 +154,14 @@ function resolveFighter(raw) {
     const startup = Math.max(0.045, Math.round((mv.startup || 0.08) * d.frameSpeedMult * 1000) / 1000);
     const recovery = Math.max(0.09, Math.round((mv.recovery || 0.16) * d.frameSpeedMult * 1000) / 1000);
 
-    const resolved = { ...mv, damage, chip, startup, recovery };
+    const resolved = {
+      ...mv,
+      damage,
+      chip,
+      startup,
+      recovery,
+      knockback: Math.round((mv.knockback || 130) * (d.knockbackMult ?? 1.0)),
+    };
     delete resolved.baseDamage;
     delete resolved.fixedDamage;
 
@@ -226,11 +236,11 @@ const RAW_ROSTER = [
     archetype: 'heavy',
     moves: {
       light:    { name: 'Direto do Kazan-sama',  fixedDamage: 35, chip: 0,  startup: 0.07, active: 0.12, recovery: 0.14, range: 124, height: 82,  hitboxOffsetX: 14,  hitboxOffsetY: 76, knockback: 165, hitstun: 0.24, powerGain: 11, type: 'mid', dashX: 120, fxColor: '#fde68a', swingArc: true },
-      heavy:    { name: 'Gancho Brutal',         fixedDamage: 75, chip: 7,  startup: 0.12, active: 0.16, recovery: 0.22, range: 158, height: 138, hitboxOffsetX: 16,  hitboxOffsetY: 20, knockback: 260, launchY: -220, hitstun: 0.36, powerGain: 18, type: 'mid', dashX: 170, fxColor: '#fbbf24', swingArc: true },
+      heavy:    { name: 'Gancho Brutal',         fixedDamage: 75, chip: 7,  startup: 0.12, active: 0.16, recovery: 0.22, range: 158, height: 138, hitboxOffsetX: 16,  hitboxOffsetY: 20, knockback: 260, launchY: -220, hitstun: 0.36, powerGain: 18, type: 'mid', dashX: 170, fxColor: '#fbbf24', swingArc: true, armor: true },
       kick:     { name: 'Pisão Esmagador',       fixedDamage: 80, chip: 5,  startup: 0.11, active: 0.16, recovery: 0.21, range: 102, height: 82,  hitboxOffsetX: 4,   hitboxOffsetY: 4,  knockback: 235, hitstun: 0.32, powerGain: 16, type: 'low', fxColor: '#f59e0b', groundWave: true },
       jump_kick:{ name: 'Mergulho Pesado',       chip: 0,  startup: 0.08, active: 0.24, recovery: 0.14, range: 130, height: 100, hitboxOffsetX: -28, hitboxOffsetY: 16, knockback: 195, hitstun: 0.30, powerGain: 14, type: 'high', fxColor: '#fbbf24' },
-      special1: { name: 'Bola Giratória',        baseDamage: 112, chip: 20, startup: 0.13, active: 0.54, recovery: 0.31, hasCooldown: true, cooldown: 1.1, range: 156, height: 126, hitboxOffsetX: -62, hitboxOffsetY: 12, knockback: 340, launchY: -240, hitstun: 0.44, powerGain: 24, type: 'special', fxColor: '#fbbf24', sustainDashX: 620, bounceOnHit: true, bounceOnProjectile: true },
-      special2: { name: 'Salto Sísmico',         baseDamage: 115, chip: 20, startup: 0.14, active: 0.26, recovery: 0.36, range: 146, height: 130, hitboxOffsetX: -42, hitboxOffsetY: 8,  knockback: 270, launchY: -440, hitstun: 0.44, powerGain: 22, type: 'special', fxColor: '#f59e0b', dashX: 220, dashY: -420, groundWave: true, slamOnLand: true },
+      special1: { name: 'Bola Giratória',        baseDamage: 112, chip: 20, startup: 0.13, active: 0.54, recovery: 0.31, hasCooldown: true, cooldown: 1.1, range: 156, height: 126, hitboxOffsetX: -62, hitboxOffsetY: 12, knockback: 340, launchY: -240, hitstun: 0.44, powerGain: 24, type: 'special', fxColor: '#fbbf24', sustainDashX: 620, bounceOnHit: true, bounceOnProjectile: true, armor: true },
+      special2: { name: 'Salto Sísmico',         baseDamage: 115, chip: 20, startup: 0.14, active: 0.26, recovery: 0.36, range: 146, height: 130, hitboxOffsetX: -42, hitboxOffsetY: 8,  knockback: 270, launchY: -440, hitstun: 0.44, powerGain: 22, type: 'special', fxColor: '#f59e0b', dashX: 220, dashY: -420, groundWave: true, slamOnLand: true, armor: true },
       super:    { name: 'BARRIGADA SUPREMA',     baseDamage: 245, chip: 40, startup: 0.18, active: 0.48, recovery: 0.38, range: 176, height: 118, hitboxOffsetX: -56, hitboxOffsetY: 8,  knockback: 440, launchY: -420, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#f97316', sustainDashX: 560, dashY: -310, groundWave: true, slamOnLand: true },
     }
   },
@@ -283,11 +293,11 @@ const RAW_ROSTER = [
     archetype: 'zoner',
     moves: {
       light:    { name: 'Jab Tricolor',           chip: 0,  startup: 0.06, active: 0.10, recovery: 0.13, range: 98,  height: 70, knockback: 128, hitstun: 0.22, powerGain: 10, type: 'mid' },
-      heavy:    { name: 'Direto de Craque',       chip: 6,  startup: 0.12, active: 0.14, recovery: 0.21, range: 120, height: 75, knockback: 225, hitstun: 0.31, powerGain: 15, type: 'mid' },
+      heavy:    { name: 'Direto de Craque',       chip: 6,  startup: 0.12, active: 0.14, recovery: 0.21, range: 120, height: 75, knockback: 225, hitstun: 0.31, powerGain: 15, type: 'mid', armor: true },
       kick:     { name: 'Chute do Imortal',       chip: 5,  startup: 0.09, active: 0.14, recovery: 0.18, range: 112, height: 85, knockback: 185, hitstun: 0.28, powerGain: 14, type: 'mid' },
       jump_kick:{ name: 'Voadora Tricolor',       chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 98,  height: 75, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
       special1: { name: 'Arremesso de Basquete',  baseDamage: 100, chip: 18, startup: 0.16, active: 0.14, recovery: 0.32, cooldown: 1.55, range: 90,  height: 75, knockback: 245, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'projectile', boomerang: true, singleHit: true, reboundOnHit: true, decel: 1020, spin: 14, speed: 580, w: 96, h: 32, spawnY: -122, scale: 1.75, chip: 18, knockback: 245, color: '#f97316' } },
-      special2: { name: 'Enterrada Ascendente',   baseDamage: 115, chip: 18, startup: 0.08, active: 0.20, recovery: 0.36, range: 114, height: 160, knockback: 215, launchY: -490, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#38bdf8', dashX: 145, dashY: -390 },
+      special2: { name: 'Enterrada Ascendente',   baseDamage: 115, chip: 18, startup: 0.08, active: 0.20, recovery: 0.36, range: 114, height: 160, knockback: 215, launchY: -490, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#38bdf8', dashX: 145, dashY: -390, armor: true },
       super:    { name: 'ESTRELA DE DAVI GIGANTE',baseDamage: 245, chip: 34, startup: 0.25, active: 0.20, recovery: 0.36, range: 120, height: 130, knockback: 400, launchY: -380, hitstun: 0.58, powerCost: 100, type: 'super', fxColor: '#fde047', projectile: { anim: 'super_proj', speed: 540, w: 160, h: 112, spawnY: -64, scale: 1.6, chip: 34, knockback: 400, launchY: -380, color: '#fde047', piercing: true, spin: 3.5 } },
     }
   },

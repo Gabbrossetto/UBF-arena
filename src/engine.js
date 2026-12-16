@@ -1,7 +1,7 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=82';
-import { getFighterClass } from './roster.js?v=81';
-import { FighterAI } from './ai.js?v=80';
+import { Fighter } from './fighter.js?v=90';
+import { getFighterClass } from './roster.js?v=90';
+import { FighterAI } from './ai.js?v=90';
 import { STAGES, drawStageBackground } from './stage.js';
 import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=89';
 
@@ -112,9 +112,9 @@ export class GameEngine {
     const sp = this.assets.sprites[cfg.id];
     const f = new Fighter(slot, cfg, sp.data, sp.img, startX, facing);
     f.isBoss = Boolean(isBoss);
-    f.hpMult = isBoss ? Math.max(2.0, hpMult) : hpMult;
-    f.dmgMult = isBoss ? Math.max(2.0, dmgMult) : dmgMult;
-    if (f.hpMult !== 1.0 || f.isBoss) {
+    f.hpMult = hpMult;
+    f.dmgMult = dmgMult;
+    if (f.hpMult !== 1.0) {
       f.reset(startX, facing);
     }
     return f;
@@ -143,6 +143,7 @@ export class GameEngine {
     teamOpponent = 'cpu',
     mode = 'cpu',
     difficulty = 'normal',
+    aiSkill = null,
     stageIndex = 'auto',
     brutalEnabled = true,
     arcadeStage = 0,
@@ -178,7 +179,7 @@ export class GameEngine {
       const SYNC_SFX = new Set([
         'hitLight', 'hitHeavy', 'block', 'parry', 'whoosh', 'special', 'superFlash',
         'ko', 'visceralExplosion', 'win', 'roundStart', 'dash', 'jump',
-        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'superClashFinish', 'electricShock', 'iceFreeze', 'iceShatter', 'subPoof',
+        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'riskCancel', 'armorClang', 'superClashFinish', 'electricShock', 'iceFreeze', 'iceShatter', 'subPoof',
       ]);
       this.audio = new Proxy(this._rawAudio, {
         get: (target, prop) => {
@@ -214,7 +215,7 @@ export class GameEngine {
     }
 
     const useAI = !netRole && (mode === 'cpu' || mode === 'arcade' || (mode === 'team3v3' && teamOpponent === 'cpu'));
-    this.ai = useAI ? new FighterAI(difficulty) : (mode === 'training' ? new FighterAI('normal') : null);
+    this.ai = useAI ? new FighterAI(difficulty, aiSkill) : (mode === 'training' ? new FighterAI('normal') : null);
 
     this.p1 = this._createFighter(1, activeP1, 420, 1, false, 1.0, 1.0);
     this.p2 = this._createFighter(2, activeP2, 860, -1, isBoss, enemyHpMult, enemyDmgMult);
