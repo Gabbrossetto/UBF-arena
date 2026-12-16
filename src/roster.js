@@ -277,9 +277,9 @@ const RAW_ROSTER = [
       heavy:    { name: 'Direto Longo',     chip: 4,  startup: 0.12, active: 0.14, recovery: 0.20, range: 102, height: 88,  hitboxOffsetX: 10,  hitboxOffsetY: 84, knockback: 225, hitstun: 0.31, powerGain: 15, type: 'mid' },
       kick:     { name: 'Vômito Vaginal',   baseDamage: 66, chip: 4, startup: 0.09, active: 0.18, recovery: 0.18, range: 110, height: 112, hitboxOffsetX: 12,  hitboxOffsetY: 6,  knockback: 210, hitstun: 0.30, powerGain: 15, type: 'low', fxColor: '#bef264' },
       jump_kick:{ name: 'Voadora Seca',     chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 80,  height: 72,  hitboxOffsetX: 0,   hitboxOffsetY: 36, knockback: 165, hitstun: 0.25, powerGain: 12, type: 'high' },
-      special1: { name: 'Pescoçada Elástica',baseDamage: 108, chip: 18, startup: 0.14, active: 0.24, recovery: 0.38, range: 266, height: 78,  hitboxOffsetX: 12,  hitboxOffsetY: 108, knockback: 270, hitstun: 0.28, powerGain: 20, type: 'special', fxColor: '#38bdf8', drawScaleX: 0.72 },
+      special1: { name: 'Pescoçada Elástica',baseDamage: 108, chip: 18, startup: 0.14, active: 0.24, recovery: 0.38, range: 266, height: 78,  hitboxOffsetX: 12,  hitboxOffsetY: 108, knockback: 270, hitstun: 0.28, powerGain: 20, type: 'special', fxColor: '#38bdf8' },
       special2: { name: 'Cabeçada Celeste', baseDamage: 115, chip: 15, startup: 0.08, active: 0.24, recovery: 0.36, range: 104, height: 205, hitboxOffsetX: -36, hitboxOffsetY: 30, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#7dd3fc', dashX: 135, dashY: -400 },
-      super:    { name: 'FÚRIA DO PESCOÇO', baseDamage: 245, chip: 38, startup: 0.24, active: 0.44, recovery: 0.38, range: 187, height: 149, hitboxOffsetX: -11, hitboxOffsetY: 45, knockback: 410, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#fde047', drawScaleX: 1.10, drawScaleY: 1.10 },
+      super:    { name: 'FÚRIA DO PESCOÇO', baseDamage: 245, chip: 38, startup: 0.24, active: 0.44, recovery: 0.38, range: 215, height: 149, hitboxOffsetX: 6,   hitboxOffsetY: 45, knockback: 410, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#fde047' },
     }
   },
   {

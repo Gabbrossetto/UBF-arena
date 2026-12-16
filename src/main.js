@@ -1,4 +1,4 @@
-import { ROSTER, DUMMY_FIGHTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=91';
+import { ROSTER, DUMMY_FIGHTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=93';
 import { STAGES, TRAINING_STAGE } from './stage.js?v=91';
 import { ArcadeAudio } from './audio.js?v=91';
 import { ChiptuneBGM } from './bgm.js?v=92';
@@ -238,8 +238,8 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=92`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=92`),
+        fetch(`assets/sprites/${char.id}.json?v=93`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=93`),
         loadImage(`assets/portraits/${char.id}.png?v=92`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
