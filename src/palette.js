@@ -1,10 +1,10 @@
 // Automatic Player 2 Mirror-Match Palette Swap
-// Generates and caches recolored offscreen sprite atlases so P1 and P2 are
-// unmistakably distinct whenever both players pick the same fighter.
+// Generates and caches recolored offscreen sprite atlases with surgical
+// per-character rules that preserve skin tones, outlines, hair, and props.
 
 const altAtlasCache = new Map();
 
-function rgbToHslChroma(r, g, b) {
+function rgbInfo(r, g, b) {
   const rf = r / 255;
   const gf = g / 255;
   const bf = b / 255;
@@ -12,11 +12,12 @@ function rgbToHslChroma(r, g, b) {
   const min = Math.min(rf, gf, bf);
   const chroma = max - min;
   const l = (max + min) / 2;
+  const sHsv = max > 0 ? chroma / max : 0;
   let h = 0;
-  let s = 0;
+  let sHsl = 0;
 
   if (chroma > 0) {
-    s = l > 0.5 ? chroma / (2 - max - min) : chroma / (max + min);
+    sHsl = l > 0.5 ? chroma / (2 - max - min) : chroma / (max + min);
     if (max === rf) {
       h = ((gf - bf) / chroma + (gf < bf ? 6 : 0)) * 60;
     } else if (max === gf) {
@@ -25,7 +26,7 @@ function rgbToHslChroma(r, g, b) {
       h = ((rf - gf) / chroma + 4) * 60;
     }
   }
-  return [h, s, l, chroma];
+  return [h, sHsl, l, chroma, sHsv, max];
 }
 
 function hue2rgb(p, q, t) {
@@ -56,97 +57,90 @@ function hslToRgb(h, s, l) {
   ];
 }
 
-// Per-character outfit color remapping (preserves skin tones, hair, and props)
+// Per-character surgical outfit remapping (varied colors, zero outline/skin artifacts)
 function remapOutfitPixel(charId, r, g, b) {
-  const [h, s, l, chroma] = rgbToHslChroma(r, g, b);
+  const [h, sHsl, l, chroma, sHsv, v] = rgbInfo(r, g, b);
 
   switch (charId) {
     case 'jobson': {
       // Tricolor blue stripes & trim -> Vibrant Red (white/black stripes & orange basketball untouched)
-      if (h >= 175 && h <= 255 && s >= 0.16 && l >= 0.12 && chroma >= 0.05) {
+      if (h >= 175 && h <= 255 && sHsl >= 0.16 && l >= 0.12 && chroma >= 0.05) {
         const nh = (358 + (h - 205) * 0.25 + 360) % 360;
-        return hslToRgb(nh, Math.min(1, s * 1.12), l * 0.94);
+        return hslToRgb(nh, Math.min(1, sHsl * 1.12), l * 0.94);
       }
       return null;
     }
 
     case 'stinky': {
-      // Blue mechanic shirt & jeans -> Crimson Red; red collar/cuffs -> Cobalt Blue
-      if (h >= 180 && h <= 250 && s >= 0.18 && l >= 0.10 && chroma >= 0.05) {
-        const nh = (355 + (h - 210) * 0.25 + 360) % 360;
-        return hslToRgb(nh, Math.min(1, s * 1.08), l * 0.96);
+      // Blue mechanic uniform -> Forest/Emerald Green; red collar/cuffs -> Gold
+      if (h >= 180 && h <= 250 && sHsl >= 0.18 && l >= 0.10 && chroma >= 0.06) {
+        const nh = (138 + (h - 210) * 0.22 + 360) % 360;
+        return hslToRgb(nh, Math.min(1, sHsl * 0.95), l * 0.96);
       }
-      if ((h <= 14 || h >= 340) && s >= 0.42 && l >= 0.18 && l <= 0.65) {
-        return hslToRgb(212, Math.min(1, s * 0.95), l);
+      if ((h <= 14 || h >= 340) && sHsl >= 0.42 && l >= 0.18 && l <= 0.65 && chroma >= 0.16) {
+        return hslToRgb(42, Math.min(1, sHsl * 0.95), Math.min(0.65, l * 1.15));
       }
       return null;
     }
 
     case 'kazan': {
-      // Dark slate-blue coat & vest -> Deep Burgundy / Crimson Red (cream fur & gold cane untouched)
-      if (h >= 185 && h <= 255 && s >= 0.08 && l >= 0.10 && l <= 0.72 && chroma >= 0.03) {
-        return hslToRgb(352, Math.min(0.85, Math.max(0.32, s * 1.9)), l * 0.95);
-      }
-      return null;
-    }
-
-    case 'longneck': {
-      // Pure white t-shirt -> Crimson Red; blue denim shorts -> Dark Charcoal
-      const isWarmSkin = h >= 12 && h <= 45 && chroma >= 0.10;
-      if (chroma <= 0.18 && l >= 0.52 && !isWarmSkin) {
-        const t = Math.max(0, Math.min(1, (l - 0.52) / 0.48));
-        return hslToRgb(356, 0.78 - t * 0.08, 0.24 + t * 0.34);
-      }
-      if (h >= 185 && h <= 250 && s >= 0.16 && l >= 0.12 && chroma >= 0.05) {
-        return hslToRgb(220, s * 0.25, l * 0.65);
+      // Dark slate-blue suit & overcoat -> Royal Purple (cream fur, white shirt & gold cane untouched)
+      if (h >= 190 && h <= 255 && sHsl >= 0.10 && l >= 0.12 && l <= 0.70 && chroma >= 0.04) {
+        return hslToRgb(282, Math.min(0.75, Math.max(0.30, sHsl * 1.85)), l * 0.96);
       }
       return null;
     }
 
     case 'ratmaster': {
-      // Blue denim shorts -> Crimson Red; dark charcoal shirt -> Deep Wine/Crimson
-      if (h >= 185 && h <= 250 && s >= 0.18 && l >= 0.12 && chroma >= 0.05) {
-        return hslToRgb(356, Math.min(1, s * 1.15), l);
+      // Only clean details: blue denim shorts -> Crimson Red & yellow cheese badges -> Cyan (dark shirt/outlines untouched)
+      if (h >= 185 && h <= 250 && sHsl >= 0.18 && l >= 0.14 && chroma >= 0.06) {
+        const nh = (354 + (h - 210) * 0.2 + 360) % 360;
+        return hslToRgb(nh, Math.min(1, sHsl * 1.2), l * 0.96);
       }
-      if (chroma <= 0.10 && l >= 0.13 && l <= 0.36) {
-        return hslToRgb(352, 0.62, l * 1.08);
+      if (h >= 38 && h <= 64 && sHsl >= 0.50 && l >= 0.35 && chroma >= 0.22) {
+        return hslToRgb(168, Math.min(1, sHsl * 0.95), l);
+      }
+      return null;
+    }
+
+    case 'longneck': {
+      // White t-shirt (and its cool blue-gray shadow folds) -> Emerald Green; blue shorts -> Dark Charcoal
+      const isWarmSkin = h >= 8 && h <= 55 && chroma >= 0.06;
+      const isShirtShadow = h >= 190 && h <= 245 && sHsv <= 0.36 && l >= 0.44;
+      if (((chroma <= 0.16 && l >= 0.48) || isShirtShadow) && !isWarmSkin) {
+        const t = Math.max(0, Math.min(1, (l - 0.44) / 0.56));
+        return hslToRgb(142, 0.60 - t * 0.08, 0.22 + t * 0.36);
+      }
+      if (h >= 185 && h <= 250 && sHsl >= 0.16 && l >= 0.12 && chroma >= 0.06) {
+        return hslToRgb(220, sHsl * 0.22, l * 0.62);
       }
       return null;
     }
 
     case 'superautista': {
-      // Beige/cream t-shirt -> Royal Blue; dark charcoal shorts -> Burgundy
-      if (h >= 29 && h <= 68 && chroma >= 0.05 && chroma <= 0.36 && l >= 0.38 && l <= 0.96) {
-        const t = Math.max(0, Math.min(1, (l - 0.38) / 0.58));
-        return hslToRgb(212, 0.76 - t * 0.10, 0.22 + t * 0.38);
-      }
-      if (chroma <= 0.09 && l >= 0.13 && l <= 0.36) {
-        return hslToRgb(354, 0.55, l * 1.05);
+      // Beige t-shirt using HSV saturation so eyes, skin, and bright highlights stay spotless -> Royal Blue
+      if (h >= 27 && h <= 62 && sHsv >= 0.12 && sHsv <= 0.45 && v >= 0.42) {
+        const t = Math.max(0, Math.min(1, (l - 0.36) / 0.58));
+        return hslToRgb(214, 0.70 - t * 0.10, 0.24 + t * 0.34);
       }
       return null;
     }
 
     case 'kadu': {
-      // Blue swim shorts & gloves -> Crimson Red; dark shirt -> Deep Red; white lab coat -> Rose/Crimson
-      if (h >= 175 && h <= 250 && s >= 0.18 && l >= 0.15 && chroma >= 0.05) {
-        return hslToRgb(356, Math.min(1, s * 1.12), l * 0.92);
-      }
-      if (chroma <= 0.12 && l >= 0.16 && l <= 0.40) {
-        return hslToRgb(355, 0.68, l * 1.12);
-      }
-      const isWarmSkin = h >= 12 && h <= 45 && chroma >= 0.09;
-      if (chroma <= 0.16 && l >= 0.56 && !isWarmSkin) {
-        const t = Math.max(0, Math.min(1, (l - 0.56) / 0.44));
-        return hslToRgb(352, 0.56, 0.36 + t * 0.34);
+      // Only clean blue/cyan details (Carl's swim shorts + wife's mask & gloves) -> Vibrant Purple
+      // Leaves white lab coat, "NEW YORK" shirt, straw hat, hair, and skin 100% crisp & untouched
+      if (h >= 175 && h <= 250 && sHsl >= 0.20 && l >= 0.16 && chroma >= 0.08) {
+        const nh = (292 + (h - 205) * 0.25 + 360) % 360;
+        return hslToRgb(nh, Math.min(1, sHsl * 1.05), l * 0.94);
       }
       return null;
     }
 
     default: {
-      // Generic fallback for any future characters: shift non-skin saturated clothes by +145°
-      const isSkin = h >= 8 && h <= 46 && s >= 0.22 && l >= 0.22 && l <= 0.85;
-      if (!isSkin && chroma >= 0.12 && l >= 0.12 && l <= 0.88) {
-        return hslToRgb((h + 145) % 360, s, l);
+      // Generic fallback for any future characters: shift saturated non-skin clothes only
+      const isSkin = h >= 8 && h <= 46 && sHsv >= 0.22 && l >= 0.22 && l <= 0.85;
+      if (!isSkin && chroma >= 0.16 && l >= 0.14 && l <= 0.85) {
+        return hslToRgb((h + 145) % 360, sHsl, l);
       }
       return null;
     }
@@ -155,12 +149,12 @@ function remapOutfitPixel(charId, r, g, b) {
 
 export const ALT_PALETTE_INFO = {
   jobson:       { label: 'Camisa Vermelha', color: '#ef4444' },
-  stinky:       { label: 'Uniforme Vermelho', color: '#ef4444' },
-  kazan:        { label: 'Terno Bordô', color: '#dc2626' },
-  longneck:     { label: 'Camisa Vermelha', color: '#ef4444' },
-  ratmaster:    { label: 'Camisa Vinho', color: '#e11d48' },
-  superautista: { label: 'Camisa Azul', color: '#3b82f6' },
-  kadu:         { label: 'Camisa Vermelha', color: '#ef4444' },
+  stinky:       { label: 'Uniforme Verde',  color: '#22c55e' },
+  kazan:        { label: 'Terno Roxo',      color: '#a855f7' },
+  longneck:     { label: 'Camisa Verde',    color: '#22c55e' },
+  ratmaster:    { label: 'Bermuda Vermelha',color: '#ef4444' },
+  superautista: { label: 'Camisa Azul',     color: '#3b82f6' },
+  kadu:         { label: 'Detalhes Roxos',  color: '#c026d3' },
 };
 
 export function getAltPaletteInfo(charId) {
