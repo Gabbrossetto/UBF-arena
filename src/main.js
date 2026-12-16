@@ -107,7 +107,22 @@ const btnBack = document.getElementById('btn-back');
 const btnTouchToggle = document.getElementById('btn-touch-toggle');
 const btnTouchConfig = document.getElementById('btn-touch-config');
 const btnOrientation = document.getElementById('btn-orientation');
+const btnResize = document.getElementById('btn-resize');
+const resizeBar = document.getElementById('resize-bar');
+const btnResizeDown = document.getElementById('btn-resize-down');
+const btnResizeUp = document.getElementById('btn-resize-up');
+const resizeSlider = document.getElementById('resize-slider');
+const resizePct = document.getElementById('resize-pct');
+const btnResizeReset = document.getElementById('btn-resize-reset');
+const btnResizeClose = document.getElementById('btn-resize-close');
 const btnFullscreen = document.getElementById('btn-fullscreen');
+let appScalePct = 100;
+try {
+  const savedScale = Number(localStorage.getItem('kof_app_scale'));
+  if (Number.isFinite(savedScale) && savedScale >= 60 && savedScale <= 100) {
+    appScalePct = Math.round(savedScale / 5) * 5;
+  }
+} catch (_) {}
 const rotateBanner = document.getElementById('rotate-banner');
 const btnRotateNow = document.getElementById('btn-rotate-now');
 const btnUsePortrait = document.getElementById('btn-use-portrait');
@@ -1586,6 +1601,68 @@ function bindUI() {
     window.screen.orientation.addEventListener('change', updateOrientationUI);
   }
   applyOrientationPreference({ allowFullscreen: false });
+
+  const applyAppScale = (pct, persist = true) => {
+    const clamped = Math.max(60, Math.min(100, Math.round(Number(pct) / 5) * 5 || 100));
+    appScalePct = clamped;
+    document.documentElement.style.setProperty('--app-scale', (clamped / 100).toFixed(2));
+    document.body.classList.toggle('has-custom-size', clamped < 100);
+    if (btnResize) {
+      btnResize.textContent = `⤢ ${clamped}%`;
+      btnResize.classList.toggle('active-toggle', clamped < 100);
+    }
+    if (resizeSlider) resizeSlider.value = String(clamped);
+    if (resizePct) resizePct.textContent = `${clamped}%`;
+    if (persist) {
+      try { localStorage.setItem('kof_app_scale', String(clamped)); } catch (_) {}
+    }
+    if (touchController && isTouchControlsVisible()) {
+      requestAnimationFrame(() => touchController.applySavedLayout());
+    }
+  };
+  applyAppScale(appScalePct, false);
+
+  if (btnResize && resizeBar) {
+    btnResize.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.init(); audio.menuMove();
+      resizeBar.classList.toggle('hidden');
+    });
+    if (btnResizeDown) {
+      btnResizeDown.addEventListener('click', () => {
+        audio.init(); audio.menuMove();
+        applyAppScale(appScalePct - 5);
+      });
+    }
+    if (btnResizeUp) {
+      btnResizeUp.addEventListener('click', () => {
+        audio.init(); audio.menuMove();
+        applyAppScale(appScalePct + 5);
+      });
+    }
+    if (resizeSlider) {
+      resizeSlider.addEventListener('input', () => applyAppScale(resizeSlider.value));
+      resizeSlider.addEventListener('change', () => applyAppScale(resizeSlider.value));
+    }
+    if (btnResizeReset) {
+      btnResizeReset.addEventListener('click', () => {
+        audio.init(); audio.menuSelect();
+        applyAppScale(100);
+      });
+    }
+    if (btnResizeClose) {
+      btnResizeClose.addEventListener('click', () => {
+        audio.init(); audio.menuMove();
+        resizeBar.classList.add('hidden');
+      });
+    }
+    document.addEventListener('pointerdown', (e) => {
+      if (resizeBar.classList.contains('hidden')) return;
+      if (!resizeBar.contains(e.target) && e.target !== btnResize) {
+        resizeBar.classList.add('hidden');
+      }
+    });
+  }
 
   if (btnFullscreen) {
     const syncFsLabel = () => {

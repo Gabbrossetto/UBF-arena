@@ -3585,6 +3585,113 @@ body {
   }
 }
 
+/* ============================================================
+   SCREEN RESIZE BUTTON & FLOATING TOOLBAR (PC + MOBILE)
+   ============================================================ */
+#btn-resize {
+  font-size: 11px;
+  padding: 5px 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#btn-resize.active-toggle {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(245, 185, 34, 0.14);
+}
+
+.resize-bar {
+  position: fixed;
+  top: 46px;
+  right: 10px;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  max-width: calc(100vw - 20px);
+  background: rgba(14, 18, 28, 0.96);
+  border: 1.5px solid rgba(245, 185, 34, 0.65);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(8px);
+}
+
+.resize-bar-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+.resize-step-btn {
+  min-width: 28px;
+  padding: 4px 8px !important;
+  font-size: 14px !important;
+  line-height: 1;
+}
+
+.resize-slider {
+  width: 108px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.resize-pct {
+  min-width: 38px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.resize-reset-btn,
+.resize-close-btn {
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+}
+
+body.has-custom-size {
+  justify-content: center;
+  align-items: center;
+  background: radial-gradient(circle at 50% 0%, #1c2230 0%, #05070c 75%);
+}
+
+body.has-custom-size .cabinet-shell {
+  width: calc(var(--app-scale, 1) * 100vw);
+  height: calc(var(--app-scale, 1) * 100dvh);
+  min-height: calc(var(--app-scale, 1) * 100dvh);
+  max-height: calc(var(--app-scale, 1) * 100dvh);
+  border: 1px solid rgba(245, 185, 34, 0.35);
+  border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+  overflow: auto;
+}
+
+body.in-arena.has-custom-size .cabinet-shell,
+body.in-arena.has-custom-size .stage-frame,
+body.in-arena.has-custom-size .arena-screen,
+body.in-arena.has-custom-size .arena-canvas-wrap {
+  height: calc(var(--app-scale, 1) * 100dvh);
+  min-height: calc(var(--app-scale, 1) * 100dvh);
+  max-height: calc(var(--app-scale, 1) * 100dvh);
+}
+
+@media (max-width: 760px) {
+  .resize-bar {
+    top: 42px;
+    right: 6px;
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .resize-slider {
+    width: 82px;
+  }
+}
+
+
 
 
 </style>
@@ -3610,11 +3717,22 @@ body {
         <button id="btn-touch-toggle" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="touch_off" data-state-label="AUTO" type="button" title="Mostrar/ocultar controles virtuais na tela" aria-label="Touch: Auto"><img src="assets/ui/btn_touch_off.png?v=84" alt="Touch" draggable="false" /><span class="stone-state-pill">AUTO</span></button>
         <button id="btn-touch-config" class="arcade-btn ghost stone-img-btn" data-stone="controles" type="button" title="Mover e redimensionar controles touch (pinça)" aria-label="Configurar posição e tamanho dos controles touch"><img src="assets/ui/btn_controles.png?v=84" alt="Controles" draggable="false" /></button>
         <button id="btn-orientation" class="arcade-btn ghost hidden" type="button" title="Alternar orientação da tela no celular">Tela: Paisagem</button>
+        <button id="btn-resize" class="arcade-btn ghost" type="button" title="Redimensionar tamanho da tela (PC e Celular)" aria-label="Redimensionar tela">⤢ 100%</button>
         <button id="btn-fullscreen" class="arcade-btn ghost" type="button" title="Tela cheia" aria-label="Tela cheia">⛶</button>
         <button id="btn-install" class="arcade-btn primary hidden" type="button" title="Instalar UBF 98 como aplicativo">⬇ Instalar</button>
         <button id="btn-back" class="arcade-btn danger hidden" type="button">Seleção</button>
       </div>
     </header>
+
+    <div id="resize-bar" class="resize-bar hidden" role="dialog" aria-label="Redimensionar tamanho da tela">
+      <span class="resize-bar-title">⤢ Tamanho:</span>
+      <button id="btn-resize-down" class="arcade-btn ghost resize-step-btn" type="button" aria-label="Diminuir tela">−</button>
+      <input id="resize-slider" class="resize-slider" type="range" min="60" max="100" step="5" value="100" aria-label="Porcentagem do tamanho da tela" />
+      <button id="btn-resize-up" class="arcade-btn ghost resize-step-btn" type="button" aria-label="Aumentar tela">+</button>
+      <span id="resize-pct" class="resize-pct">100%</span>
+      <button id="btn-resize-reset" class="arcade-btn primary resize-reset-btn" type="button">Cheia</button>
+      <button id="btn-resize-close" class="arcade-btn ghost resize-close-btn" type="button" aria-label="Fechar">✕</button>
+    </div>
 
     <div id="rotate-banner" class="rotate-banner hidden" role="status">
       <span class="rotate-banner-text">📱 <b>Modo Paisagem</b> recomendado para jogar</span>
@@ -11383,7 +11501,22 @@ const btnBack = document.getElementById('btn-back');
 const btnTouchToggle = document.getElementById('btn-touch-toggle');
 const btnTouchConfig = document.getElementById('btn-touch-config');
 const btnOrientation = document.getElementById('btn-orientation');
+const btnResize = document.getElementById('btn-resize');
+const resizeBar = document.getElementById('resize-bar');
+const btnResizeDown = document.getElementById('btn-resize-down');
+const btnResizeUp = document.getElementById('btn-resize-up');
+const resizeSlider = document.getElementById('resize-slider');
+const resizePct = document.getElementById('resize-pct');
+const btnResizeReset = document.getElementById('btn-resize-reset');
+const btnResizeClose = document.getElementById('btn-resize-close');
 const btnFullscreen = document.getElementById('btn-fullscreen');
+let appScalePct = 100;
+try {
+  const savedScale = Number(localStorage.getItem('kof_app_scale'));
+  if (Number.isFinite(savedScale) && savedScale >= 60 && savedScale <= 100) {
+    appScalePct = Math.round(savedScale / 5) * 5;
+  }
+} catch (_) {}
 const rotateBanner = document.getElementById('rotate-banner');
 const btnRotateNow = document.getElementById('btn-rotate-now');
 const btnUsePortrait = document.getElementById('btn-use-portrait');
@@ -12862,6 +12995,68 @@ function bindUI() {
     window.screen.orientation.addEventListener('change', updateOrientationUI);
   }
   applyOrientationPreference({ allowFullscreen: false });
+
+  const applyAppScale = (pct, persist = true) => {
+    const clamped = Math.max(60, Math.min(100, Math.round(Number(pct) / 5) * 5 || 100));
+    appScalePct = clamped;
+    document.documentElement.style.setProperty('--app-scale', (clamped / 100).toFixed(2));
+    document.body.classList.toggle('has-custom-size', clamped < 100);
+    if (btnResize) {
+      btnResize.textContent = `⤢ ${clamped}%`;
+      btnResize.classList.toggle('active-toggle', clamped < 100);
+    }
+    if (resizeSlider) resizeSlider.value = String(clamped);
+    if (resizePct) resizePct.textContent = `${clamped}%`;
+    if (persist) {
+      try { localStorage.setItem('kof_app_scale', String(clamped)); } catch (_) {}
+    }
+    if (touchController && isTouchControlsVisible()) {
+      requestAnimationFrame(() => touchController.applySavedLayout());
+    }
+  };
+  applyAppScale(appScalePct, false);
+
+  if (btnResize && resizeBar) {
+    btnResize.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.init(); audio.menuMove();
+      resizeBar.classList.toggle('hidden');
+    });
+    if (btnResizeDown) {
+      btnResizeDown.addEventListener('click', () => {
+        audio.init(); audio.menuMove();
+        applyAppScale(appScalePct - 5);
+      });
+    }
+    if (btnResizeUp) {
+      btnResizeUp.addEventListener('click', () => {
+        audio.init(); audio.menuMove();
+        applyAppScale(appScalePct + 5);
+      });
+    }
+    if (resizeSlider) {
+      resizeSlider.addEventListener('input', () => applyAppScale(resizeSlider.value));
+      resizeSlider.addEventListener('change', () => applyAppScale(resizeSlider.value));
+    }
+    if (btnResizeReset) {
+      btnResizeReset.addEventListener('click', () => {
+        audio.init(); audio.menuSelect();
+        applyAppScale(100);
+      });
+    }
+    if (btnResizeClose) {
+      btnResizeClose.addEventListener('click', () => {
+        audio.init(); audio.menuMove();
+        resizeBar.classList.add('hidden');
+      });
+    }
+    document.addEventListener('pointerdown', (e) => {
+      if (resizeBar.classList.contains('hidden')) return;
+      if (!resizeBar.contains(e.target) && e.target !== btnResize) {
+        resizeBar.classList.add('hidden');
+      }
+    });
+  }
 
   if (btnFullscreen) {
     const syncFsLabel = () => {

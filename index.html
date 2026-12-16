@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=84" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png?v=84" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=84" />
-  <link rel="stylesheet" href="styles.css?v=85" />
+  <link rel="stylesheet" href="styles.css?v=86" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
@@ -37,11 +37,22 @@
         <button id="btn-touch-toggle" class="arcade-btn ghost stone-img-btn stone-toggle" data-stone="touch_off" data-state-label="AUTO" type="button" title="Mostrar/ocultar controles virtuais na tela" aria-label="Touch: Auto"><img src="assets/ui/btn_touch_off.png?v=84" alt="Touch" draggable="false" /><span class="stone-state-pill">AUTO</span></button>
         <button id="btn-touch-config" class="arcade-btn ghost stone-img-btn" data-stone="controles" type="button" title="Mover e redimensionar controles touch (pinça)" aria-label="Configurar posição e tamanho dos controles touch"><img src="assets/ui/btn_controles.png?v=84" alt="Controles" draggable="false" /></button>
         <button id="btn-orientation" class="arcade-btn ghost hidden" type="button" title="Alternar orientação da tela no celular">Tela: Paisagem</button>
+        <button id="btn-resize" class="arcade-btn ghost" type="button" title="Redimensionar tamanho da tela (PC e Celular)" aria-label="Redimensionar tela">⤢ 100%</button>
         <button id="btn-fullscreen" class="arcade-btn ghost" type="button" title="Tela cheia" aria-label="Tela cheia">⛶</button>
         <button id="btn-install" class="arcade-btn primary hidden" type="button" title="Instalar UBF 98 como aplicativo">⬇ Instalar</button>
         <button id="btn-back" class="arcade-btn danger hidden" type="button">Seleção</button>
       </div>
     </header>
+
+    <div id="resize-bar" class="resize-bar hidden" role="dialog" aria-label="Redimensionar tamanho da tela">
+      <span class="resize-bar-title">⤢ Tamanho:</span>
+      <button id="btn-resize-down" class="arcade-btn ghost resize-step-btn" type="button" aria-label="Diminuir tela">−</button>
+      <input id="resize-slider" class="resize-slider" type="range" min="60" max="100" step="5" value="100" aria-label="Porcentagem do tamanho da tela" />
+      <button id="btn-resize-up" class="arcade-btn ghost resize-step-btn" type="button" aria-label="Aumentar tela">+</button>
+      <span id="resize-pct" class="resize-pct">100%</span>
+      <button id="btn-resize-reset" class="arcade-btn primary resize-reset-btn" type="button">Cheia</button>
+      <button id="btn-resize-close" class="arcade-btn ghost resize-close-btn" type="button" aria-label="Fechar">✕</button>
+    </div>
 
     <div id="rotate-banner" class="rotate-banner hidden" role="status">
       <span class="rotate-banner-text">📱 <b>Modo Paisagem</b> recomendado para jogar</span>
@@ -324,6 +335,6 @@
     </ol>
   </dialog>
 
-  <script type="module" src="src/main.js?v=85"></script>
+  <script type="module" src="src/main.js?v=86"></script>
 </body>
 </html>
