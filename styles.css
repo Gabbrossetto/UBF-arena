@@ -1287,6 +1287,21 @@ body {
   background: rgba(51, 65, 85, 0.95);
 }
 
+.touch-menu-btn {
+  padding: 0 11px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  border-color: rgba(239, 68, 68, 0.65);
+  background: rgba(127, 29, 29, 0.85);
+  color: #fecaca;
+}
+
+.touch-menu-btn:active {
+  background: rgba(185, 28, 28, 0.95);
+  color: #ffffff;
+}
+
 .touch-right {
   flex-direction: column;
   align-items: flex-end;
@@ -3655,6 +3670,7 @@ body {
 }
 
 .cabinet-shell {
+  position: relative;
   width: calc(var(--app-scale, 1) * 100vw);
   width: calc(var(--app-scale, 1) * 100dvw);
   height: calc(var(--app-scale, 1) * 100dvh);
@@ -3749,13 +3765,13 @@ body.in-arena .controls-strip {
 }
 
 /* ============================================================
-   CRT / ARCADE SHADER OVERLAY
+   CRT / ARCADE SHADER OVERLAY (ALL SCREENS & MENUS)
    ============================================================ */
 .crt-overlay {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 4;
+  z-index: 95;
 }
 
 body.crt-arcade .canvas-stage-box {
@@ -3766,6 +3782,14 @@ body.crt-arcade .canvas-stage-box {
 body.crt-arcade #game-canvas {
   image-rendering: pixelated;
   filter: contrast(1.07) saturate(1.13) brightness(1.03);
+}
+
+body.crt-arcade .intro-screen,
+body.crt-arcade .menu-screen,
+body.crt-arcade .story-intro-screen,
+body.crt-arcade .select-screen,
+body.crt-arcade .tower-screen {
+  filter: contrast(1.05) saturate(1.09) brightness(1.02);
 }
 
 body.crt-arcade .crt-overlay {
@@ -3801,6 +3825,14 @@ body.crt-soft #game-canvas {
   filter: contrast(1.04) saturate(1.06) brightness(1.01);
 }
 
+body.crt-soft .intro-screen,
+body.crt-soft .menu-screen,
+body.crt-soft .story-intro-screen,
+body.crt-soft .select-screen,
+body.crt-soft .tower-screen {
+  filter: contrast(1.02) saturate(1.04) brightness(1.01);
+}
+
 body.crt-soft .crt-overlay {
   background:
     radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 68%, rgba(0, 0, 0, 0.24) 100%),
@@ -3814,13 +3846,58 @@ body.crt-soft .crt-overlay {
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.28);
 }
 
-body.crt-off #game-canvas {
+body.crt-off #game-canvas,
+body.crt-off .intro-screen,
+body.crt-off .menu-screen,
+body.crt-off .story-intro-screen,
+body.crt-off .select-screen,
+body.crt-off .tower-screen {
   image-rendering: auto;
   filter: none;
 }
 
 body.crt-off .crt-overlay {
   display: none;
+}
+
+/* ============================================================
+   MIRROR MATCH P2 ALTERNATE PALETTE BADGE
+   ============================================================ */
+.preview-slot-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.p2-preview .preview-slot-row {
+  justify-content: flex-end;
+}
+
+.mirror-alt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff;
+  background: color-mix(in srgb, var(--alt-color, #ef4444) 24%, rgba(15, 23, 42, 0.92));
+  border: 1px solid var(--alt-color, #ef4444);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--alt-color, #ef4444) 35%, transparent);
+  white-space: nowrap;
+}
+
+.mirror-alt-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--alt-color, #ef4444);
+  box-shadow: 0 0 6px var(--alt-color, #ef4444);
+  flex-shrink: 0;
 }
 
 /* ============================================================

@@ -3,6 +3,7 @@ import { Fighter } from './fighter.js?v=82';
 import { getFighterClass } from './roster.js?v=81';
 import { FighterAI } from './ai.js?v=80';
 import { STAGES, drawStageBackground } from './stage.js';
+import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=88';
 
 export class GameEngine {
   constructor(canvas, audio, assets, onMatchEnd, bgm = null) {
@@ -119,6 +120,21 @@ export class GameEngine {
     return f;
   }
 
+  _syncMirrorPalette() {
+    if (!this.p1 || !this.p2) return;
+    const p1Sp = this.assets.sprites[this.p1.config.id];
+    const p2Sp = this.assets.sprites[this.p2.config.id];
+    if (p1Sp) {
+      this.p1.atlasImg = p1Sp.img;
+      this.p1.isAltPalette = false;
+    }
+    if (p2Sp) {
+      const isMirror = this.p1.config.id === this.p2.config.id;
+      this.p2.isAltPalette = isMirror;
+      this.p2.atlasImg = isMirror ? getAltSpriteAtlas(this.p2.config.id, p2Sp.img) : p2Sp.img;
+    }
+  }
+
   startMatch({
     p1Config,
     p2Config,
@@ -202,6 +218,7 @@ export class GameEngine {
 
     this.p1 = this._createFighter(1, activeP1, 420, 1, false, 1.0, 1.0);
     this.p2 = this._createFighter(2, activeP2, 860, -1, isBoss, enemyHpMult, enemyDmgMult);
+    this._syncMirrorPalette();
 
     this.round = 1;
     this.paused = false;
@@ -246,6 +263,7 @@ export class GameEngine {
       this.p1.reset(420, 1);
       this.p2.reset(860, -1);
     }
+    this._syncMirrorPalette();
 
     if (this.mode === 'training') {
       this.p1.power = 300;
@@ -1124,13 +1142,23 @@ export class GameEngine {
     this.p2TeamIdx = snap.t2;
 
     // Swap fighter sprite if Team 3v3 advanced to next teammate
+    let swappedTeamFighter = false;
     if (this.p1Team && snap.p1.id !== this.p1.config.id) {
       const cfg = this.p1Team.find((c) => c.id === snap.p1.id);
-      if (cfg) this.p1 = this._createFighter(1, cfg, snap.p1.x, snap.p1.f, false);
+      if (cfg) {
+        this.p1 = this._createFighter(1, cfg, snap.p1.x, snap.p1.f, false);
+        swappedTeamFighter = true;
+      }
     }
     if (this.p2Team && snap.p2.id !== this.p2.config.id) {
       const cfg = this.p2Team.find((c) => c.id === snap.p2.id);
-      if (cfg) this.p2 = this._createFighter(2, cfg, snap.p2.x, snap.p2.f, false);
+      if (cfg) {
+        this.p2 = this._createFighter(2, cfg, snap.p2.x, snap.p2.f, false);
+        swappedTeamFighter = true;
+      }
+    }
+    if (swappedTeamFighter) {
+      this._syncMirrorPalette();
     }
 
     this._applyFighter(this.p1, snap.p1);
@@ -2913,9 +2941,20 @@ export class GameEngine {
       }
       ctx.restore();
     }
-    ctx.strokeStyle = fighter.isBoss ? '#c084fc' : fighter.config.accent;
+    const altInfo = fighter.isAltPalette ? getAltPaletteInfo(fighter.config.id) : null;
+    ctx.strokeStyle = fighter.isBoss ? '#c084fc' : (altInfo ? altInfo.color : fighter.config.accent);
     ctx.lineWidth = 2.5;
     ctx.strokeRect(x, y, 58, 58);
+
+    if (altInfo) {
+      ctx.fillStyle = altInfo.color;
+      ctx.fillRect(x + 2, y + 43, 24, 13);
+      ctx.font = '900 9px monospace';
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('2P', x + 14, y + 50);
+    }
 
     const cls = getFighterClass(fighter.config);
     ctx.fillStyle = 'rgba(9, 13, 22, 0.92)';

@@ -2,9 +2,10 @@ import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFight
 import { STAGES } from './stage.js?v=36';
 import { ArcadeAudio } from './audio.js?v=84';
 import { ChiptuneBGM } from './bgm.js?v=58';
-import { GameEngine } from './engine.js?v=84';
+import { GameEngine } from './engine.js?v=88';
+import { getAltPaletteInfo } from './palette.js?v=88';
 import { OnlineClient } from './net.js?v=36';
-import { createTouchController } from './touch.js?v=80';
+import { createTouchController } from './touch.js?v=88';
 import { initPWA } from './pwa.js?v=45';
 
 const STORY_COMICS = [
@@ -169,6 +170,7 @@ const touchControlsEl = document.getElementById('touch-controls');
 const touchDpadEl = document.getElementById('touch-dpad');
 const touchDpadNubEl = document.getElementById('touch-dpad-nub');
 const touchButtonsEl = document.getElementById('touch-buttons');
+const touchMenuBtnEl = document.getElementById('touch-menu-btn');
 const touchPauseBtnEl = document.getElementById('touch-pause-btn');
 const touchConfigBtnEl = document.getElementById('touch-config-btn');
 const clashMashOverlayEl = document.getElementById('clash-mash-overlay');
@@ -416,6 +418,11 @@ function renderClassFilterBar() {
 function renderTeamPreview(el, teamIndices, slot) {
   const lead = ROSTER[teamIndices[0]];
   const slotLabel = slot === 1 ? 'TIME PLAYER 1 (3v3)' : (state.teamOpponent === 'cpu' ? 'TIME CPU (3v3)' : 'TIME PLAYER 2 (3v3)');
+  const isMirrorLead = slot === 2 && state.p1Team[0] === teamIndices[0];
+  const altInfo = isMirrorLead ? getAltPaletteInfo(lead.id) : null;
+  const altBadge = altInfo
+    ? `<span class="mirror-alt-badge" style="--alt-color:${altInfo.color}" title="Cor alternativa automática para diferenciar do P1"><span class="mirror-alt-dot"></span>COR P2 · ${altInfo.label}</span>`
+    : '';
   const chips = teamIndices.map((rIdx, pos) => {
     const c = ROSTER[rIdx];
     const cls = getFighterClass(c);
@@ -424,7 +431,10 @@ function renderTeamPreview(el, teamIndices, slot) {
   el.innerHTML = `
     <img class="preview-portrait" src="${getPortraitSrc(lead.id)}" alt="${lead.name}" />
     <div class="preview-info">
-      <div class="preview-slot ${slot === 1 ? 'p1' : 'p2'}">${slotLabel}</div>
+      <div class="preview-slot-row">
+        <div class="preview-slot ${slot === 1 ? 'p1' : 'p2'}">${slotLabel}</div>
+        ${altBadge}
+      </div>
       <div class="preview-head">
         <div class="preview-name" style="color:${lead.accent}">${lead.name}</div>
         ${renderClassBadge(lead, true)}
@@ -456,10 +466,18 @@ function renderPreview(el, char, slot) {
   const slotLabel = slot === 1
     ? 'PLAYER 1'
     : (state.mode === 'training' ? 'BONECO DE TREINO' : (state.mode === 'cpu' ? 'CPU' : 'PLAYER 2'));
+  const isMirror = slot === 2 && state.p1Index === state.p2Index;
+  const altInfo = isMirror ? getAltPaletteInfo(char.id) : null;
+  const altBadge = altInfo
+    ? `<span class="mirror-alt-badge" style="--alt-color:${altInfo.color}" title="Cor alternativa automática para diferenciar do P1"><span class="mirror-alt-dot"></span>COR P2 · ${altInfo.label}</span>`
+    : '';
   el.innerHTML = `
     <img class="preview-portrait" src="${getPortraitSrc(char.id)}" alt="${char.name}" />
     <div class="preview-info">
-      <div class="preview-slot ${slot === 1 ? 'p1' : 'p2'}">${slotLabel}</div>
+      <div class="preview-slot-row">
+        <div class="preview-slot ${slot === 1 ? 'p1' : 'p2'}">${slotLabel}</div>
+        ${altBadge}
+      </div>
       <div class="preview-head">
         <div class="preview-name" style="color:${char.accent}">${char.name}</div>
         ${renderClassBadge(char)}
@@ -1471,6 +1489,7 @@ function bindUI() {
     dpadEl: touchDpadEl,
     nubEl: touchDpadNubEl,
     buttonsRootEl: touchButtonsEl,
+    menuBtnEl: touchMenuBtnEl,
     pauseBtnEl: touchPauseBtnEl,
     configBtnEl: touchConfigBtnEl,
     editorBarEl: touchEditorBarEl,
@@ -1491,6 +1510,11 @@ function bindUI() {
     },
     onInputChange: (nextInput) => {
       if (engine) engine.setTouchInput(nextInput);
+    },
+    onReturnMenu: () => {
+      audio.init();
+      audio.menuMove();
+      returnToMenu();
     },
     onPauseToggle: () => {
       if (engine && engine.running) {

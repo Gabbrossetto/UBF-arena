@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=84" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png?v=84" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=84" />
-  <link rel="stylesheet" href="styles.css?v=87" />
+  <link rel="stylesheet" href="styles.css?v=88" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
@@ -202,7 +202,6 @@
         <div class="arena-canvas-wrap">
           <div class="canvas-stage-box" id="canvas-stage-box">
             <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
-            <div class="crt-overlay" aria-hidden="true"></div>
           </div>
           <div id="training-bar" class="training-bar hidden">
             <button id="btn-hitboxes" class="arcade-btn ghost" type="button">Hitboxes: OFF</button>
@@ -255,8 +254,9 @@
             </div>
           </div>
 
-          <div id="touch-center" class="touch-center" data-layout-id="center" data-layout-label="Pausa">
-            <button id="touch-pause-btn" class="touch-mini-btn" type="button" aria-label="Pausar">⏸</button>
+          <div id="touch-center" class="touch-center" data-layout-id="center" data-layout-label="Menu / Pausa">
+            <button id="touch-menu-btn" class="touch-mini-btn touch-menu-btn" type="button" aria-label="Voltar ao Menu" title="Voltar ao Menu">← MENU</button>
+            <button id="touch-pause-btn" class="touch-mini-btn" type="button" aria-label="Pausar" title="Pausar">⏸</button>
             <button id="touch-config-btn" class="touch-mini-btn" type="button" aria-label="Configurar controles" title="Mover e redimensionar controles">⚙</button>
           </div>
 
@@ -293,6 +293,7 @@
         <span><b>1</b> Leve · <b>2</b> Forte · <b>3</b> Chute · <b>4/5</b> Esp. · <b>6/Enter</b> SUPER · <b>7 / 1+2</b> MAX Mode &amp; Guard Cancel</span>
       </div>
     </footer>
+    <div class="crt-overlay" aria-hidden="true"></div>
   </div>
 
   <!-- SETTINGS DIALOG -->
@@ -307,7 +308,7 @@
         <div class="settings-row">
           <div class="settings-label">
             <strong>Filtro CRT Arcade</strong>
-            <span>Suaviza pixels em telas maiores</span>
+            <span>Efeito retrô em todas as telas, menus e lutas</span>
           </div>
           <button id="btn-crt" class="arcade-btn ghost active-toggle" type="button" title="Filtro CRT Arcade (melhora o visual em telas grandes)" aria-label="Filtro CRT: Arcade">📺 CRT: ON</button>
         </div>
@@ -405,6 +406,6 @@
     </ol>
   </dialog>
 
-  <script type="module" src="src/main.js?v=87"></script>
+  <script type="module" src="src/main.js?v=88"></script>
 </body>
 </html>

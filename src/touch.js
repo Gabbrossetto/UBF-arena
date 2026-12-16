@@ -35,6 +35,7 @@ export function createTouchController({
   dpadEl,
   nubEl,
   buttonsRootEl,
+  menuBtnEl,
   pauseBtnEl,
   configBtnEl,
   editorBarEl,
@@ -42,6 +43,7 @@ export function createTouchController({
   editorLiveEl,
   editorButtons = {},
   onInputChange,
+  onReturnMenu,
   onPauseToggle,
   onFirstTouch,
   onOpenConfig,
@@ -387,6 +389,15 @@ export function createTouchController({
       btn.addEventListener('pointerup', endBtn);
       btn.addEventListener('pointercancel', endBtn);
       btn.addEventListener('lostpointercapture', endBtn);
+    });
+  }
+
+  if (menuBtnEl) {
+    menuBtnEl.addEventListener('pointerdown', (e) => {
+      if (editing) return;
+      e.preventDefault();
+      if (onFirstTouch) onFirstTouch();
+      if (onReturnMenu) onReturnMenu();
     });
   }
 
