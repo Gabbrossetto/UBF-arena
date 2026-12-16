@@ -232,6 +232,7 @@ export class Fighter {
     engine.spawnSparks(this.x + this.facing * 24, this.y - 88, '#fde047', 22, false);
     engine.spawnSparks(this.x + this.facing * 24, this.y - 88, '#38bdf8', 12, true);
     engine.spawnFloatingText(this.x, this.y - 158, '★ PARRY! +18% DMG ★', '#fde047');
+    if (this.slot === 1) engine.emitTutorialEvent?.('parry');
   }
 
   _getBuffDmgMult() {
@@ -345,6 +346,7 @@ export class Fighter {
       life: 0.28,
       maxLife: 0.28,
     });
+    if (this.slot === 1) engine.emitTutorialEvent?.('riskCancel');
     return true;
   }
 
@@ -581,6 +583,7 @@ export class Fighter {
     engine.spawnSubstitutionFX?.(oldX, oldY, this.x, this.y, this.facing);
     engine.audio.subPoof?.();
     engine.shake = Math.max(engine.shake, 5);
+    if (this.slot === 1) engine.emitTutorialEvent?.('sub');
     return true;
   }
 
@@ -681,6 +684,7 @@ export class Fighter {
         engine.spawnSparks(this.x, this.y - 95, '#ffffff', 14, true);
         engine.spawnFloatingText(this.x, this.y - 168, '★ GUARD CRUSH! ★', '#f43f5e');
       }
+      if (this.slot === 1) engine.emitTutorialEvent?.('block');
       return true;
     }
 
@@ -708,6 +712,7 @@ export class Fighter {
       engine.spawnSparks(this.x - atkFacing * 16, this.y - 96, '#f59e0b', 20, false);
       engine.spawnSparks(this.x - atkFacing * 16, this.y - 96, '#fef08a', 12, true);
       engine.spawnFloatingText(this.x, this.y - 160, '🛡 ARMOR!', '#fbbf24');
+      if (this.slot === 1) engine.emitTutorialEvent?.('armor');
       return true;
     }
 
@@ -759,6 +764,15 @@ export class Fighter {
       attacker.comboTimer = 1.32;
       if (this.freezeTimer <= 0 && !move.freezeDuration) {
         attacker.addPower(move.powerGain || 12);
+      }
+      if (attacker.slot === 1) {
+        if (isCounter) engine.emitTutorialEvent?.('counter');
+        if (attacker.comboCount >= 2) engine.emitTutorialEvent?.('combo', { hits: attacker.comboCount });
+        if (attacker.currentMoveKey === 'special2' && !this.grounded) engine.emitTutorialEvent?.('antiAir');
+        const hitKey = move.type === 'super'
+          ? 'super'
+          : (move.isProjectile ? 'special1' : attacker.currentMoveKey);
+        if (hitKey) engine.emitTutorialEvent?.('moveHit', { moveKey: hitKey });
       }
     }
     this.addPower(Math.round(scaledDamage * 0.14));
@@ -1128,8 +1142,13 @@ export class Fighter {
             else if (pressed.special1) this.startAttack('special1', engine);
             else if (pressed.special2) this.startAttack('special2', engine);
             else if (this.config.weightClass === 'light' && this.currentMoveKey === 'light') {
-              if (pressed.kick) this.startAttack('kick', engine);
-              else if (pressed.heavy) this.startAttack('heavy', engine);
+              if (pressed.kick) {
+                this.startAttack('kick', engine);
+                if (this.slot === 1) engine.emitTutorialEvent?.('lightChain');
+              } else if (pressed.heavy) {
+                this.startAttack('heavy', engine);
+                if (this.slot === 1) engine.emitTutorialEvent?.('lightChain');
+              }
             }
           }
         }
@@ -1279,6 +1298,7 @@ export class Fighter {
           this.setAnim(triggerDash === this.facing ? 'dash' : 'retreat', true);
           engine.audio.dash();
           engine.spawnDust(this.x, 0, -triggerDash);
+          if (this.slot === 1) engine.emitTutorialEvent?.('dash');
         } else if (pressed.up) {
           this.state = 'jumpsquat';
           this.stateTimer = this.config.jumpStartup ?? ((this.config.jumpStartupFrames ?? 4) / 60);

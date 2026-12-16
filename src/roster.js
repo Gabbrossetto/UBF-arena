@@ -343,3 +343,23 @@ const RAW_ROSTER = [
 ];
 
 export const ROSTER = RAW_ROSTER.map(resolveFighter);
+
+export const DUMMY_FIGHTER = resolveFighter({
+  id: 'dummy',
+  name: 'BONECO DE TREINO',
+  subtitle: 'Instrutor Ragdoll',
+  weightClass: 'medium',
+  accent: '#38bdf8',
+  accentDark: '#0369a1',
+  scale: 2.15,
+  archetype: 'brawler',
+  moves: {
+    light:    { name: 'Soco de Pano',     baseDamage: 24, chip: 0,  startup: 0.16, active: 0.12, recovery: 0.24, range: 96,  height: 70, knockback: 110, hitstun: 0.20, powerGain: 8,  type: 'mid' },
+    heavy:    { name: 'Chicotada Lenta',  baseDamage: 48, chip: 3,  startup: 0.32, active: 0.14, recovery: 0.32, range: 122, height: 82, knockback: 165, hitstun: 0.26, powerGain: 12, type: 'mid', fxColor: '#fbbf24' },
+    kick:     { name: 'Rasteira de Pano', baseDamage: 36, chip: 2,  startup: 0.22, active: 0.14, recovery: 0.26, range: 112, height: 68, knockback: 140, hitstun: 0.24, powerGain: 10, type: 'low', fxColor: '#38bdf8' },
+    jump_kick:{ name: 'Pulo Ragdoll',     baseDamage: 38, chip: 0,  startup: 0.10, active: 0.22, recovery: 0.14, range: 96,  height: 75, knockback: 145, hitstun: 0.24, powerGain: 10, type: 'high' },
+    special1: { name: 'Botão Arremessado',baseDamage: 55, chip: 10, startup: 0.22, active: 0.14, recovery: 0.34, cooldown: 1.4, range: 85, height: 70, knockback: 180, hitstun: 0.24, powerGain: 14, type: 'special', fxColor: '#38bdf8', projectile: { anim: 'projectile', speed: 430, w: 46, h: 28, spawnY: -108, scale: 1.45, chip: 10, knockback: 180, color: '#38bdf8' } },
+    special2: { name: 'Gancho de Espuma', baseDamage: 72, chip: 10, startup: 0.14, active: 0.18, recovery: 0.34, range: 105, height: 150, knockback: 190, launchY: -410, hitstun: 0.36, powerGain: 16, type: 'special', fxColor: '#fde047', dashX: 110, dashY: -340 },
+    super:    { name: 'FURACÃO RAGDOLL',  baseDamage: 160, chip: 24, startup: 0.22, active: 0.36, recovery: 0.38, range: 150, height: 120, knockback: 320, launchY: -340, hitstun: 0.50, powerCost: 100, type: 'super', fxColor: '#facc15' },
+  },
+});

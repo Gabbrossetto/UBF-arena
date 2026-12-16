@@ -13,6 +13,7 @@ Coloque aqui os seus arquivos de áudio em **`.m4a`**, **`.mp3`**, **`.ogg`** ou
 | `gym.m4a` | Star Fit Academia de O Tricolor-Judaico |
 | `market.m4a` | Market do Super Autista |
 | `tratores.m4a` | RBS Tratores do Carl BigHouse |
+| `training.m4a` *(ou `.mp3` / `.ogg` / `.wav`)* | Laboratório de Treino e Tutorial |
 
 - O jogo detecta automaticamente os arquivos desta pasta e toca em loop.
 - Qualquer tela/mapa que ainda não tiver arquivo aqui continua tocando a trilha 16-bit sintetizada automaticamente!

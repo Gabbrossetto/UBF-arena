@@ -1,8 +1,8 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=90';
-import { getFighterClass } from './roster.js?v=90';
+import { Fighter } from './fighter.js?v=91';
+import { getFighterClass } from './roster.js?v=91';
 import { FighterAI } from './ai.js?v=90';
-import { STAGES, drawStageBackground } from './stage.js';
+import { STAGES, TRAINING_STAGE, drawStageBackground } from './stage.js?v=91';
 import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=89';
 
 export class GameEngine {
@@ -84,13 +84,19 @@ export class GameEngine {
       if (e.code === 'Escape' && this.running) {
         this.paused = !this.paused;
       }
-      if (e.code === 'KeyR' && this.running && this.mode === 'training') {
+      if (e.code === 'KeyR' && this.running && (this.mode === 'training' || this.mode === 'tutorial')) {
         this.resetTrainingPositions();
       }
     });
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
     });
+  }
+
+  emitTutorialEvent(type, payload = {}) {
+    if (this.mode === 'tutorial' && this.tutorial) {
+      this.tutorial.onEvent(type, payload, this);
+    }
   }
 
   resetTrainingPositions() {
@@ -153,6 +159,7 @@ export class GameEngine {
     enemyDmgMult = 1.0,
     showHitboxes = false,
     dummyMode = 'stand',
+    tutorial = null,
     netRole = null,
     netSend = null,
   }) {
@@ -162,6 +169,7 @@ export class GameEngine {
     this.brutalEnabled = brutalEnabled;
     this.showHitboxes = showHitboxes;
     this.dummyMode = dummyMode;
+    this.tutorial = mode === 'tutorial' ? tutorial : null;
     this.arcadeStage = arcadeStage;
     this.arcadeTotal = arcadeTotal;
     this.isBossMatch = isBoss;
@@ -206,7 +214,9 @@ export class GameEngine {
     const activeP1 = this.p1Team ? this.p1Team[0] : p1Config;
     const activeP2 = this.p2Team ? this.p2Team[0] : p2Config;
 
-    if (stageIndex === 'random') {
+    if (mode === 'tutorial' || stageIndex === 'training' || (mode === 'training' && (stageIndex === 'auto' || stageIndex === 'random'))) {
+      this.stage = TRAINING_STAGE;
+    } else if (stageIndex === 'random') {
       this.stage = STAGES[Math.floor(Math.random() * STAGES.length)] || STAGES[0];
     } else if (stageIndex === 'auto') {
       this.stage = STAGES.find((s) => s.fighterId === activeP2.id) || STAGES[0];
@@ -266,7 +276,7 @@ export class GameEngine {
     }
     this._syncMirrorPalette();
 
-    if (this.mode === 'training') {
+    if (this.mode === 'training' || this.mode === 'tutorial') {
       this.p1.power = 300;
       this.p2.power = 300;
     }
@@ -286,7 +296,7 @@ export class GameEngine {
     this.dramaticZoom = 1;
     this.roundTime = 99;
 
-    if (this.mode === 'training') {
+    if (this.mode === 'training' || this.mode === 'tutorial') {
       this.phase = 'fight';
       this.phaseTimer = 0;
       this.banner = null;
@@ -635,7 +645,7 @@ export class GameEngine {
   onKO(winner, loser, isSuperKO = false) {
     if (this.phase !== 'fight') return;
     // In Training Mode, never end the match — restore loser immediately with a callout!
-    if (this.mode === 'training') {
+    if (this.mode === 'training' || this.mode === 'tutorial') {
       loser.hp = loser.maxHp;
       loser.displayHp = loser.maxHp;
       loser.state = 'hit';
@@ -870,6 +880,14 @@ export class GameEngine {
             f.displayHp = Math.max(f.displayHp, f.hp);
           }
         }
+      } else if (this.mode === 'tutorial' && this.tutorial) {
+        this.tutorial.update(dt, this.p1, this.p2, this);
+        for (const f of [this.p1, this.p2]) {
+          if (f.sinceHitTimer >= 1.6 && f.hp < f.maxHp) {
+            f.hp = Math.min(f.maxHp, f.hp + 480 * dt);
+            f.displayHp = Math.max(f.displayHp, f.hp);
+          }
+        }
       } else {
         this.roundTime = Math.max(0, this.roundTime - simDt);
         if (this.roundTime <= 0) {
@@ -922,6 +940,8 @@ export class GameEngine {
     if (canAct) {
       if (this.netRole === 'host') {
         in2 = this.remoteInput || {};
+      } else if (this.mode === 'tutorial' && this.tutorial) {
+        in2 = this.tutorial.getDummyInput(simDt, this.p2, this.p1);
       } else if (this.mode === 'training') {
         if (this.dummyMode === 'cpu' && this.ai) {
           in2 = this.ai.getInput(simDt, this.p2, this.p1);
@@ -2140,6 +2160,9 @@ export class GameEngine {
 
     // 3. KOF Arcade HUD
     this._drawHUD(ctx);
+    if (this.mode === 'tutorial' && this.tutorial && this.p2) {
+      this.tutorial.drawSpeechBubble(ctx, this.p2, this.camX, this.stage.floorY, this.width);
+    }
 
     // 4. Super Move Title Banner
     if (this.superFlash) {
@@ -2764,14 +2787,19 @@ export class GameEngine {
     ctx.strokeRect(tx - 34, 14, 68, 48);
     ctx.font = '900 30px monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = this.mode === 'training' ? '#38bdf8' : (this.roundTime <= 15 ? '#ef4444' : '#fef08a');
-    const timerTxt = this.mode === 'training' ? '∞' : String(Math.ceil(this.roundTime)).padStart(2, '0');
+    const isSandbox = this.mode === 'training' || this.mode === 'tutorial';
+    ctx.fillStyle = isSandbox ? '#38bdf8' : (this.roundTime <= 15 ? '#ef4444' : '#fef08a');
+    const timerTxt = isSandbox ? '∞' : String(Math.ceil(this.roundTime)).padStart(2, '0');
     ctx.fillText(timerTxt, tx, 49);
 
     if (this.mode === 'arcade' && this.arcadeStage > 0) {
       ctx.font = 'bold 11px monospace';
       ctx.fillStyle = this.isBossMatch ? '#e879f9' : '#facc15';
       ctx.fillText(this.isBossMatch ? '★ BOSS FINAL ★' : `TORRE ${this.arcadeStage}/${this.arcadeTotal}`, tx, 76);
+    } else if (this.mode === 'tutorial') {
+      ctx.font = 'bold 11px monospace';
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText('TUTORIAL', tx, 76);
     } else if (this.mode === 'training') {
       ctx.font = 'bold 11px monospace';
       ctx.fillStyle = '#38bdf8';
@@ -2790,7 +2818,7 @@ export class GameEngine {
     ctx.fillText(this.p1.config.name, p1X, topY + barH + 22);
     if (this.mode === 'team3v3' && this.p1Team) {
       this._drawTeamPips(ctx, p1X + barW - 76, topY + barH + 9, this.p1Team, this.p1TeamIdx, false);
-    } else if (this.mode !== 'training') {
+    } else if (!isSandbox) {
       this._drawWinOrbs(ctx, p1X + barW - 34, topY + barH + 17, this.p1.wins);
     }
 
@@ -2799,7 +2827,7 @@ export class GameEngine {
     ctx.fillText(this.p2.isBoss ? `★ ${this.p2.config.name} (BOSS)` : this.p2.config.name, p2X + barW, topY + barH + 22);
     if (this.mode === 'team3v3' && this.p2Team) {
       this._drawTeamPips(ctx, p2X + 4, topY + barH + 9, this.p2Team, this.p2TeamIdx, true);
-    } else if (this.mode !== 'training') {
+    } else if (!isSandbox) {
       this._drawWinOrbs(ctx, p2X + 12, topY + barH + 17, this.p2.wins);
     }
 

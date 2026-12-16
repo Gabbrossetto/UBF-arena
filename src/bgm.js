@@ -303,10 +303,37 @@ const TRACKS = {
       'K', 'K', 'H', 'K', 'S', 'H', 'S', 'H',
     ],
   },
+
+  // Laboratório de Treino & Tutorial — Synthwave / Training Lab Groove (Cm, 114 BPM)
+  // Customizable on GitHub via assets/music/training.m4a (or .mp3 / .ogg / .wav)
+  training: {
+    bpm: 114,
+    leadWave: 'triangle',
+    bassWave: 'sine',
+    leadVol: 0.058,
+    bassVol: 0.088,
+    drumVol: 0.048,
+    lead: [
+      'C5', null, 'D#5', null, 'G5', null, 'F5', 'D#5',
+      'D5', null, 'A#4', null, 'C5', null, null, null,
+      'C5', null, 'D#5', 'G5', 'A#5', null, 'G5', 'F5',
+      'D#5', null, 'D5', 'A#4', 'C5', null, null, null,
+    ],
+    bass: [
+      'C2', null, 'C2', null, 'G2', null, 'C2', null,
+      'A#1', null, 'A#1', null, 'F2', null, 'A#1', null,
+      'G#1', null, 'G#1', null, 'D#2', null, 'G#1', null,
+      'G1', null, 'G1', 'A#1', 'C2', null, null, null,
+    ],
+    drums: [
+      'K', null, 'H', null, 'S', null, 'H', null,
+      'K', null, 'H', 'K',  'S', null, 'H', 'H',
+    ],
+  },
 };
 
 const CUSTOM_AUDIO_EXTS = ['m4a', 'mp3', 'ogg', 'wav'];
-const CUSTOM_AUDIO_VERSION = '58';
+const CUSTOM_AUDIO_VERSION = '91';
 const KNOWN_CUSTOM_TRACKS = {
   select:   `assets/music/select.m4a?v=${CUSTOM_AUDIO_VERSION}`,
   story:    `assets/music/story.ogg?v=${CUSTOM_AUDIO_VERSION}`,

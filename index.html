@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=84" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png?v=84" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=84" />
-  <link rel="stylesheet" href="styles.css?v=88" />
+  <link rel="stylesheet" href="styles.css?v=91" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
@@ -25,6 +25,7 @@
         <h1 class="visually-hidden">ULTIMATE BERADEIROS FIGHTERS</h1>
       </div>
       <div class="top-controls">
+        <button id="btn-tutorial" class="arcade-btn ghost tutorial-open-btn" type="button" title="Abrir Tutorial Interativo com o Boneco de Treino" aria-label="Tutorial">🎓 Tutorial</button>
         <button id="btn-moves" class="arcade-btn ghost stone-img-btn" data-stone="golpes" type="button" aria-label="Golpes"><img src="assets/ui/btn_golpes.png?v=84" alt="Golpes" draggable="false" /></button>
         <button id="btn-settings" class="arcade-btn ghost settings-open-btn" type="button" title="Configurações de tela, filtro CRT, áudio e controles" aria-label="Configurações">⚙ Config</button>
         <button id="btn-install" class="arcade-btn primary hidden" type="button" title="Instalar UBF 98 como aplicativo">⬇ Instalar</button>
@@ -72,6 +73,16 @@
           </button>
           <button class="menu-card stone-card" data-menu-mode="training" type="button" aria-label="Treino">
             <img src="assets/ui/card_training.png?v=84" alt="Treino" draggable="false" />
+          </button>
+        </div>
+        <div class="menu-tutorial-row">
+          <button id="btn-menu-tutorial" class="menu-tutorial-btn" type="button">
+            <span class="menu-tutorial-icon">🎓</span>
+            <span class="menu-tutorial-copy">
+              <strong>TUTORIAL INTERATIVO · LABORATÓRIO DE TREINO</strong>
+              <small id="menu-tutorial-progress">Aprenda mecânicas básicas, avançadas e os golpes de cada personagem com o Boneco Instrutor</small>
+            </span>
+            <span class="menu-tutorial-arrow">▸</span>
           </button>
         </div>
       </section>
@@ -199,6 +210,19 @@
 
       <!-- GAMEPLAY CANVAS -->
       <section id="arena-screen" class="arena-screen hidden" aria-label="Arena de Luta">
+        <div id="tutorial-bar" class="tutorial-bar hidden" role="status" aria-live="polite">
+          <div class="tutorial-bar-left">
+            <span id="tutorial-lesson-badge" class="tutorial-badge">BÁSICO</span>
+            <strong id="tutorial-lesson-title" class="tutorial-title">Movimentação &amp; Dash</strong>
+            <span id="tutorial-objective-text" class="tutorial-obj">Execute 2 Dashes</span>
+            <span id="tutorial-progress-pill" class="tutorial-pill">0 / 2</span>
+          </div>
+          <div class="tutorial-bar-actions">
+            <button id="btn-tut-lessons" class="arcade-btn ghost" type="button">📚 Lições</button>
+            <button id="btn-tut-reset" class="arcade-btn ghost" type="button">↻ Repetir</button>
+            <button id="btn-tut-next" class="arcade-btn primary" type="button">Próxima ▸</button>
+          </div>
+        </div>
         <div class="arena-canvas-wrap">
           <div class="canvas-stage-box" id="canvas-stage-box">
             <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
@@ -385,6 +409,26 @@
     </div>
   </dialog>
 
+  <!-- TUTORIAL LESSON SELECTOR DIALOG -->
+  <dialog id="tutorial-dialog" class="moves-dialog tutorial-dialog" aria-label="Tutorial Interativo">
+    <div class="dialog-head">
+      <div>
+        <h2>🎓 Tutorial · Laboratório de Treino</h2>
+        <div id="tutorial-dialog-sub" class="tutorial-dialog-sub">Escolha uma mecânica ou personagem para praticar com o Boneco Instrutor</div>
+      </div>
+      <button id="btn-close-tutorial" class="arcade-btn ghost" type="button">Fechar</button>
+    </div>
+    <div class="tutorial-tabs" role="tablist">
+      <button id="tut-tab-core" class="tutorial-tab active" data-tut-tab="core" type="button" role="tab" aria-selected="true">⚔️ Mecânicas Básicas &amp; Avançadas</button>
+      <button id="tut-tab-char" class="tutorial-tab" data-tut-tab="character" type="button" role="tab" aria-selected="false">🥊 Guia de Cada Personagem</button>
+    </div>
+    <div id="tutorial-fighter-picker" class="tutorial-fighter-picker">
+      <span class="tfp-label">Seu lutador no treino:</span>
+      <div id="tutorial-fighter-chips" class="tfp-chips"></div>
+    </div>
+    <div id="tutorial-lesson-list" class="tutorial-lesson-grid"></div>
+  </dialog>
+
   <!-- MOVE LIST DIALOG -->
   <dialog id="moves-dialog" class="moves-dialog">
     <div class="dialog-head">
@@ -406,6 +450,6 @@
     </ol>
   </dialog>
 
-  <script type="module" src="src/main.js?v=90"></script>
+  <script type="module" src="src/main.js?v=91"></script>
 </body>
 </html>

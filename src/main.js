@@ -1,10 +1,11 @@
-import { ROSTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=90';
-import { STAGES } from './stage.js?v=36';
-import { ArcadeAudio } from './audio.js?v=90';
-import { ChiptuneBGM } from './bgm.js?v=58';
-import { GameEngine } from './engine.js?v=90';
+import { ROSTER, DUMMY_FIGHTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=91';
+import { STAGES, TRAINING_STAGE } from './stage.js?v=91';
+import { ArcadeAudio } from './audio.js?v=91';
+import { ChiptuneBGM } from './bgm.js?v=91';
+import { GameEngine } from './engine.js?v=91';
 import { getAIArchetypeProfile } from './ai.js?v=90';
 import { getAltPaletteInfo } from './palette.js?v=89';
+import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=91';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=88';
 import { initPWA } from './pwa.js?v=45';
@@ -166,6 +167,27 @@ const trainingBar = document.getElementById('training-bar');
 const btnHitboxes = document.getElementById('btn-hitboxes');
 const btnDummy = document.getElementById('btn-dummy');
 const btnResetPos = document.getElementById('btn-reset-pos');
+const btnTutorial = document.getElementById('btn-tutorial');
+const btnMenuTutorial = document.getElementById('btn-menu-tutorial');
+const menuTutorialProgress = document.getElementById('menu-tutorial-progress');
+const tutorialBar = document.getElementById('tutorial-bar');
+const tutorialLessonBadge = document.getElementById('tutorial-lesson-badge');
+const tutorialLessonTitle = document.getElementById('tutorial-lesson-title');
+const tutorialObjectiveText = document.getElementById('tutorial-objective-text');
+const tutorialProgressPill = document.getElementById('tutorial-progress-pill');
+const btnTutLessons = document.getElementById('btn-tut-lessons');
+const btnTutReset = document.getElementById('btn-tut-reset');
+const btnTutNext = document.getElementById('btn-tut-next');
+const tutorialDialog = document.getElementById('tutorial-dialog');
+const tutorialDialogSub = document.getElementById('tutorial-dialog-sub');
+const btnCloseTutorial = document.getElementById('btn-close-tutorial');
+const tutTabCore = document.getElementById('tut-tab-core');
+const tutTabChar = document.getElementById('tut-tab-char');
+const tutorialFighterPicker = document.getElementById('tutorial-fighter-picker');
+const tutorialFighterChips = document.getElementById('tutorial-fighter-chips');
+const tutorialLessonList = document.getElementById('tutorial-lesson-list');
+let currentTutorialLessonId = 'basics_dash';
+let activeTutorialTab = 'core';
 const canvas = document.getElementById('game-canvas');
 const touchControlsEl = document.getElementById('touch-controls');
 const touchDpadEl = document.getElementById('touch-dpad');
@@ -205,8 +227,9 @@ function loadImage(src) {
 async function loadAllAssets() {
   const embedded = window.__EMBEDDED_ASSETS__ || null;
 
-  const charPromises = ROSTER.map(async (char) => {
-    if (embedded) {
+  const allChars = [...ROSTER, DUMMY_FIGHTER];
+  const charPromises = allChars.map(async (char) => {
+    if (embedded && embedded.sprites && embedded.sprites[char.id]) {
       const [atlasImg, portraitImg] = await Promise.all([
         loadImage(embedded.sprites[char.id].png),
         loadImage(embedded.portraits[char.id]),
@@ -215,17 +238,18 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=82`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=82`),
-        loadImage(`assets/portraits/${char.id}.png?v=83`),
+        fetch(`assets/sprites/${char.id}.json?v=91`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=91`),
+        loadImage(`assets/portraits/${char.id}.png?v=91`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
     }
   });
 
-  const stagePromises = STAGES.map(async (st) => {
-    const src = embedded && embedded.stages ? embedded.stages[st.id] : `${st.file}?v=29`;
+  const allStages = [...STAGES, TRAINING_STAGE];
+  const stagePromises = allStages.map(async (st) => {
+    const src = embedded && embedded.stages && embedded.stages[st.id] ? embedded.stages[st.id] : `${st.file}?v=91`;
     assets.stages[st.id] = await loadImage(src);
   });
 
@@ -1388,18 +1412,19 @@ function startFight() {
   matchOverBar.classList.add('hidden');
   btnNextArcade.classList.add('hidden');
   btnRematch.classList.remove('hidden');
+  if (tutorialBar) tutorialBar.classList.add('hidden');
   ensureEngine();
   trainingBar.classList.toggle('hidden', state.mode !== 'training');
 
   engine.startMatch({
     p1Config: ROSTER[state.p1Index],
-    p2Config: ROSTER[state.p2Index],
+    p2Config: state.mode === 'training' ? DUMMY_FIGHTER : ROSTER[state.p2Index],
     p1TeamConfigs: state.mode === 'team3v3' ? state.p1Team.map((i) => ROSTER[i]) : null,
     p2TeamConfigs: state.mode === 'team3v3' ? state.p2Team.map((i) => ROSTER[i]) : null,
     teamOpponent: state.teamOpponent,
     mode: state.mode,
     difficulty: state.difficulty,
-    stageIndex: state.stageIndex,
+    stageIndex: state.mode === 'training' ? 'training' : state.stageIndex,
     brutalEnabled: state.brutalEnabled,
     showHitboxes: state.mode === 'training' ? state.showHitboxes : false,
     dummyMode: state.dummyMode,
@@ -1407,6 +1432,148 @@ function startFight() {
   bgm.setDucked(false);
   bgm.play(engine.stage.id);
   canvas.focus();
+}
+
+function updateTutorialProgressBadges() {
+  const lessons = getTutorialLessons();
+  const done = loadCompletedLessons();
+  const count = lessons.filter((l) => done.has(l.id)).length;
+  if (menuTutorialProgress) {
+    menuTutorialProgress.textContent = count > 0
+      ? `Progresso: ${count} / ${lessons.length} lições concluídas · Treine mecânicas e golpes de cada personagem`
+      : `Aprenda mecânicas básicas, avançadas e os golpes de cada personagem (${lessons.length} lições)`;
+  }
+  if (tutorialDialogSub) {
+    tutorialDialogSub.textContent = `Progresso: ${count} / ${lessons.length} concluídas · Escolha o que quer treinar com o Boneco Instrutor`;
+  }
+}
+
+function updateTutorialBarUI(snap) {
+  if (!snap || !tutorialBar) return;
+  tutorialLessonBadge.textContent = snap.lesson.badge || 'TUTORIAL';
+  tutorialLessonTitle.textContent = snap.lesson.title;
+  if (snap.steps) {
+    const stepSummary = snap.steps
+      .map((s) => `${s.done ? '✓' : '○'} ${s.name.split(':')[0]}`)
+      .join(' · ');
+    tutorialObjectiveText.textContent = stepSummary;
+  } else {
+    tutorialObjectiveText.textContent = snap.objectiveLabel;
+  }
+  tutorialProgressPill.textContent = snap.passed ? '✓ PASSOU!' : `${snap.progress} / ${snap.target}`;
+  tutorialProgressPill.classList.toggle('done', snap.passed);
+  tutorialBar.classList.toggle('passed', snap.passed);
+  if (btnTutNext) {
+    btnTutNext.classList.toggle('primary', snap.passed);
+    btnTutNext.classList.toggle('ghost', !snap.passed);
+  }
+  updateTutorialProgressBadges();
+}
+
+function startTutorialLesson(lessonId) {
+  const lessons = getTutorialLessons();
+  const lesson = lessons.find((l) => l.id === lessonId) || lessons[0];
+  if (!lesson) return;
+  currentTutorialLessonId = lesson.id;
+
+  if (lesson.charId) {
+    const idx = ROSTER.findIndex((c) => c.id === lesson.charId);
+    if (idx !== -1) state.p1Index = idx;
+  }
+  const p1Cfg = ROSTER[state.p1Index] || ROSTER[0];
+
+  audio.init();
+  audio.menuSelect();
+  if (tutorialDialog && tutorialDialog.open) tutorialDialog.close();
+
+  showScreen('arena');
+  matchOverBar.classList.add('hidden');
+  btnNextArcade.classList.add('hidden');
+  trainingBar.classList.add('hidden');
+  if (tutorialBar) tutorialBar.classList.remove('hidden');
+
+  ensureEngine();
+  const tutorial = new TutorialController(lesson, p1Cfg, updateTutorialBarUI);
+  updateTutorialBarUI(tutorial.getStatusSnapshot());
+
+  engine.startMatch({
+    p1Config: p1Cfg,
+    p2Config: DUMMY_FIGHTER,
+    mode: 'tutorial',
+    stageIndex: 'training',
+    brutalEnabled: false,
+    showHitboxes: false,
+    tutorial,
+  });
+  bgm.setDucked(false);
+  bgm.play('training');
+  canvas.focus();
+}
+
+function renderTutorialDialog() {
+  if (!tutorialLessonList) return;
+  const lessons = getTutorialLessons();
+  const done = loadCompletedLessons();
+  updateTutorialProgressBadges();
+
+  if (tutTabCore && tutTabChar) {
+    tutTabCore.classList.toggle('active', activeTutorialTab === 'core');
+    tutTabCore.setAttribute('aria-selected', String(activeTutorialTab === 'core'));
+    tutTabChar.classList.toggle('active', activeTutorialTab === 'character');
+    tutTabChar.setAttribute('aria-selected', String(activeTutorialTab === 'character'));
+  }
+
+  if (tutorialFighterPicker && tutorialFighterChips) {
+    tutorialFighterPicker.classList.toggle('hidden', activeTutorialTab !== 'core');
+    tutorialFighterChips.innerHTML = '';
+    ROSTER.forEach((c, idx) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `tfp-chip${idx === state.p1Index ? ' active' : ''}`;
+      chip.innerHTML = `<img src="${getPortraitSrc(c.id)}" alt="${c.name}" /><span>${c.name.split(' ')[0]}</span>`;
+      chip.addEventListener('click', () => {
+        audio.init(); audio.menuMove();
+        state.p1Index = idx;
+        renderTutorialDialog();
+      });
+      tutorialFighterChips.appendChild(chip);
+    });
+  }
+
+  const filtered = lessons.filter((l) => l.category === activeTutorialTab);
+  tutorialLessonList.innerHTML = '';
+  filtered.forEach((lesson) => {
+    const isDone = done.has(lesson.id);
+    const isActive = lesson.id === currentTutorialLessonId && state.screen === 'arena' && engine?.mode === 'tutorial';
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `tutorial-lesson-card${isDone ? ' done' : ''}${isActive ? ' active-lesson' : ''}`;
+    const portraitHtml = lesson.charId
+      ? `<img class="tlc-portrait" src="${getPortraitSrc(lesson.charId)}" alt="${lesson.title}" />`
+      : '';
+    card.innerHTML = `
+      <div class="tlc-head">
+        <span class="tutorial-badge">${lesson.badge}</span>
+        <span class="tlc-status${isDone ? ' done' : ''}">${isDone ? '✓ PASSOU' : 'TESTAR ▸'}</span>
+      </div>
+      <div class="tlc-portrait-row">
+        ${portraitHtml}
+        <span class="tlc-title">${lesson.title}</span>
+      </div>
+      <div class="tlc-desc">${lesson.shortDesc}</div>
+    `;
+    card.addEventListener('click', () => startTutorialLesson(lesson.id));
+    tutorialLessonList.appendChild(card);
+  });
+}
+
+function openTutorialDialog() {
+  if (!tutorialDialog) return;
+  audio.init();
+  audio.menuMove();
+  if (engine && engine.running) engine.paused = true;
+  renderTutorialDialog();
+  if (!tutorialDialog.open) tutorialDialog.showModal();
 }
 
 function returnToSelect(notifyPeer = true) {
@@ -1418,6 +1585,7 @@ function returnToSelect(notifyPeer = true) {
   matchOverBar.classList.add('hidden');
   btnNextArcade.classList.add('hidden');
   trainingBar.classList.add('hidden');
+  if (tutorialBar) tutorialBar.classList.add('hidden');
   bgm.setDucked(false);
   bgm.play('select');
   updateSelectUI();
@@ -1431,6 +1599,8 @@ function returnToMenu() {
   matchOverBar.classList.add('hidden');
   btnNextArcade.classList.add('hidden');
   trainingBar.classList.add('hidden');
+  if (tutorialBar) tutorialBar.classList.add('hidden');
+  updateTutorialProgressBadges();
   bgm.setDucked(false);
   bgm.play('select');
 }
@@ -1486,6 +1656,54 @@ function bindUI() {
     btnMainMenu.addEventListener('click', () => {
       audio.init(); audio.menuMove();
       returnToMenu();
+    });
+  }
+
+  // Interactive Tutorial bindings
+  updateTutorialProgressBadges();
+  if (btnTutorial) {
+    btnTutorial.addEventListener('click', () => openTutorialDialog());
+  }
+  if (btnMenuTutorial) {
+    btnMenuTutorial.addEventListener('click', () => openTutorialDialog());
+  }
+  if (btnCloseTutorial && tutorialDialog) {
+    btnCloseTutorial.addEventListener('click', () => {
+      tutorialDialog.close();
+      if (engine && engine.running) engine.paused = false;
+      if (state.screen === 'arena') canvas.focus();
+    });
+    tutorialDialog.addEventListener('cancel', () => {
+      if (engine && engine.running) engine.paused = false;
+      if (state.screen === 'arena') canvas.focus();
+    });
+  }
+  if (tutTabCore) {
+    tutTabCore.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      activeTutorialTab = 'core';
+      renderTutorialDialog();
+    });
+  }
+  if (tutTabChar) {
+    tutTabChar.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      activeTutorialTab = 'character';
+      renderTutorialDialog();
+    });
+  }
+  if (btnTutLessons) {
+    btnTutLessons.addEventListener('click', () => openTutorialDialog());
+  }
+  if (btnTutReset) {
+    btnTutReset.addEventListener('click', () => startTutorialLesson(currentTutorialLessonId));
+  }
+  if (btnTutNext) {
+    btnTutNext.addEventListener('click', () => {
+      const lessons = getTutorialLessons();
+      const idx = lessons.findIndex((l) => l.id === currentTutorialLessonId);
+      const next = lessons[(idx + 1) % lessons.length];
+      if (next) startTutorialLesson(next.id);
     });
   }
 

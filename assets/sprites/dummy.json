@@ -1,0 +1,355 @@
+{
+  "id": "dummy",
+  "atlas": "assets/sprites/dummy.png",
+  "atlasWidth": 1024,
+  "atlasHeight": 172,
+  "frames": {
+    "idle_0": {
+      "x": 4,
+      "y": 4,
+      "w": 43,
+      "h": 78,
+      "ax": 21.5,
+      "ay": 78
+    },
+    "idle_1": {
+      "x": 51,
+      "y": 4,
+      "w": 42,
+      "h": 78,
+      "ax": 21.0,
+      "ay": 78
+    },
+    "idle_2": {
+      "x": 97,
+      "y": 4,
+      "w": 54,
+      "h": 77,
+      "ax": 27.0,
+      "ay": 77
+    },
+    "walk_0": {
+      "x": 155,
+      "y": 4,
+      "w": 49,
+      "h": 77,
+      "ax": 24.5,
+      "ay": 77
+    },
+    "walk_1": {
+      "x": 208,
+      "y": 4,
+      "w": 48,
+      "h": 77,
+      "ax": 24.0,
+      "ay": 77
+    },
+    "walk_2": {
+      "x": 260,
+      "y": 4,
+      "w": 54,
+      "h": 77,
+      "ax": 27.0,
+      "ay": 77
+    },
+    "jump_0": {
+      "x": 318,
+      "y": 4,
+      "w": 58,
+      "h": 79,
+      "ax": 29.0,
+      "ay": 79
+    },
+    "jump_1": {
+      "x": 380,
+      "y": 4,
+      "w": 58,
+      "h": 69,
+      "ax": 29.0,
+      "ay": 69
+    },
+    "crouch_0": {
+      "x": 442,
+      "y": 4,
+      "w": 48,
+      "h": 63,
+      "ax": 24.0,
+      "ay": 63
+    },
+    "retreat_0": {
+      "x": 494,
+      "y": 4,
+      "w": 45,
+      "h": 73,
+      "ax": 22.5,
+      "ay": 73
+    },
+    "dash_0": {
+      "x": 543,
+      "y": 4,
+      "w": 61,
+      "h": 70,
+      "ax": 30.5,
+      "ay": 70
+    },
+    "dash_1": {
+      "x": 608,
+      "y": 4,
+      "w": 83,
+      "h": 69,
+      "ax": 41.5,
+      "ay": 69
+    },
+    "hit_0": {
+      "x": 695,
+      "y": 4,
+      "w": 63,
+      "h": 74,
+      "ax": 31.5,
+      "ay": 74
+    },
+    "hit_1": {
+      "x": 762,
+      "y": 4,
+      "w": 68,
+      "h": 74,
+      "ax": 34.0,
+      "ay": 74
+    },
+    "light_0": {
+      "x": 834,
+      "y": 4,
+      "w": 61,
+      "h": 77,
+      "ax": 30.5,
+      "ay": 77
+    },
+    "light_1": {
+      "x": 899,
+      "y": 4,
+      "w": 64,
+      "h": 78,
+      "ax": 32.0,
+      "ay": 78
+    },
+    "heavy_0": {
+      "x": 4,
+      "y": 87,
+      "w": 73,
+      "h": 79,
+      "ax": 36.5,
+      "ay": 79
+    },
+    "heavy_1": {
+      "x": 81,
+      "y": 87,
+      "w": 74,
+      "h": 81,
+      "ax": 37.0,
+      "ay": 81
+    },
+    "sp2_0": {
+      "x": 159,
+      "y": 87,
+      "w": 52,
+      "h": 71,
+      "ax": 26.0,
+      "ay": 71
+    },
+    "sp2_1": {
+      "x": 215,
+      "y": 87,
+      "w": 56,
+      "h": 70,
+      "ax": 28.0,
+      "ay": 70
+    },
+    "sp1_0": {
+      "x": 275,
+      "y": 87,
+      "w": 87,
+      "h": 71,
+      "ax": 43.5,
+      "ay": 71
+    },
+    "sp1_1": {
+      "x": 366,
+      "y": 87,
+      "w": 87,
+      "h": 70,
+      "ax": 43.5,
+      "ay": 70
+    },
+    "super_0": {
+      "x": 457,
+      "y": 87,
+      "w": 78,
+      "h": 69,
+      "ax": 39.0,
+      "ay": 69
+    },
+    "super_1": {
+      "x": 539,
+      "y": 87,
+      "w": 88,
+      "h": 72,
+      "ax": 44.0,
+      "ay": 72
+    },
+    "projectile_0": {
+      "x": 631,
+      "y": 87,
+      "w": 24,
+      "h": 24,
+      "ax": 12.0,
+      "ay": 24
+    }
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        "idle_0",
+        "idle_1",
+        "idle_2",
+        "idle_1"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "walk": {
+      "frames": [
+        "walk_0",
+        "walk_1",
+        "walk_2",
+        "walk_1"
+      ],
+      "fps": 9,
+      "loop": true
+    },
+    "retreat": {
+      "frames": [
+        "retreat_0"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "dash": {
+      "frames": [
+        "dash_0",
+        "dash_1"
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "crouch": {
+      "frames": [
+        "crouch_0"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "jump": {
+      "frames": [
+        "jump_0",
+        "jump_1"
+      ],
+      "fps": 7,
+      "loop": false
+    },
+    "light": {
+      "frames": [
+        "light_0",
+        "light_1",
+        "light_0"
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "heavy": {
+      "frames": [
+        "heavy_0",
+        "heavy_1",
+        "heavy_0"
+      ],
+      "fps": 10,
+      "loop": false
+    },
+    "kick": {
+      "frames": [
+        "light_0",
+        "heavy_1",
+        "light_0"
+      ],
+      "fps": 11,
+      "loop": false
+    },
+    "jump_kick": {
+      "frames": [
+        "jump_1",
+        "light_1"
+      ],
+      "fps": 10,
+      "loop": false
+    },
+    "special1": {
+      "frames": [
+        "sp1_0",
+        "sp1_1",
+        "sp1_0"
+      ],
+      "fps": 10,
+      "loop": false
+    },
+    "special2": {
+      "frames": [
+        "sp2_0",
+        "sp2_1",
+        "sp2_0"
+      ],
+      "fps": 11,
+      "loop": false
+    },
+    "super": {
+      "frames": [
+        "super_0",
+        "super_1",
+        "super_0"
+      ],
+      "fps": 9,
+      "loop": false
+    },
+    "projectile": {
+      "frames": [
+        "projectile_0"
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "hit": {
+      "frames": [
+        "hit_0",
+        "hit_1"
+      ],
+      "fps": 9,
+      "loop": false
+    },
+    "ko": {
+      "frames": [
+        "hit_0",
+        "hit_1"
+      ],
+      "fps": 6,
+      "loop": false
+    },
+    "win": {
+      "frames": [
+        "jump_0",
+        "idle_2",
+        "jump_1",
+        "idle_2"
+      ],
+      "fps": 6,
+      "loop": true
+    }
+  }
+}

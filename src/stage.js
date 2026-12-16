@@ -58,6 +58,15 @@ export const STAGES = [
   },
 ];
 
+export const TRAINING_STAGE = {
+  id: 'training',
+  fighterId: 'dummy',
+  name: 'LABORATÓRIO DE TREINO',
+  shortName: 'Treino',
+  file: 'assets/stages/training.jpg',
+  floorY: 472,
+};
+
 export function drawStageBackground(ctx, stage, stageImg, w, h, camX, stageWidth) {
   if (stageImg) {
     // Slightly overscale width so the 1024x576 image pans smoothly with camX without black borders

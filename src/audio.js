@@ -237,6 +237,20 @@ export class ArcadeAudio {
     this._tone(1120, 740, 0.11, 'triangle', 0.13, 0.015);
     this._tone(140, 65, 0.16, 'sawtooth', 0.17, 0);
   }
+  dummyVoiceBlip(charCode = 65) {
+    // Undertale-style crisp retro vocal blip per printed letter!
+    const jitter = ((charCode * 17) % 7 - 3) * 18;
+    const baseFreq = 355 + jitter;
+    this._tone(baseFreq, baseFreq * 0.92, 0.042, 'square', 0.065, 0);
+  }
+  tutorialPass() {
+    // Cheerful arcade level-clear jingle when passing a tutorial objective!
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, i) => {
+      this._tone(n, n * 1.01, 0.11, 'triangle', 0.13, i * 0.075);
+      this._tone(n * 0.5, n * 0.5, 0.09, 'square', 0.05, i * 0.075);
+    });
+  }
   superClashFinish() {
     // Massive cinematic anime/KOF shockwave + sub-bass boom + roaring blast
     this._noise(0.14, 0.34, 2400);
