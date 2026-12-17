@@ -80,6 +80,14 @@ const CHAR_TUTORIAL_GUIDES = {
       super: '* MANDOU PRA FORA!! Use os golpes longos da Doutora (J/L) no neutro, pressione com Xingo (U) e puna com o SUPER!',
     },
   },
+  trespernas: {
+    intro: '* 3 PERNAS (Médio · Chutador)! Ele tem uma terceira perna que dá alcance extra no Chute (L)! Passo 1: lance o Saque Viagem (U) — uma bola de vôlei em linha reta!',
+    stepTips: {
+      special1: '* SAQUE!! A bola (U) controla o espaço. Passo 2: acerte a Cortada Ascendente (I), seu anti-aéreo confiável!',
+      special2: '* CORTADA!! Agora Passo 3: solte o SUPER \"SAQUE DE FOGO\" (O ou Espaço) — uma bola flamejante gigante que atravessa tudo!',
+      super: '* ACE!! Use o Chute da Terceira Perna (L) no meio, a bola (U) de longe e a Cortada (I) contra pulos!',
+    },
+  },
 };
 
 export function getTutorialLessons() {

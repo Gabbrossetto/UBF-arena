@@ -123,6 +123,14 @@ function remapOutfitPixel(charId, r, g, b) {
       return null;
     }
 
+    case 'trespernas': {
+      // Teal towel -> Crimson (camo hat, skin and outlines untouched)
+      if (h >= 160 && h <= 205 && sHsl >= 0.25 && l >= 0.22 && chroma >= 0.12) {
+        return hslToRgb(352, Math.min(0.85, sHsl * 1.05), l * 0.92);
+      }
+      return null;
+    }
+
     case 'kadu': {
       // Only clean blue/cyan details (Carl's swim shorts + wife's mask & gloves) -> Vibrant Purple
       // Leaves white lab coat, "NEW YORK" shirt, straw hat, hair, and skin 100% crisp & untouched
@@ -152,6 +160,7 @@ export const ALT_PALETTE_INFO = {
   ratmaster:    { label: 'Bermuda Vermelha',color: '#ef4444' },
   superautista: { label: 'Camisa Azul',     color: '#3b82f6' },
   kadu:         { label: 'Detalhes Roxos',  color: '#c026d3' },
+  trespernas:   { label: 'Toalha Vermelha', color: '#ef4444' },
 };
 
 export function getAltPaletteInfo(charId) {

@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, "dist")
 os.makedirs(DIST, exist_ok=True)
 
-CHAR_IDS = ["stinky", "kazan", "ratmaster", "longneck", "jobson", "superautista", "kadu"]
+CHAR_IDS = ["stinky", "kazan", "ratmaster", "longneck", "jobson", "superautista", "kadu", "trespernas"]
 STAGE_IDS = ["garage", "dojo", "sewer", "soybean", "gym", "market", "tratores"]
 MUSIC_IDS = ["select", "story", "garage", "dojo", "sewer", "soybean", "gym", "market", "tratores"]
 AUDIO_MIMES = {

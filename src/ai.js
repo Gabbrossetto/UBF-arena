@@ -62,6 +62,20 @@ const ARCHETYPE_PROFILES = {
     signatureClose: ['light', 'heavy', 'special2', 'kick'],
     signatureMid: ['special1', 'heavy', 'kick'],
   },
+  // 3 Pernas — Medium · Chutador / Alcance da terceira perna (mantém média distância e chuta)
+  trespernas: {
+    id: 'kicker',
+    label: 'Chutador / Alcance',
+    aggroBias: 1.05,
+    retreatBias: 1.0,
+    zoneBias: 1.15,
+    riskBias: 0.95,
+    cornerPressBias: 1.05,
+    jumpBias: 0.95,
+    preferredRange: 150,
+    signatureClose: ['kick', 'light', 'special2'],
+    signatureMid: ['kick', 'special1', 'heavy'],
+  },
   // Carl Bighouse — Medium · Imprudente / Pressão de Média Distância (arrisca golpes fortes na abertura)
   kadu: {
     id: 'reckless',
