@@ -6700,7 +6700,7 @@ const RAW_ROSTER = [
       heavy:    { name: 'Direto do Chapéu',     chip: 5,  startup: 0.12, active: 0.15, recovery: 0.21, range: 134, height: 80, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 100, fxColor: '#5eead4' },
       kick:     { name: 'Terceira Perna',       baseDamage: 66, chip: 4, startup: 0.10, active: 0.16, recovery: 0.19, range: 150, height: 90, hitboxOffsetX: 12, hitboxOffsetY: 40, knockback: 210, hitstun: 0.29, powerGain: 14, type: 'mid', fxColor: '#fde68a' },
       jump_kick:{ name: 'Voadora Mola',         chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 118, height: 78, knockback: 170, hitstun: 0.25, powerGain: 12, type: 'high', fxColor: '#fde68a' },
-      special1: { name: 'Saque Viagem',         baseDamage: 100, chip: 18, startup: 0.20, active: 0.14, recovery: 0.30, cooldown: 1.5, range: 90, height: 75, knockback: 240, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#fde047', projectile: { anim: 'projectile', speed: 600, w: 54, h: 40, spawnY: -118, scale: 1.7, chip: 18, knockback: 240, color: '#fde047', spin: 12 } },
+      special1: { name: 'Saque Viagem',         baseDamage: 100, chip: 18, startup: 0.20, active: 0.14, recovery: 0.30, cooldown: 1.5, range: 90, height: 75, knockback: 240, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#fde047', projectile: { anim: 'projectile', fadeOut: true, maxRange: 255, fadeRange: 79, speed: 600, w: 54, h: 40, spawnY: -118, scale: 1.7, chip: 18, knockback: 240, color: '#fde047', spin: 12 } },
       special2: { name: 'Cortada Ascendente',   baseDamage: 115, chip: 16, startup: 0.08, active: 0.22, recovery: 0.36, range: 116, height: 168, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#38bdf8', dashX: 140, dashY: -400 },
       super:    { name: 'SAQUE DE FOGO',        baseDamage: 245, chip: 36, startup: 0.55, active: 0.20, recovery: 0.38, range: 120, height: 120, knockback: 420, launchY: -360, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#f97316', projectile: { anim: 'super_proj', speed: 560, w: 120, h: 100, spawnY: -92, scale: 3.4, chip: 36, knockback: 420, launchY: -360, color: '#f97316', piercing: true, spin: 4 } },
     }
@@ -14391,8 +14391,8 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=95`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=95`),
+        fetch(`assets/sprites/${char.id}.json?v=97`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=97`),
         loadImage(`assets/portraits/${char.id}.png?v=92`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
