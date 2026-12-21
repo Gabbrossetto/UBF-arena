@@ -1,5 +1,5 @@
 // Interactive Tutorial System with Ragdoll Dummy Instructor & Undertale-Style Typewriter Dialogue
-import { ROSTER, getFighterClass } from './roster.js?v=93';
+import { ROSTER, getFighterClass } from './roster.js?v=99';
 
 const STORAGE_KEY = 'kof_tutorial_done_v1';
 
@@ -86,6 +86,14 @@ const CHAR_TUTORIAL_GUIDES = {
       special1: '* SAQUE!! A bola (U) controla o espaço. Passo 2: acerte a Cortada Ascendente (I), seu anti-aéreo confiável!',
       special2: '* CORTADA!! Agora Passo 3: solte o SUPER \"SAQUE DE FOGO\" (O ou Espaço) — uma bola flamejante gigante que atravessa tudo!',
       super: '* ACE!! Use o Chute da Terceira Perna (L) no meio, a bola (U) de longe e a Cortada (I) contra pulos!',
+    },
+  },
+  motohacker: {
+    intro: '* O MOTOHACKER (Médio · Mobilidade)! Acelera de moto, defende com a bag e arremessa pizza! Passo 1: jogue a Entrega Expressa (U)!',
+    stepTips: {
+      special1: '* PEDIDO ENTREGUE!! A caixa de pizza (U) pressiona de longe. Passo 2: suba no Grau Ascendente (I) para pegar quem pular!',
+      special2: '* NO GRAU!! Agora Passo 3: execute o SUPER \"HACKEAMENTO FATAL\" (O ou Espaço) — abre o terminal, avança, teleporta atrás e dá o soco elétrico!',
+      super: '* SISTEMA INVADIDO!! Use o Zerinho 360° (L) por baixo, a Entrega (U) no neutro e o Grau (I) como anti-aéreo!',
     },
   },
 };

@@ -1,11 +1,11 @@
-import { ROSTER, DUMMY_FIGHTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=93';
+import { ROSTER, DUMMY_FIGHTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=99';
 import { STAGES, TRAINING_STAGE } from './stage.js?v=91';
 import { ArcadeAudio } from './audio.js?v=91';
 import { ChiptuneBGM } from './bgm.js?v=92';
-import { GameEngine } from './engine.js?v=92';
-import { getAIArchetypeProfile } from './ai.js?v=90';
-import { getAltPaletteInfo } from './palette.js?v=92';
-import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=92';
+import { GameEngine } from './engine.js?v=99';
+import { getAIArchetypeProfile } from './ai.js?v=99';
+import { getAltPaletteInfo } from './palette.js?v=99';
+import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=99';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=88';
 import { initPWA } from './pwa.js?v=45';
@@ -238,9 +238,9 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=97`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=97`),
-        loadImage(`assets/portraits/${char.id}.png?v=92`),
+        fetch(`assets/sprites/${char.id}.json?v=98`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=98`),
+        loadImage(`assets/portraits/${char.id}.png?v=98`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
       assets.portraits[char.id] = portraitImg;
@@ -311,7 +311,7 @@ async function loadAllAssets() {
 function getPortraitSrc(id) {
   return window.__EMBEDDED_ASSETS__
     ? window.__EMBEDDED_ASSETS__.portraits[id]
-    : `assets/portraits/${id}.png?v=92`;
+    : `assets/portraits/${id}.png?v=98`;
 }
 
 function renderClassBadge(char, compact = false) {

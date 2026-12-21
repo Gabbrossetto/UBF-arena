@@ -76,6 +76,20 @@ const ARCHETYPE_PROFILES = {
     signatureClose: ['kick', 'light', 'special2'],
     signatureMid: ['kick', 'special1', 'heavy'],
   },
+  // O Motohacker — Medium · Mobilidade / Híbrido (alterna pizza de longe com grau e zerinho de perto)
+  motohacker: {
+    id: 'mobile',
+    label: 'Agressivo / Mobilidade',
+    aggroBias: 1.12,
+    retreatBias: 0.92,
+    zoneBias: 1.10,
+    riskBias: 1.05,
+    cornerPressBias: 1.15,
+    jumpBias: 1.08,
+    preferredRange: 145,
+    signatureClose: ['kick', 'heavy', 'light', 'special2'],
+    signatureMid: ['special1', 'heavy', 'kick'],
+  },
   // Carl Bighouse — Medium · Imprudente / Pressão de Média Distância (arrisca golpes fortes na abertura)
   kadu: {
     id: 'reckless',

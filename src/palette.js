@@ -131,6 +131,18 @@ function remapOutfitPixel(charId, r, g, b) {
       return null;
     }
 
+    case 'motohacker': {
+      // Blue motorcycle & jacket -> Emerald Green; red delivery bag -> Gold (skin/tires/pizza untouched)
+      if (h >= 195 && h <= 250 && sHsl >= 0.20 && l >= 0.10 && chroma >= 0.06) {
+        const nh = (140 + (h - 220) * 0.25 + 360) % 360;
+        return hslToRgb(nh, Math.min(0.95, sHsl * 1.05), l * 0.98);
+      }
+      if ((h <= 14 || h >= 344) && sHsl >= 0.42 && l >= 0.18 && l <= 0.68 && chroma >= 0.16) {
+        return hslToRgb(42, Math.min(0.95, sHsl * 0.95), Math.min(0.65, l * 1.12));
+      }
+      return null;
+    }
+
     case 'kadu': {
       // Only clean blue/cyan details (Carl's swim shorts + wife's mask & gloves) -> Vibrant Purple
       // Leaves white lab coat, "NEW YORK" shirt, straw hat, hair, and skin 100% crisp & untouched
@@ -161,6 +173,7 @@ export const ALT_PALETTE_INFO = {
   superautista: { label: 'Camisa Azul',     color: '#3b82f6' },
   kadu:         { label: 'Detalhes Roxos',  color: '#c026d3' },
   trespernas:   { label: 'Toalha Vermelha', color: '#ef4444' },
+  motohacker:   { label: 'Moto Verde',      color: '#22c55e' },
 };
 
 export function getAltPaletteInfo(charId) {

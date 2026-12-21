@@ -49,6 +49,7 @@ export class Fighter {
     this.moveSpawnedProj = false;
     this.movePlayedElectric = false;
     this.movePlayedFreeze = false;
+    this.moveTeleported = false;
 
     this.comboCount = 0;
     this.comboTimer = 0;
@@ -196,6 +197,7 @@ export class Fighter {
     this.moveSpawnedProj = false;
     this.movePlayedElectric = false;
     this.movePlayedFreeze = false;
+    this.moveTeleported = false;
     this.moveHasSlammed = false;
     this.moveArmorUsed = false;
     this.setAnim(moveKey, true);
@@ -1085,7 +1087,75 @@ export class Fighter {
       const total = m.startup + m.active + m.recovery;
       const inActive = this.stateTimer >= m.startup && this.stateTimer <= m.startup + m.active;
 
-      // Sustained rolling / flying charge velocity (e.g. Kazan Rolling Ball!)
+      // Pre-teleport forward glide while opening/glitching through terminal (e.g. O Motohacker Super)
+      const inPreTeleportDash = Boolean(
+        m.teleportBehindDash
+        && !this.moveTeleported
+        && this.stateTimer >= (m.preTeleportStart ?? 0.14)
+        && this.stateTimer < m.startup
+      );
+      if (inPreTeleportDash) {
+        this.vx = this.facing * (m.preTeleportDashX || 320);
+        if (Math.random() < 0.65) {
+          this._pushAfterimage(m.fxColor || '#22d3ee');
+        }
+      }
+
+      // Teleport behind opponent at startup end, flip facing toward their back, then rush with electric punch
+      if (m.teleportBehindDash && !this.moveTeleported && this.stateTimer >= m.startup) {
+        this.moveTeleported = true;
+        const oldX = this.x;
+        const oldY = this.y;
+        const leftWall = 70;
+        const rightWall = engine.stageWidth - 70;
+        const safeDist = m.teleportBehindDist ?? 215;
+
+        // Glitch departure FX
+        this._pushAfterimage('#22d3ee');
+        engine.spawnSparks(oldX, oldY - 84, '#22d3ee', 20, false);
+        engine.spawnSparks(oldX, oldY - 84, '#f43f5e', 14, true);
+        engine.groundWaves.push({
+          x: oldX,
+          y: engine.stage.floorY + 2,
+          r: 12,
+          maxR: 118,
+          color: '#22d3ee',
+          life: 0.28,
+          maxLife: 0.28,
+        });
+
+        if (opponent) {
+          const behindDir = -opponent.facing;
+          let destX = Math.max(leftWall + 24, Math.min(rightWall - 24, opponent.x + behindDir * safeDist));
+          if (Math.abs(destX - opponent.x) < 100) {
+            destX = Math.max(leftWall + 24, Math.min(rightWall - 24, opponent.x - behindDir * safeDist));
+          }
+          this.x = destX;
+          this.y = 0;
+          this.vy = 0;
+          this.facing = opponent.x >= this.x ? 1 : -1;
+        }
+        this.invulnTimer = Math.max(this.invulnTimer, 0.28);
+        this.vx = this.facing * (m.sustainDashX || 660);
+
+        // Glitch arrival FX
+        engine.audio.subPoof?.();
+        engine.audio.electricShock?.();
+        engine.shake = Math.max(engine.shake, 7);
+        engine.spawnSparks(this.x, this.y - 84, '#22d3ee', 22, false);
+        engine.spawnSparks(this.x, this.y - 84, '#f43f5e', 14, true);
+        engine.groundWaves.push({
+          x: this.x,
+          y: engine.stage.floorY + 2,
+          r: 14,
+          maxR: 132,
+          color: '#22d3ee',
+          life: 0.30,
+          maxLife: 0.30,
+        });
+      }
+
+      // Sustained rolling / flying charge velocity (e.g. Kazan Rolling Ball, Motohacker Super!)
       if (m.sustainDashX && inActive && !this.moveHasHit) {
         this.vx = this.facing * m.sustainDashX;
         if (this.grounded && Math.random() < 0.55) {
@@ -1122,7 +1192,7 @@ export class Fighter {
       }
 
       // Friction during recovery (or after bounce)
-      if ((!m.dashX && !m.sustainDashX) || !inActive || this.moveHasHit) {
+      if (!inPreTeleportDash && ((!m.dashX && !m.sustainDashX) || !inActive || this.moveHasHit)) {
         this.vx *= Math.pow(0.03, dt);
       }
 
