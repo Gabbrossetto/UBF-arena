@@ -370,6 +370,21 @@ export class FighterAI {
       }
     }
 
+    // Occasional reaction to teleport-behind Supers (e.g. O Motohacker's HACKEAMENTO FATAL)
+    // Checked before actionHold so the AI can drop walk/approach after its reaction window elapses.
+    const oppMove = opp.state === 'attack' ? opp.currentMove : null;
+    if (oppMove && oppMove.teleportBehindDash && oppMove !== this._reactedAttackId
+        && dist < 900 && this._oppAttackAge >= p.reactSec) {
+      this._reactedAttackId = oppMove;
+      const teleportBlockChance = clamp(lerp(0.18, 0.58, this.skill), 0.15, 0.62);
+      if (Math.random() < teleportBlockChance) {
+        this.currentAction = 'block';
+        this.actionHold = 0.95; // long enough to cover startup + teleport + electric punch rush
+        if (dirToOpp === 1) input.left = true; else input.right = true;
+        return input;
+      }
+    }
+
     // Hold ongoing movement / guard action (can be interrupted by anti-air if focused!)
     if (this.actionHold > 0) {
       this.actionHold -= dt;

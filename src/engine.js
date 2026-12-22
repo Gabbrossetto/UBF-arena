@@ -1,7 +1,7 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
 import { Fighter } from './fighter.js?v=100';
-import { getFighterClass } from './roster.js?v=110';
-import { FighterAI } from './ai.js?v=99';
+import { getFighterClass } from './roster.js?v=113';
+import { FighterAI } from './ai.js?v=100';
 import { STAGES, TRAINING_STAGE, drawStageBackground } from './stage.js?v=91';
 import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=99';
 

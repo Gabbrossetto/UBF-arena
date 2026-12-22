@@ -392,11 +392,11 @@ const RAW_ROSTER = [
     archetype: 'brawler',
     moves: {
       light:    { name: 'Soco no Guidão',       chip: 0,  startup: 0.06, active: 0.11, recovery: 0.13, range: 112, height: 78, knockback: 130, hitstun: 0.22, powerGain: 10, type: 'mid', fxColor: '#7dd3fc' },
-      heavy:    { name: 'Chicote de Traseira',  chip: 5,  startup: 0.12, active: 0.15, recovery: 0.21, range: 142, height: 86, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 110, fxColor: '#38bdf8' },
+      heavy:    { name: 'Chicote de Traseira',  chip: 5,  startup: 0.12, active: 0.15, recovery: 0.21, range: 142, height: 86, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 110, fxColor: '#38bdf8', armor: true },
       kick:     { name: 'Zerinho 360°',         baseDamage: 66, chip: 4, startup: 0.10, active: 0.18, recovery: 0.19, range: 144, height: 88, hitboxOffsetX: -18, hitboxOffsetY: 16, knockback: 215, hitstun: 0.30, powerGain: 14, type: 'low', fxColor: '#f97316', groundWave: true },
       jump_kick:{ name: 'RL Aéreo',             chip: 0,  startup: 0.06, active: 0.22, recovery: 0.12, range: 118, height: 82, knockback: 175, hitstun: 0.26, powerGain: 12, type: 'high', fxColor: '#38bdf8' },
       special1: { name: 'Entrega Expressa',     baseDamage: 102, chip: 18, startup: 0.18, active: 0.14, recovery: 0.30, cooldown: 1.45, range: 96, height: 75, knockback: 240, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'projectile', fadeOut: true, maxRange: 255, fadeRange: 79, speed: 560, w: 62, h: 30, spawnY: -120, scale: 1.5, chip: 18, knockback: 240, color: '#f97316', spin: 12 } },
-      special2: { name: 'Grau Ascendente',      baseDamage: 115, chip: 16, startup: 0.08, active: 0.22, recovery: 0.36, range: 122, height: 168, knockback: 220, launchY: -495, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#38bdf8', dashX: 160, dashY: -395 },
+      special2: { name: 'Grau Ascendente',      baseDamage: 115, chip: 16, startup: 0.08, active: 0.22, recovery: 0.36, range: 122, height: 168, knockback: 220, launchY: -495, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#38bdf8', dashX: 160, dashY: -395, armor: true },
       super:    { name: 'HACKEAMENTO FATAL',    baseDamage: 245, chip: 40, startup: 0.50, active: 0.42, recovery: 0.30, range: 195, height: 132, hitboxOffsetX: -24, hitboxOffsetY: 14, knockback: 450, launchY: -390, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#22d3ee', sustainDashX: 680, teleportBehindDash: true, preTeleportStart: 0.16, preTeleportDashX: 310, teleportBehindDist: 215, electricShock: true },
       supreme:  { name: 'BONDE DOS MOTOBOYS',   powerCost: 300, type: 'supreme', fxColor: '#f97316', supremeStyle: 'motohacker_gang' },
     }
