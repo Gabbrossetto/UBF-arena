@@ -1,5 +1,5 @@
 // Service Worker for Ultimate Beradeiros Fighters (UBF 98) PWA
-const CORE_CACHE = 'ubf98-core-v63';
+const CORE_CACHE = 'ubf98-core-v69';
 const AUDIO_CACHE = 'ubf98-audio-v3';
 
 const CHAR_IDS = [
@@ -117,6 +117,15 @@ const GAME_ASSETS = [
   './assets/supreme/superautista_supreme.png',
   './assets/supreme/kadu_supreme.json',
   './assets/supreme/kadu_supreme.png',
+  './assets/supreme/kazan_supreme.json',
+  './assets/supreme/kazan_supreme.png',
+  './assets/supreme/stinky_supreme.json',
+  './assets/supreme/stinky_supreme.png',
+  './assets/supreme/trespernas_supreme.json',
+  './assets/supreme/trespernas_supreme.png',
+  './assets/supreme/motohacker_supreme.json',
+  './assets/supreme/motohacker_supreme.png',
+  './assets/supreme/meteor_crater.jpg',
   './assets/supreme/chess_destroyed.jpg',
   ...Array.from({ length: 12 }, (_, i) => `./assets/supreme/chess_seq_${String(i).padStart(2, '0')}.jpg`),
   './assets/sfx/super_ko.mp3',

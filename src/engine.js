@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
 import { Fighter } from './fighter.js?v=100';
-import { getFighterClass } from './roster.js?v=104';
+import { getFighterClass } from './roster.js?v=110';
 import { FighterAI } from './ai.js?v=99';
 import { STAGES, TRAINING_STAGE, drawStageBackground } from './stage.js?v=91';
 import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=99';
@@ -11,6 +11,15 @@ const CHESS_DESTROYED_STAGE = {
   name: 'DOMÍNIO DO XEQUE-MATE',
   shortName: 'Xadrez',
   file: 'assets/supreme/chess_destroyed.jpg',
+  floorY: 476,
+};
+
+const METEOR_CRATER_STAGE = {
+  id: 'meteor_crater',
+  fighterId: 'kazan',
+  name: 'CRATERA DO METEORO',
+  shortName: 'Cratera',
+  file: 'assets/supreme/meteor_crater.jpg',
   floorY: 476,
 };
 
@@ -83,8 +92,11 @@ export class GameEngine {
     this.stageBlueFlames = false;
     this.stageCraters = [];
     this.stageTrampleMarks = false;
+    this.stageMotoTrash = false;
     this.bleedingFighters = new Set();
     this._bleedAccum = { 1: 0, 2: 0 };
+    this.stinkyFighters = new Set();
+    this._stinkAccum = { 1: 0, 2: 0 };
     this._queuedTouchClashTaps = 0;
     this._lastNotifiedSuperClash = false;
     this._clashGuestReleaseTimer = null;
@@ -130,8 +142,11 @@ export class GameEngine {
     this.stageBlueFlames = false;
     this.stageCraters = [];
     this.stageTrampleMarks = false;
+    this.stageMotoTrash = false;
     this.bleedingFighters = new Set();
     this._bleedAccum = { 1: 0, 2: 0 };
+    this.stinkyFighters = new Set();
+    this._stinkAccum = { 1: 0, 2: 0 };
     this._queuedTouchClashTaps = 0;
     this._notifySuperClashState();
     this.spawnFloatingText(640, -140, 'POSIÇÕES RESETADAS', '#38bdf8');
@@ -207,15 +222,18 @@ export class GameEngine {
     this.stageBlueFlames = false;
     this.stageCraters = [];
     this.stageTrampleMarks = false;
+    this.stageMotoTrash = false;
     this.bleedingFighters = new Set();
     this._bleedAccum = { 1: 0, 2: 0 };
+    this.stinkyFighters = new Set();
+    this._stinkAccum = { 1: 0, 2: 0 };
     this._guestMatchEndSent = false;
 
     if (netRole === 'host') {
       const SYNC_SFX = new Set([
         'hitLight', 'hitHeavy', 'block', 'parry', 'whoosh', 'special', 'superFlash',
         'ko', 'visceralExplosion', 'win', 'roundStart', 'dash', 'jump',
-        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'riskCancel', 'armorClang', 'superClashFinish', 'electricShock', 'iceFreeze', 'iceShatter', 'subPoof', 'whistle', 'stampedeHoof',
+        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'riskCancel', 'armorClang', 'superClashFinish', 'electricShock', 'iceFreeze', 'iceShatter', 'subPoof', 'whistle', 'stampedeHoof', 'motoHorn', 'motoRev',
       ]);
       this.audio = new Proxy(this._rawAudio, {
         get: (target, prop) => {
@@ -1001,6 +1019,9 @@ export class GameEngine {
     if (this.bleedingFighters.size > 0) {
       this._updateHeavyBleeding(simDt);
     }
+    if (this.stinkyFighters.size > 0) {
+      this._updateStinkyAura(simDt);
+    }
 
     // Body pushbox separation so fighters don't overlap awkwardly (skipped during Emergency Dodge Roll)
     if (this.p1.state !== 'ko' && this.p2.state !== 'ko' && this.p1.state !== 'roll' && this.p2.state !== 'roll') {
@@ -1602,6 +1623,140 @@ export class GameEngine {
     const style = sup.move.supremeStyle || 'jobson_menorah';
 
     if (sup.phase === 'exec_arena') {
+      if (style === 'motohacker_gang') {
+        sup.beatFlags = sup.beatFlags || {};
+        const att = sup.attacker;
+        if (sup.timer >= 0.45 && !sup.beatFlags.dial) {
+          sup.beatFlags.dial = true;
+          this.shake = 6;
+          this.audio.special();
+          this.spawnFloatingText(att.x, -168, 'CHAMANDO O BONDE!', '#f97316');
+        }
+        if (sup.timer >= 1.15 && !sup.beatFlags.hornCall) {
+          sup.beatFlags.hornCall = true;
+          this.shake = 10;
+          this.audio.motoHorn?.();
+          this.audio.motoRev?.();
+          this.groundWaves.push({
+            x: att.x,
+            y: this.stage.floorY + 2,
+            r: 14,
+            maxR: 195,
+            color: '#f97316',
+            life: 0.42,
+            maxLife: 0.42,
+          });
+        }
+        if (sup.timer >= 1.95) {
+          sup.phase = 'exec_sky'; // reused as full-map biker invasion on current arena
+          sup.timer = 0;
+          sup.beatFlags = {};
+          sup.hornTimer = 0;
+          sup.dustTimer = 0;
+          this.stageMotoTrash = true;
+          this.shake = 16;
+          this.audio.motoHorn?.();
+          this.audio.motoRev?.();
+        }
+        return;
+      }
+
+      if (style === 'stinky_nuke') {
+        sup.beatFlags = sup.beatFlags || {};
+        const att = sup.attacker;
+        const def = sup.defender;
+        const shockBeats = [
+          { k: 'e1', at: 0.78, txt: 'CHOQUE!', col: '#38bdf8', shake: 14 },
+          { k: 'e2', at: 1.08, txt: 'TORRADO!', col: '#fde047', shake: 18 },
+        ];
+        for (const b of shockBeats) {
+          if (sup.timer >= b.at && !sup.beatFlags[b.k]) {
+            sup.beatFlags[b.k] = true;
+            sup.lastHitAt = sup.timer;
+            sup.lastHitHeavy = true;
+            sup.lastHitElec = true;
+            this.shake = Math.max(this.shake, b.shake);
+            this.audio.electricShock?.();
+            this.audio.hitHeavy();
+            this.spawnSparks(def.x, -86, '#38bdf8', 24, false);
+            this.spawnSparks(def.x, -86, '#fde047', 16, true);
+            this.spawnFloatingText(def.x, -162, b.txt, b.col);
+          }
+        }
+        const clothBeats = [
+          { k: 'c1', at: 1.65, txt: 'FEDIDO!' },
+          { k: 'c2', at: 2.05, txt: 'PÁÁÁ!' },
+          { k: 'c3', at: 2.45, txt: 'TOME!' },
+        ];
+        for (const b of clothBeats) {
+          if (sup.timer >= b.at && !sup.beatFlags[b.k]) {
+            sup.beatFlags[b.k] = true;
+            sup.lastHitAt = sup.timer;
+            sup.lastHitHeavy = b.k === 'c3';
+            sup.lastHitElec = false;
+            this.shake = Math.max(this.shake, b.k === 'c3' ? 18 : 12);
+            if (b.k === 'c3') this.audio.hitHeavy();
+            else this.audio.hitLight();
+            this.spawnSparks(def.x, -84, '#84cc16', 22, false);
+            this.spawnSparks(def.x, -84, '#bef264', 10, true);
+            this.spawnHitSplashes(def.x, -84, att.facing, b.k === 'c3' ? 180 : 100);
+            this.spawnFloatingText(def.x + (Math.random() - 0.5) * 32, -155, b.txt, '#a3e635');
+          }
+        }
+        if (sup.timer >= 2.90) {
+          sup.phase = 'exec_sky';
+          sup.timer = 0;
+          sup.beatFlags = {};
+        }
+        return;
+      }
+
+      if (style === 'kazan_meteor' || style === 'trespernas_meteor') {
+        sup.beatFlags = sup.beatFlags || {};
+        const att = sup.attacker;
+        const def = sup.defender;
+        const isTP = style === 'trespernas_meteor';
+        if (sup.timer >= 0.25 && !sup.beatFlags.inflate) {
+          sup.beatFlags.inflate = true;
+          this.shake = 10;
+          this.audio.special();
+          this.spawnSparks(att.x, -85, isTP ? '#f97316' : '#f59e0b', 20, false);
+          this.spawnFloatingText(att.x, -165, isTP ? 'CARREGANDO!' : 'INFLANDO!', '#fbbf24');
+        }
+        if (sup.timer >= 0.72 && !sup.beatFlags.grab) {
+          sup.beatFlags.grab = true;
+          sup.lastHitAt = sup.timer;
+          this.shake = 16;
+          this.audio.throwImpact?.();
+          this.audio.hitHeavy();
+          this.spawnSparks(def.x, -85, '#f59e0b', 24, false);
+          this.spawnSparks(def.x, -85, '#ffffff', 12, true);
+          this.spawnFloatingText(def.x, -165, 'AGARRADO!', '#fde047');
+        }
+        if (sup.timer >= 1.25 && !sup.beatFlags.launch) {
+          sup.beatFlags.launch = true;
+          this.shake = 20;
+          this.audio.jump?.();
+          this.audio.superFlash();
+          this.groundWaves.push({
+            x: att.x,
+            y: this.stage.floorY + 2,
+            r: 20,
+            maxR: 260,
+            color: '#f59e0b',
+            life: 0.45,
+            maxLife: 0.45,
+          });
+        }
+        if (sup.timer >= 2.15) {
+          sup.phase = 'exec_sky';
+          sup.timer = 0;
+          sup.beatFlags = {};
+          this.shake = 18;
+        }
+        return;
+      }
+
       if (style === 'kadu_dentist') {
         sup.beatFlags = sup.beatFlags || {};
         const att = sup.attacker;
@@ -1722,19 +1877,23 @@ export class GameEngine {
         const att = sup.attacker;
         const def = sup.defender;
         const beats = [
-          { k: 'b1', at: 0.35, heavy: false, shake: 8 },
-          { k: 'b2', at: 0.72, heavy: false, shake: 10 },
-          { k: 'b3', at: 1.08, heavy: true, shake: 14 },
-          { k: 'b4', at: 1.48, heavy: true, shake: 20 },
+          { k: 'b1', at: 0.35, heavy: false, shake: 10, txt: 'POW!' },
+          { k: 'b2', at: 0.72, heavy: false, shake: 12, txt: 'BAM!' },
+          { k: 'b3', at: 1.08, heavy: true, shake: 16, txt: 'CRACK!' },
+          { k: 'b4', at: 1.48, heavy: true, shake: 22, txt: 'VOOA!' },
         ];
         for (const b of beats) {
           if (sup.timer >= b.at && !sup.beatFlags[b.k]) {
             sup.beatFlags[b.k] = true;
+            sup.lastHitAt = sup.timer;
+            sup.lastHitHeavy = b.heavy;
             this.shake = Math.max(this.shake, b.shake);
             if (b.heavy) this.audio.hitHeavy();
             else this.audio.hitLight();
-            this.spawnSparks(def.x, def.y - 80, '#22d3ee', b.heavy ? 24 : 14, false);
-            this.spawnSparks(def.x, def.y - 80, '#ffffff', b.heavy ? 12 : 6, true);
+            this.spawnSparks(def.x, def.y - 84, '#22d3ee', b.heavy ? 28 : 16, false);
+            this.spawnSparks(def.x, def.y - 84, '#ffffff', b.heavy ? 14 : 8, true);
+            this.spawnHitSplashes(def.x, def.y - 84, att.facing, b.heavy ? 170 : 95);
+            this.spawnFloatingText(def.x + (Math.random() - 0.5) * 32, def.y - 148, b.txt, b.heavy ? '#fde047' : '#7dd3fc');
           }
         }
         // Uppercut launch sends defender soaring into the sky!
@@ -1780,6 +1939,205 @@ export class GameEngine {
     }
 
     if (sup.phase === 'exec_sky') {
+      if (style === 'motohacker_gang') {
+        sup.beatFlags = sup.beatFlags || {};
+        sup.hornTimer = (sup.hornTimer || 0) + dt;
+        sup.dustTimer = (sup.dustTimer || 0) + dt;
+        this.shake = Math.max(this.shake, 14 + 5 * Math.sin(this.time * 30));
+
+        if (sup.hornTimer >= 0.48) {
+          sup.hornTimer = 0;
+          this.audio.motoHorn?.();
+        }
+        if (sup.dustTimer >= 0.055) {
+          sup.dustTimer = 0;
+          const dx = this.camX + Math.random() * this.width;
+          this.spawnDust(dx, -Math.random() * 20, sup.attacker.facing);
+        }
+
+        const def = sup.defender;
+        const hitBeats = [
+          { k: 'm1', at: 0.48, txt: 'BIP BIP!' },
+          { k: 'm2', at: 0.98, txt: 'ATROPELADO!' },
+          { k: 'm3', at: 1.52, txt: 'VRRUUUM!' },
+          { k: 'm4', at: 2.05, txt: 'OLHA O GRAU!' },
+        ];
+        for (const b of hitBeats) {
+          if (sup.timer >= b.at && !sup.beatFlags[b.k]) {
+            sup.beatFlags[b.k] = true;
+            sup.lastHitAt = sup.timer;
+            sup.lastHitHeavy = true;
+            this.shake = Math.max(this.shake, 22);
+            this.audio.hitHeavy();
+            this.audio.motoRev?.();
+            this.spawnSparks(def.x, -72, '#f97316', 26, false);
+            this.spawnSparks(def.x, -72, '#fde047', 16, true);
+            this.spawnHitSplashes(def.x, -76, sup.attacker.facing, 190);
+            this.spawnFloatingText(def.x + (Math.random() - 0.5) * 44, -158, b.txt, '#fde047');
+          }
+        }
+
+        if (sup.timer >= 2.70) {
+          if (!sup.appliedDamage) {
+            sup.appliedDamage = true;
+            const att = sup.attacker;
+            const prevInv = def.invulnTimer;
+            const prevBack = def._holdingBack;
+            def.invulnTimer = 0;
+            def._holdingBack = false;
+            def.takeHit({
+              name: sup.move.name,
+              damage: sup.move.damage,
+              fixedDamage: sup.move.damage,
+              chip: 0,
+              knockback: 540,
+              launchY: -470,
+              hitstun: 0.80,
+              type: 'super',
+              fxColor: '#f97316',
+            }, att, this);
+            def.invulnTimer = prevInv;
+            def._holdingBack = prevBack;
+            this.shake = 26;
+            this.audio.superClashFinish?.();
+            this.spawnSparks(def.x, -85, '#f97316', 40, false);
+            this.spawnSparks(def.x, -85, '#fde047', 22, true);
+            this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#fb923c');
+          }
+          sup.phase = 'exec_finish';
+          sup.timer = 0;
+        }
+        return;
+      }
+
+      if (style === 'stinky_nuke') {
+        sup.beatFlags = sup.beatFlags || {};
+        const att = sup.attacker;
+        const def = sup.defender;
+        if (sup.timer >= 0.42 && !sup.beatFlags.nuke) {
+          sup.beatFlags.nuke = true;
+          this.shake = 30;
+          this.audio.superClashFinish?.();
+          this.audio.visceralExplosion?.();
+          this.audio.hitHeavy();
+          this.groundWaves.push({
+            x: def.x,
+            y: this.stage.floorY + 2,
+            r: 24,
+            maxR: 340,
+            color: '#84cc16',
+            life: 0.62,
+            maxLife: 0.62,
+          });
+          this.spawnSparks(def.x, -95, '#84cc16', 44, false);
+          this.spawnSparks(def.x, -95, '#bef264', 28, true);
+          this.spawnSparks(def.x, -95, '#fde047', 16, true);
+          this.spawnHitSplashes(def.x, -95, att.facing, 300);
+        }
+        if (sup.timer >= 0.62 && !sup.appliedDamage) {
+          sup.appliedDamage = true;
+          const prevInv = def.invulnTimer;
+          const prevBack = def._holdingBack;
+          def.invulnTimer = 0;
+          def._holdingBack = false;
+          def.takeHit({
+            name: sup.move.name,
+            damage: sup.move.damage,
+            fixedDamage: sup.move.damage,
+            chip: 0,
+            knockback: 520,
+            launchY: -470,
+            hitstun: 0.80,
+            type: 'super',
+            fxColor: '#84cc16',
+          }, att, this);
+          def.invulnTimer = prevInv;
+          def._holdingBack = prevBack;
+          this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#a3e635');
+          // Purely cosmetic green stink aura on the victim for the rest of the match
+          this.stinkyFighters.add(`${def.slot}:${def.config.id}`);
+        }
+        if (sup.timer >= 1.65) {
+          sup.phase = 'exec_finish';
+          sup.timer = 0;
+        }
+        return;
+      }
+
+      if (style === 'kazan_meteor' || style === 'trespernas_meteor') {
+        sup.beatFlags = sup.beatFlags || {};
+        this.shake = Math.max(this.shake, sup.timer >= 1.2 ? 22 : 10);
+        if (sup.timer >= 0.45 && !sup.beatFlags.whoosh1) {
+          sup.beatFlags.whoosh1 = true;
+          this.audio.whoosh?.();
+        }
+        if (sup.timer >= 1.25 && !sup.beatFlags.ignite) {
+          sup.beatFlags.ignite = true;
+          this.audio.special();
+          this.shake = 24;
+        }
+        if (sup.timer >= 2.10) {
+          // Permanently transform the arena into the blazing meteor crater stage!
+          this.stage = METEOR_CRATER_STAGE;
+          this.stageBlueFlames = false;
+          this.stageCraters = [];
+          this.stageTrampleMarks = false;
+
+          const impactX = Math.max(220, Math.min(this.stageWidth - 220, this.stageWidth / 2));
+          const att = sup.attacker;
+          const def = sup.defender;
+          att.x = impactX;
+          att.y = 0;
+          att.vx = 0;
+          att.vy = 0;
+          def.x = impactX + att.facing * 72;
+          def.y = 0;
+          this.camX = Math.max(0, Math.min(this.stageWidth - this.width, impactX - this.width / 2));
+
+          this.groundWaves.push({
+            x: impactX,
+            y: this.stage.floorY + 2,
+            r: 28,
+            maxR: 340,
+            color: '#f97316',
+            life: 0.60,
+            maxLife: 0.60,
+          });
+          this.spawnGroundSlam?.(impactX, true);
+          this.audio.superClashFinish?.();
+          this.audio.hitHeavy();
+          this.shake = 30;
+
+          if (!sup.appliedDamage) {
+            sup.appliedDamage = true;
+            const prevInv = def.invulnTimer;
+            const prevBack = def._holdingBack;
+            def.invulnTimer = 0;
+            def._holdingBack = false;
+            def.takeHit({
+              name: sup.move.name,
+              damage: sup.move.damage,
+              fixedDamage: sup.move.damage,
+              chip: 0,
+              knockback: 540,
+              launchY: -470,
+              hitstun: 0.80,
+              type: 'super',
+              fxColor: '#f59e0b',
+            }, att, this);
+            def.invulnTimer = prevInv;
+            def._holdingBack = prevBack;
+            this.spawnSparks(impactX, -60, '#f59e0b', 46, false);
+            this.spawnSparks(impactX, -60, '#fde047', 28, true);
+            this.spawnSparks(impactX, -60, '#ffffff', 18, true);
+            this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#f59e0b');
+          }
+          sup.phase = 'exec_finish';
+          sup.timer = 0;
+        }
+        return;
+      }
+
       if (style === 'kadu_dentist') {
         sup.beatFlags = sup.beatFlags || {};
         const att = sup.attacker;
@@ -1923,18 +2281,22 @@ export class GameEngine {
 
         const def = sup.defender;
         const trampleBeats = [
-          { k: 't1', at: 0.55 },
-          { k: 't2', at: 0.95 },
-          { k: 't3', at: 1.35 },
-          { k: 't4', at: 1.75 },
+          { k: 't1', at: 0.55, txt: 'CRUSH!' },
+          { k: 't2', at: 0.95, txt: 'PISOTEADO!' },
+          { k: 't3', at: 1.35, txt: 'BUM!' },
+          { k: 't4', at: 1.75, txt: 'MUUU!' },
         ];
         for (const b of trampleBeats) {
           if (sup.timer >= b.at && !sup.beatFlags[b.k]) {
             sup.beatFlags[b.k] = true;
-            this.shake = Math.max(this.shake, 18);
+            sup.lastHitAt = sup.timer;
+            sup.lastHitHeavy = true;
+            this.shake = Math.max(this.shake, 20);
             this.audio.hitHeavy();
-            this.spawnSparks(def.x, def.y - 70, '#facc15', 20, false);
-            this.spawnSparks(def.x, def.y - 70, '#fed7aa', 12, true);
+            this.spawnSparks(def.x, def.y - 72, '#facc15', 24, false);
+            this.spawnSparks(def.x, def.y - 72, '#fed7aa', 14, true);
+            this.spawnHitSplashes(def.x, def.y - 76, sup.attacker.facing, 165);
+            this.spawnFloatingText(def.x + (Math.random() - 0.5) * 44, def.y - 155, b.txt, '#fde047');
           }
         }
 
@@ -1975,15 +2337,18 @@ export class GameEngine {
         sup.beatFlags = sup.beatFlags || {};
         this.shake = Math.max(this.shake, sup.timer >= 1.50 ? 18 : 6);
         const skyBeats = [
-          { k: 's1', at: 0.35, heavy: false },
-          { k: 's2', at: 0.85, heavy: false },
-          { k: 's3', at: 1.35, heavy: true },
-          { k: 's4', at: 1.65, heavy: true },
+          { k: 's1', at: 0.30, heavy: false },
+          { k: 's2', at: 0.62, heavy: false },
+          { k: 's3', at: 0.94, heavy: true },
+          { k: 's4', at: 1.28, heavy: true },
+          { k: 's5', at: 1.62, heavy: true },
         ];
         for (const b of skyBeats) {
           if (sup.timer >= b.at && !sup.beatFlags[b.k]) {
             sup.beatFlags[b.k] = true;
-            this.shake = Math.max(this.shake, b.heavy ? 18 : 10);
+            sup.lastHitAt = sup.timer;
+            sup.lastHitHeavy = b.heavy;
+            this.shake = Math.max(this.shake, b.heavy ? 20 : 12);
             if (b.heavy) this.audio.hitHeavy();
             else this.audio.hitLight();
           }
@@ -2104,7 +2469,7 @@ export class GameEngine {
     }
 
     if (sup.phase === 'exec_finish') {
-      const dur = style === 'ratmaster_sky_drop' ? 1.45 : style === 'longneck_stampede' ? 1.05 : style === 'kadu_dentist' ? 1.15 : style === 'autista_chess' ? 0.75 : 0.55;
+      const dur = style === 'motohacker_gang' ? 1.05 : style === 'stinky_nuke' ? 1.25 : (style === 'kazan_meteor' || style === 'trespernas_meteor') ? 1.65 : style === 'ratmaster_sky_drop' ? 1.45 : style === 'longneck_stampede' ? 1.05 : style === 'kadu_dentist' ? 1.15 : style === 'autista_chess' ? 0.75 : 0.55;
       if (sup.timer >= dur) {
         const att = sup.attacker;
         att.state = 'idle';
@@ -2148,7 +2513,7 @@ export class GameEngine {
         ctx.stroke();
       }
 
-      if (supAtlas && supAtlas.img && supAtlas.data) {
+      if (supAtlas && supAtlas.img && supAtlas.data && supAtlas.data.animations.portrait) {
         const anim = supAtlas.data.animations.portrait;
         const idx = Math.min(anim.frames.length - 1, Math.floor(Math.min(1, sup.timer / 1.2) * anim.frames.length));
         const f = supAtlas.data.frames[anim.frames[idx]];
@@ -2161,6 +2526,19 @@ export class GameEngine {
           ctx.shadowBlur = 32;
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, W / 2 - dw / 2, H / 2 - drawH / 2 - 12, dw, drawH);
+          ctx.restore();
+        }
+      } else {
+        const pImg = this.assets.portraits && this.assets.portraits[sup.attacker.config.id];
+        if (pImg && pImg.width) {
+          const zoom = 1.0 + 0.14 * Math.min(1, sup.timer / 1.1);
+          const drawH = H * 0.68 * zoom;
+          const dw = (pImg.width / pImg.height) * drawH;
+          ctx.save();
+          ctx.shadowColor = sup.move.fxColor || '#f97316';
+          ctx.shadowBlur = 36;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(pImg, W / 2 - dw / 2, H / 2 - drawH / 2 - 10, dw, drawH);
           ctx.restore();
         }
       }
@@ -2403,7 +2781,59 @@ export class GameEngine {
       let drawX = att.x - this.camX;
       let drawY = this.stage.floorY;
 
-      if (style === 'kadu_dentist') {
+      if (style === 'motohacker_gang') {
+        if (sup.phase === 'exec_arena') {
+          const p = Math.min(1, sup.timer / 1.95);
+          const idx = Math.min(4, Math.floor(p * 5));
+          fKey = `call_${idx}`;
+        } else {
+          fKey = 'call_4';
+        }
+      } else if (style === 'stinky_nuke') {
+        const targetPosX = sup.exec.targetX - att.facing * 72;
+        if (sup.phase === 'exec_arena') {
+          const stepP = Math.min(1, sup.timer / 0.48);
+          drawX = (sup.exec.startX + (targetPosX - sup.exec.startX) * stepP) - this.camX;
+          if (sup.timer < 1.35) {
+            const p = Math.min(1, sup.timer / 1.35);
+            const idx = Math.min(17, Math.floor(p * 18));
+            fKey = `shock_${idx}`;
+          } else {
+            const p = Math.min(1, (sup.timer - 1.35) / 1.55);
+            const idx = Math.min(5, Math.floor(p * 6));
+            fKey = `cloth_${idx}`;
+          }
+        } else {
+          drawX = targetPosX - this.camX;
+          const p = Math.min(1, sup.timer / 1.25);
+          const idx = 12 + Math.min(5, Math.floor(p * 6));
+          fKey = `cloth_${idx}`;
+        }
+      } else if (style === 'kazan_meteor' || style === 'trespernas_meteor') {
+        const launchPrefix = style === 'trespernas_meteor' ? 'leap' : 'grab';
+        if (sup.phase === 'exec_arena') {
+          const targetPosX = sup.exec.targetX - att.facing * 52;
+          const stepP = Math.min(1, sup.timer / 0.65);
+          drawX = (sup.exec.startX + (targetPosX - sup.exec.startX) * stepP) - this.camX;
+          const p = Math.min(1, sup.timer / 2.15);
+          const idx = Math.min(11, Math.floor(p * 12));
+          fKey = `${launchPrefix}_${idx}`;
+          if (sup.timer >= 1.25) {
+            const lp = (sup.timer - 1.25) / 0.90;
+            drawY -= lp * lp * 520;
+          }
+          // Subtle inflate pulse right before grabbing
+          if (sup.timer >= 0.25 && sup.timer < 0.72) {
+            const ip = (sup.timer - 0.25) / 0.47;
+            drawY -= Math.sin(ip * Math.PI) * 14;
+          }
+        } else {
+          drawX = att.x - this.camX;
+          const p = Math.min(1, sup.timer / 1.65);
+          const idx = Math.min(11, Math.floor(p * 12));
+          fKey = `slam_${idx}`;
+        }
+      } else if (style === 'kadu_dentist') {
         const targetPosX = sup.exec.targetX - att.facing * 68;
         if (sup.phase === 'exec_arena') {
           const stepP = Math.min(1, sup.timer / 0.45);
@@ -2507,6 +2937,124 @@ export class GameEngine {
         ctx.restore();
       }
 
+      // Draw defender getting electrocuted then whipped by Pano de Pia's stinky cloth
+      if (style === 'stinky_nuke' && sup.phase === 'exec_arena') {
+        const def = sup.defender;
+        const defSp = this.assets.sprites[def.config.id];
+        if (defSp && defSp.img && defSp.data) {
+          const hitAnim = defSp.data.animations.hit || defSp.data.animations.idle;
+          const df = defSp.data.frames[hitAnim.frames[0]];
+          if (df) {
+            const sinceHit = sup.lastHitAt !== undefined ? Math.max(0, sup.timer - sup.lastHitAt) : 99;
+            const inShock = sup.timer >= 0.72 && sup.timer < 1.35;
+            const flash = sinceHit < 0.13 || (inShock && Math.floor(t * 24) % 2 === 0);
+            const shX = inShock ? Math.sin(t * 85) * 11 : (sinceHit < 0.22 ? Math.sin(t * 68) * 9 : 0);
+            const shY = inShock ? Math.cos(t * 72) * 5 : 0;
+            const recoil = (!inShock && sinceHit < 0.24) ? Math.sin((1 - sinceHit / 0.24) * Math.PI * 0.5) * 26 : 0;
+            const dsc = def.config.scale || 2.25;
+            const ddx = (def.x + att.facing * recoil + shX) - this.camX;
+            const ddy = this.stage.floorY + shY;
+            ctx.save();
+            ctx.translate(ddx, ddy - 72);
+            ctx.scale(-att.facing, 1);
+            ctx.rotate(inShock ? Math.sin(t * 36) * 0.18 : (sinceHit < 0.24 ? -0.34 : -0.08));
+            if (flash) {
+              ctx.shadowColor = sup.lastHitElec ? '#38bdf8' : '#a3e635';
+              ctx.shadowBlur = 26;
+              ctx.filter = inShock ? 'brightness(2.3) hue-rotate(150deg)' : 'brightness(2.0)';
+            }
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(defSp.img, df.x, df.y, df.w, df.h, -(df.ax ?? df.w / 2) * dsc, -(df.ay ?? df.h) * dsc + 72, df.w * dsc, df.h * dsc);
+            ctx.restore();
+            // Electric burst VFX during jumper-cable shock
+            if (inShock && supAtlas && supAtlas.img && supAtlas.data) {
+              const eIdx = Math.floor(t * 14) % 6;
+              const ef = supAtlas.data.frames[`vfx_elec_${eIdx}`];
+              if (ef) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'screen';
+                ctx.translate(ddx, ddy - 82);
+                ctx.drawImage(supAtlas.img, ef.x, ef.y, ef.w, ef.h, -ef.w * 1.15, -ef.h * 1.15, ef.w * 2.3, ef.h * 2.3);
+                ctx.restore();
+              }
+            }
+          }
+        }
+      }
+
+      // Draw grabbed defender lifted skyward with Kazan
+      if ((style === 'kazan_meteor' || style === 'trespernas_meteor') && sup.phase === 'exec_arena') {
+        const def = sup.defender;
+        const defSp = this.assets.sprites[def.config.id];
+        if (defSp && defSp.img && defSp.data) {
+          const hitAnim = defSp.data.animations.hit || defSp.data.animations.idle;
+          const df = defSp.data.frames[hitAnim.frames[0]];
+          if (df) {
+            const sinceGrab = sup.timer >= 0.72 ? sup.timer - 0.72 : -1;
+            const dsc = def.config.scale || 2.25;
+            const liftY = sup.timer >= 1.25 ? Math.pow((sup.timer - 1.25) / 0.90, 2) * 520 : (sinceGrab >= 0 ? Math.min(48, sinceGrab * 110) : 0);
+            const ddx = (sinceGrab >= 0 ? drawX + att.facing * 26 : def.x - this.camX) + (sinceGrab >= 0 ? Math.sin(t * 64) * 5 : 0);
+            const ddy = this.stage.floorY - liftY;
+            ctx.save();
+            ctx.translate(ddx, ddy - 64);
+            ctx.scale(-att.facing, 1);
+            ctx.rotate(sinceGrab >= 0 ? -0.55 + Math.sin(t * 28) * 0.25 : 0);
+            if (sinceGrab >= 0 && sinceGrab < 0.14) {
+              ctx.shadowColor = '#fde047';
+              ctx.shadowBlur = 22;
+              ctx.filter = 'brightness(2.1)';
+            }
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(defSp.img, df.x, df.y, df.w, df.h, -(df.ax ?? df.w / 2) * dsc, -(df.ay ?? df.h) * dsc + 64, df.w * dsc, df.h * dsc);
+            ctx.restore();
+          }
+        }
+      }
+
+      // Draw animated suffering defender during Danilo's ground combo
+      if (style === 'ratmaster_sky_drop' && sup.phase === 'exec_arena') {
+        const def = sup.defender;
+        const defSp = this.assets.sprites[def.config.id];
+        if (defSp && defSp.img && defSp.data) {
+          const hitAnim = defSp.data.animations.hit || defSp.data.animations.idle;
+          const df = defSp.data.frames[hitAnim.frames[0]];
+          if (df) {
+            const sinceHit = sup.lastHitAt !== undefined ? Math.max(0, sup.timer - sup.lastHitAt) : 99;
+            const flash = sinceHit < 0.11;
+            const recoil = sinceHit < 0.22 ? Math.sin((1 - sinceHit / 0.22) * Math.PI * 0.5) * (sup.lastHitHeavy ? 28 : 16) : 0;
+            const shakeX = sinceHit < 0.22 ? Math.sin(t * 72) * 9 : 0;
+            const shakeY = sinceHit < 0.22 ? Math.cos(t * 64) * 5 : 0;
+            const launchLift = sup.timer >= 1.48 ? Math.pow(Math.min(1, (sup.timer - 1.48) / 0.37), 2) * 640 : 0;
+            const dsc = def.config.scale || 2.25;
+            const ddx = (def.x + att.facing * recoil + shakeX) - this.camX;
+            const ddy = this.stage.floorY - launchLift + shakeY - (sup.timer >= 1.48 ? 20 : 0);
+            ctx.save();
+            ctx.translate(ddx, ddy);
+            ctx.scale(-att.facing, 1);
+            ctx.rotate(sup.timer >= 1.48 ? -(sup.timer - 1.48) * 9.5 : (sinceHit < 0.24 ? -0.32 * (1 - sinceHit / 0.24) : -0.10));
+            if (flash) {
+              ctx.shadowColor = sup.lastHitHeavy ? '#fef08a' : '#ffffff';
+              ctx.shadowBlur = 24;
+              ctx.filter = 'brightness(2.2) contrast(1.25)';
+            }
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(defSp.img, df.x, df.y, df.w, df.h, -(df.ax ?? df.w / 2) * dsc, -(df.ay ?? df.h) * dsc, df.w * dsc, df.h * dsc);
+            ctx.restore();
+            // Expanding impact ring on each combo hit
+            if (sinceHit < 0.20) {
+              const rp = sinceHit / 0.20;
+              ctx.save();
+              ctx.strokeStyle = `rgba(125, 211, 252, ${1 - rp})`;
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.arc(ddx, ddy - 80, 18 + rp * 64, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+      }
+
       // Draw spinning golden dizzy stars over stunned defender after Secão's neck whip
       if (style === 'longneck_stampede' && sup.phase === 'exec_arena' && sup.timer >= 0.55) {
         const def = sup.defender;
@@ -2530,6 +3078,174 @@ export class GameEngine {
     // 4. Sky Arena Cutscene (Jobson Menorah OR Danilo Aerial Combo & Meteor Dive) OR Secão Full-Map Stampede
     if (sup.phase === 'exec_sky') {
       const style = sup.move.supremeStyle || 'jobson_menorah';
+      if (style === 'motohacker_gang') {
+        const att = sup.attacker;
+        const def = sup.defender;
+        const sc = att.config.scale || 2.25;
+        const dir = att.facing;
+        ctx.save();
+        // Dusty street haze along the bottom
+        const haze = ctx.createLinearGradient(0, H - 220, 0, H);
+        haze.addColorStop(0, 'rgba(249, 115, 22, 0)');
+        haze.addColorStop(0.55, 'rgba(180, 140, 100, 0.24)');
+        haze.addColorStop(1, 'rgba(60, 50, 42, 0.50)');
+        ctx.fillStyle = haze;
+        ctx.fillRect(0, H - 220, W, 220);
+
+        if (supAtlas && supAtlas.img && supAtlas.data) {
+          // Motohacker waving/cheering behind the gang
+          const cf = supAtlas.data.frames.call_4;
+          if (cf) {
+            ctx.save();
+            ctx.translate(att.x - this.camX, this.stage.floorY);
+            ctx.scale(dir, 1);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(supAtlas.img, cf.x, cf.y, cf.w, cf.h, -(cf.ax ?? cf.w / 2) * sc, -(cf.ay ?? cf.h) * sc, cf.w * sc, cf.h * sc);
+            ctx.restore();
+          }
+
+          // Suffering defender getting violently run over & bounced repeatedly
+          const defSp = this.assets.sprites[def.config.id];
+          if (defSp && defSp.img && defSp.data) {
+            const hitAnim = defSp.data.animations.hit || defSp.data.animations.idle;
+            const df = defSp.data.frames[hitAnim.frames[0]];
+            if (df) {
+              const sinceHit = sup.lastHitAt !== undefined ? Math.max(0, sup.timer - sup.lastHitAt) : 99;
+              const flash = sinceHit < 0.14;
+              const bounce = sinceHit < 0.30 ? Math.sin((sinceHit / 0.30) * Math.PI) * 66 : Math.abs(Math.sin(t * 14)) * 22;
+              const shX = Math.sin(t * 72) * (sinceHit < 0.25 ? 16 : 7);
+              const dsc = def.config.scale || 2.25;
+              const dx = def.x - this.camX + shX;
+              const dy = this.stage.floorY - bounce;
+              ctx.save();
+              ctx.translate(dx, dy - 72);
+              ctx.scale(-dir, 1);
+              ctx.rotate(Math.sin(t * 26) * 0.48 + (sinceHit < 0.26 ? -0.52 : 0));
+              if (flash) {
+                ctx.shadowColor = '#fde047';
+                ctx.shadowBlur = 28;
+                ctx.filter = 'brightness(2.3) saturate(1.4)';
+              }
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(defSp.img, df.x, df.y, df.w, df.h, -(df.ax ?? df.w / 2) * dsc, -(df.ay ?? df.h) * dsc + 72, df.w * dsc, df.h * dsc);
+              ctx.restore();
+            }
+          }
+
+          // Back panoramic wave of motoboys zooming across the entire map!
+          const wf = supAtlas.data.frames[Math.floor(t * 6) % 2 === 0 ? 'wave_0' : 'wave_1'];
+          if (wf) {
+            const wScale = 1.15;
+            const dw = wf.w * wScale;
+            const dh = wf.h * wScale;
+            const travel = ((sup.timer * 760) % (W + dw + 260));
+            const wx = dir === 1 ? (-dw + travel) : (W + dw - travel);
+            ctx.save();
+            ctx.translate(wx, this.stage.floorY + 8);
+            ctx.scale(dir, 1);
+            ctx.drawImage(supAtlas.img, wf.x, wf.y, wf.w, wf.h, -dw / 2, -dh, dw, dh);
+            ctx.restore();
+          }
+
+          // Staggered foreground biker squads popping wheelies & honking!
+          const lanes = [
+            { yOff: 12, scale: 1.45, speed: 920, offset: -120 },
+            { yOff: 28, scale: 1.65, speed: 1080, offset: -540 },
+          ];
+          for (let li = 0; li < lanes.length; li++) {
+            const lane = lanes[li];
+            const gIdx = Math.floor(t * 10 + li * 2) % 7;
+            const gf = supAtlas.data.frames[`gang_${gIdx}`];
+            if (!gf) continue;
+            for (let copy = 0; copy < 2; copy++) {
+              const travel = sup.timer * lane.speed + lane.offset - copy * 480;
+              const hx = dir === 1 ? (-320 + travel) : (W + 320 - travel);
+              if (hx < -420 || hx > W + 420) continue;
+              const dw = gf.w * lane.scale;
+              const dh = gf.h * lane.scale;
+              ctx.save();
+              ctx.translate(hx, this.stage.floorY + lane.yOff);
+              ctx.scale(dir, 1);
+              ctx.drawImage(supAtlas.img, gf.x, gf.y, gf.w, gf.h, -dw / 2, -dh, dw, dh);
+              ctx.restore();
+            }
+          }
+
+          // Soft exhaust & street dust clouds along the floor
+          for (let i = 0; i < 16; i++) {
+            const cx = ((i * 88 + (dir * t * 440)) % (W + 220) + (W + 220)) % (W + 220) - 110;
+            const cy = this.stage.floorY - 6 - (i % 3) * 20 + Math.sin(t * 12 + i) * 8;
+            const cr = 44 + (i % 4) * 14;
+            const dg = ctx.createRadialGradient(cx, cy, 4, cx, cy, cr);
+            dg.addColorStop(0, 'rgba(200, 190, 175, 0.28)');
+            dg.addColorStop(0.55, 'rgba(150, 140, 130, 0.14)');
+            dg.addColorStop(1, 'rgba(120, 110, 100, 0)');
+            ctx.fillStyle = dg;
+            ctx.beginPath();
+            ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (style === 'stinky_nuke') {
+        const att = sup.attacker;
+        const def = sup.defender;
+        const sc = att.config.scale || 2.35;
+        // Brief toxic green atomic flash at detonation peak
+        if (sup.timer >= 0.42 && sup.timer <= 0.90) {
+          const fp = (sup.timer - 0.42) / 0.48;
+          ctx.save();
+          ctx.fillStyle = `rgba(163, 230, 53, ${(1 - fp) * 0.52})`;
+          ctx.fillRect(0, 0, W, H);
+          ctx.restore();
+        }
+        // Draw Pano de Pia performing the slam -> mushroom cloud explosion
+        if (supAtlas && supAtlas.img && supAtlas.data) {
+          const p = Math.min(1, sup.timer / 1.65);
+          const idx = 6 + Math.min(5, Math.floor(p * 6));
+          const f = supAtlas.data.frames[`cloth_${idx}`];
+          if (f) {
+            const drawX = (sup.exec.targetX - att.facing * 72) - this.camX;
+            const drawY = this.stage.floorY;
+            ctx.save();
+            ctx.translate(drawX, drawY);
+            ctx.scale(att.facing, 1);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, -(f.ax ?? f.w / 2) * sc, -(f.ay ?? f.h) * sc, f.w * sc, f.h * sc);
+            ctx.restore();
+          }
+          // Towering green atomic stink cloud + flies swarm over defender after slam
+          if (sup.timer >= 0.40) {
+            const np = Math.min(1, (sup.timer - 0.40) / 1.25);
+            const sIdx = Math.min(5, Math.floor(np * 6));
+            const sf = supAtlas.data.frames[`vfx_stink_${sIdx}`];
+            const exX = def.x - this.camX;
+            const exY = this.stage.floorY - 120 - np * 45;
+            if (sf) {
+              const sScale = 2.1 + np * 1.4;
+              ctx.save();
+              ctx.globalAlpha = Math.min(1, (1 - np) * 1.6 + 0.2);
+              ctx.shadowColor = '#84cc16';
+              ctx.shadowBlur = 32;
+              ctx.drawImage(supAtlas.img, sf.x, sf.y, sf.w, sf.h, exX - (sf.w * sScale) / 2, exY - (sf.h * sScale) / 2, sf.w * sScale, sf.h * sScale);
+              ctx.restore();
+            }
+            const fIdx = Math.floor(t * 12) % 6;
+            const ff = supAtlas.data.frames[`vfx_flies_${fIdx}`];
+            if (ff) {
+              const fScale = 1.9 + np * 0.9;
+              ctx.save();
+              ctx.globalAlpha = Math.min(1, np * 2.5);
+              ctx.drawImage(supAtlas.img, ff.x, ff.y, ff.w, ff.h, exX - (ff.w * fScale) / 2, exY - (ff.h * fScale) / 2, ff.w * fScale, ff.h * fScale);
+              ctx.restore();
+            }
+          }
+        }
+        return;
+      }
       if (style === 'kadu_dentist') {
         const att = sup.attacker;
         const sc = att.config.scale || 2.25;
@@ -2642,6 +3358,7 @@ export class GameEngine {
 
       if (style === 'longneck_stampede') {
         const att = sup.attacker;
+        const def = sup.defender;
         const sc = att.config.scale || 2.25;
         ctx.save();
         // Dusty golden-brown stampede haze across the floor
@@ -2653,10 +3370,16 @@ export class GameEngine {
         ctx.fillRect(0, H - 220, W, 220);
 
         if (supAtlas && supAtlas.img && supAtlas.data) {
-          // Secão cheering/pointing behind the herd
-          const chAnim = supAtlas.data.animations.charge;
-          const chIdx = Math.floor(t * (chAnim.fps || 8)) % chAnim.frames.length;
-          const cf = supAtlas.data.frames[chAnim.frames[chIdx]];
+          // Use ONLY clean Pedro frames (no baked-in mini-bulls!)
+          let fKey = 'pose_2';
+          if (sup.timer < 0.30) {
+            fKey = Math.floor(t * 10) % 2 === 0 ? 'whistle_4' : 'whistle_5';
+          } else {
+            const p = Math.min(1, (sup.timer - 0.30) / 2.05);
+            const idx = Math.min(5, Math.floor(p * 6));
+            fKey = `pose_${idx}`;
+          }
+          const cf = supAtlas.data.frames[fKey];
           if (cf) {
             ctx.save();
             ctx.translate(att.x - this.camX, this.stage.floorY);
@@ -2664,6 +3387,34 @@ export class GameEngine {
             ctx.imageSmoothingEnabled = false;
             ctx.drawImage(supAtlas.img, cf.x, cf.y, cf.w, cf.h, -(cf.ax ?? cf.w / 2) * sc, -(cf.ay ?? cf.h) * sc, cf.w * sc, cf.h * sc);
             ctx.restore();
+          }
+
+          // Animated suffering defender getting violently trampled by the herd
+          const defSp = this.assets.sprites[def.config.id];
+          if (defSp && defSp.img && defSp.data) {
+            const hitAnim = defSp.data.animations.hit || defSp.data.animations.idle;
+            const df = defSp.data.frames[hitAnim.frames[0]];
+            if (df) {
+              const sinceHit = sup.lastHitAt !== undefined ? Math.max(0, sup.timer - sup.lastHitAt) : 99;
+              const flash = sinceHit < 0.14;
+              const bounce = sinceHit < 0.30 ? Math.sin((sinceHit / 0.30) * Math.PI) * 58 : Math.abs(Math.sin(t * 12)) * 18;
+              const shX = Math.sin(t * 68) * (sinceHit < 0.25 ? 14 : 6);
+              const dsc = def.config.scale || 2.25;
+              const dx = def.x - this.camX + shX;
+              const dy = this.stage.floorY - bounce;
+              ctx.save();
+              ctx.translate(dx, dy - 72);
+              ctx.scale(-att.facing, 1);
+              ctx.rotate(Math.sin(t * 24) * 0.42 + (sinceHit < 0.26 ? -0.45 : 0));
+              if (flash) {
+                ctx.shadowColor = '#fde047';
+                ctx.shadowBlur = 24;
+                ctx.filter = 'brightness(2.3) saturate(1.4)';
+              }
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(defSp.img, df.x, df.y, df.w, df.h, -(df.ax ?? df.w / 2) * dsc, -(df.ay ?? df.h) * dsc + 72, df.w * dsc, df.h * dsc);
+              ctx.restore();
+            }
           }
 
           // 3 staggered waves of galloping bulls & horses crossing the entire map!
@@ -2696,12 +3447,17 @@ export class GameEngine {
             }
           }
 
-          // Dense billowing trampling dust clouds across the entire bottom
-          for (let i = 0; i < 18; i++) {
-            const cx = ((i * 78 + (dir * t * 380)) % (W + 200) + (W + 200)) % (W + 200) - 100;
-            const cy = this.stage.floorY - 12 - (i % 3) * 26 + Math.sin(t * 11 + i) * 10;
-            const cr = 36 + (i % 4) * 14 + Math.sin(t * 9 + i) * 6;
-            ctx.fillStyle = `rgba(214, 186, 148, ${0.34 + 0.14 * Math.sin(progress * Math.PI)})`;
+          // Soft radial-gradient billowing trampling dust clouds along the floor
+          for (let i = 0; i < 16; i++) {
+            const cx = ((i * 86 + (dir * t * 380)) % (W + 220) + (W + 220)) % (W + 220) - 110;
+            const cy = this.stage.floorY - 6 - (i % 3) * 22 + Math.sin(t * 11 + i) * 9;
+            const cr = 46 + (i % 4) * 16 + Math.sin(t * 9 + i) * 7;
+            const dg = ctx.createRadialGradient(cx, cy, 4, cx, cy, cr);
+            const a = 0.28 + 0.14 * Math.sin(progress * Math.PI);
+            dg.addColorStop(0, `rgba(214, 186, 148, ${a})`);
+            dg.addColorStop(0.55, `rgba(196, 160, 118, ${a * 0.55})`);
+            dg.addColorStop(1, 'rgba(180, 130, 70, 0)');
+            ctx.fillStyle = dg;
             ctx.beginPath();
             ctx.arc(cx, cy, cr, 0, Math.PI * 2);
             ctx.fill();
@@ -2726,16 +3482,98 @@ export class GameEngine {
         ctx.fillRect(0, 0, W, H);
       }
 
+      if (style === 'kazan_meteor' || style === 'trespernas_meteor') {
+        const p = Math.min(1, sup.timer / 2.10);
+        const idx = Math.min(11, Math.floor(p * 12));
+        const fiery = Math.max(0, (sup.timer - 0.8) / 1.3);
+
+        // Warm golden-orange meteor atmosphere darkening as they plummet faster
+        ctx.fillStyle = `rgba(124, 45, 18, ${0.14 + fiery * 0.28})`;
+        ctx.fillRect(0, 0, W, H);
+
+        // Vertical golden-orange meteor speed lines rushing upward
+        ctx.lineWidth = 3.5;
+        for (let i = 0; i < 18; i++) {
+          const sx = (i * 57 + Math.sin(t * 9 + i) * 18) % W;
+          const sy = H - (((t * (540 + fiery * 420) + i * 91) % (H + 160)) - 80);
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.55)' : 'rgba(249, 115, 22, 0.45)';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx, sy - (65 + fiery * 65));
+          ctx.stroke();
+        }
+
+        const cx = W / 2 + Math.sin(t * 36) * (6 + fiery * 8);
+        const cy = H * (0.28 + Math.pow(p, 1.35) * 0.36);
+
+        // Blazing comet/meteor cone flaring up around Kazan + grabbed enemy
+        const cone = ctx.createRadialGradient(cx, cy + 40, 24, cx, cy - 30, 175 + fiery * 75);
+        cone.addColorStop(0, `rgba(255, 255, 255, ${0.55 + fiery * 0.35})`);
+        cone.addColorStop(0.38, `rgba(250, 204, 21, ${0.42 + fiery * 0.32})`);
+        cone.addColorStop(0.7, `rgba(249, 115, 22, ${0.28 + fiery * 0.25})`);
+        cone.addColorStop(1, 'rgba(234, 88, 12, 0)');
+        ctx.fillStyle = cone;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 20, 175 + fiery * 75, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Draw suffering enemy clutched directly beneath Kazan's diving belly
+        const def = sup.defender;
+        const defSp = this.assets.sprites[def.config.id];
+        if (defSp && defSp.img && defSp.data) {
+          const hitAnim = defSp.data.animations.hit || defSp.data.animations.idle;
+          const df = defSp.data.frames[hitAnim.frames[0]];
+          if (df) {
+            const dsc = (def.config.scale || 2.25) * 1.15;
+            ctx.save();
+            ctx.translate(cx + Math.sin(t * 58) * 10, cy + 62 + Math.cos(t * 52) * 5);
+            ctx.rotate(1.48 + Math.sin(t * 28) * 0.14);
+            ctx.scale(-1, 1);
+            if (fiery > 0.45 && Math.floor(t * 16) % 2 === 0) {
+              ctx.shadowColor = '#fde047';
+              ctx.shadowBlur = 24;
+              ctx.filter = 'brightness(1.9)';
+            }
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(defSp.img, df.x, df.y, df.w, df.h, (-df.w * dsc) / 2, (-df.h * dsc) / 2, df.w * dsc, df.h * dsc);
+            ctx.restore();
+          }
+        }
+
+        // Draw Kazan diving belly-first overhead
+        if (supAtlas && supAtlas.img && supAtlas.data) {
+          const f = supAtlas.data.frames[`dive_${idx}`];
+          if (f) {
+            const sc = 2.65 + fiery * 0.35;
+            ctx.save();
+            ctx.shadowColor = '#f97316';
+            ctx.shadowBlur = 32 + fiery * 24;
+            ctx.translate(cx, cy - 12);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, -(f.ax ?? f.w / 2) * sc, -(f.ay ?? f.h / 2) * sc, f.w * sc, f.h * sc);
+            ctx.restore();
+          }
+        }
+
+        // Dramatic white-orange flash into the new crater stage!
+        if (sup.timer > 1.82) {
+          ctx.fillStyle = `rgba(255, 237, 213, ${((sup.timer - 1.82) / 0.28) * 0.94})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+        ctx.restore();
+        return;
+      }
+
       if (style === 'ratmaster_sky_drop') {
         // Dynamic cyan speed lines across the clouds
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.50)';
         ctx.lineWidth = 3;
-        for (let i = 0; i < 14; i++) {
-          const sx = ((i * 89 + t * 420) % (W + 120)) - 60;
+        for (let i = 0; i < 16; i++) {
+          const sx = ((i * 89 + t * 460) % (W + 120)) - 60;
           const sy = (i * 47) % H;
           ctx.beginPath();
           ctx.moveTo(sx, sy);
-          ctx.lineTo(sx - 55, sy + 75);
+          ctx.lineTo(sx - 60, sy + 82);
           ctx.stroke();
         }
 
@@ -2743,24 +3581,62 @@ export class GameEngine {
           const p = Math.min(1, sup.timer / 2.05);
           const idx = Math.min(9, Math.floor(p * 10));
           const f = supAtlas.data.frames[`sky_${idx}`];
+          const sinceHit = sup.lastHitAt !== undefined ? Math.max(0, sup.timer - sup.lastHitAt) : 99;
+          const hitFlash = sinceHit < 0.12;
+          const recoil = sinceHit < 0.24 ? Math.sin((1 - sinceHit / 0.24) * Math.PI * 0.5) * (sup.lastHitHeavy ? 52 : 30) : 0;
           const diveP = idx >= 8 ? (sup.timer - 1.64) / 0.41 : 0;
-          const ax = W * 0.42 + (idx >= 8 ? diveP * 110 : Math.sin(t * 9) * 28);
+          const ax = W * 0.40 + (idx >= 8 ? diveP * 115 : Math.sin(t * 9) * 26);
           const ay = H * 0.46 + (idx >= 8 ? diveP * 240 : Math.cos(t * 8) * 18);
-          const dx = ax + (idx >= 8 ? 56 : 115 + Math.sin(t * 14) * 22);
-          const dy = ay + (idx >= 8 ? 56 : -10 + Math.cos(t * 12) * 18);
+          const dx = ax + (idx >= 8 ? 58 : 118 + recoil + Math.sin(t * 58) * (hitFlash ? 14 : 7));
+          const dy = ay + (idx >= 8 ? 58 : -10 + Math.cos(t * 52) * (hitFlash ? 12 : 6));
 
-          // Draw enemy being juggled in the clouds
+          // Impact shockwave ring & burst rays behind suffering defender on each aerial hit
+          if (sinceHit < 0.24) {
+            const rp = sinceHit / 0.24;
+            ctx.save();
+            ctx.strokeStyle = `rgba(224, 242, 254, ${1 - rp})`;
+            ctx.lineWidth = sup.lastHitHeavy ? 6 : 4;
+            ctx.beginPath();
+            ctx.arc(dx, dy, 24 + rp * (sup.lastHitHeavy ? 110 : 75), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Blazing meteor dive friction trail
+          if (idx >= 8) {
+            const tg = ctx.createLinearGradient(dx - 90, dy - 160, dx, dy);
+            tg.addColorStop(0, 'rgba(34, 211, 238, 0)');
+            tg.addColorStop(0.6, 'rgba(56, 189, 248, 0.45)');
+            tg.addColorStop(1, 'rgba(255, 255, 255, 0.85)');
+            ctx.strokeStyle = tg;
+            ctx.lineWidth = 44;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(dx - 85, dy - 150);
+            ctx.lineTo(dx + 10, dy + 10);
+            ctx.stroke();
+          }
+
+          // Draw enemy visibly suffering & tumbling in the clouds
           const def = sup.defender;
           const defSp = this.assets.sprites[def.config.id];
           if (defSp && defSp.img && defSp.data) {
             const hitAnim = defSp.data.animations.hit || defSp.data.animations.idle;
             const df = defSp.data.frames[hitAnim.frames[0]];
             if (df) {
-              const dsc = (def.config.scale || 2.25) * 1.15;
+              const dsc = (def.config.scale || 2.25) * 1.18;
               ctx.save();
               ctx.translate(dx, dy);
-              ctx.rotate(idx >= 8 ? 1.1 : -0.35 + Math.sin(t * 18) * 0.25);
+              ctx.rotate(idx >= 8 ? 1.25 + diveP * 3.8 : -0.45 + Math.sin(t * 22) * 0.35 + (sinceHit < 0.2 ? 0.5 : 0));
               ctx.scale(-1, 1);
+              if (hitFlash) {
+                ctx.shadowColor = sup.lastHitHeavy ? '#fde047' : '#ffffff';
+                ctx.shadowBlur = 28;
+                ctx.filter = 'brightness(2.4) contrast(1.25)';
+              } else {
+                ctx.shadowColor = '#38bdf8';
+                ctx.shadowBlur = 14;
+              }
               ctx.imageSmoothingEnabled = false;
               ctx.drawImage(defSp.img, df.x, df.y, df.w, df.h, (-df.w * dsc) / 2, (-df.h * dsc) / 2, df.w * dsc, df.h * dsc);
               ctx.restore();
@@ -2788,47 +3664,108 @@ export class GameEngine {
         return;
       }
 
-      // Rising blue energy column from bottom center (Jobson Menorah)
-      const colW = 140 + Math.sin(t * 26) * 20 + (sup.timer >= 1.05 ? 70 : 0);
+      // === Jobson Menorah: blazing electric-blue beam shooting UP from below and forming the glowing aura ===
+      const beamP = Math.min(1, sup.timer / 0.36);
+      const auraP = Math.max(0, Math.min(1, (sup.timer - 0.16) / 0.85));
+      const peakP = sup.timer >= 1.05 ? Math.min(1, (sup.timer - 1.05) / 0.65) : 0;
+
+      // Atmospheric blue sky glow behind the rising beam
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const atmoR = 160 + auraP * 260 + peakP * 140;
+      const atmoGrad = ctx.createRadialGradient(W / 2, H * 0.56, 20, W / 2, H * 0.56, atmoR);
+      atmoGrad.addColorStop(0, 'rgba(186, 230, 253, 0.85)');
+      atmoGrad.addColorStop(0.45, 'rgba(14, 165, 233, 0.52)');
+      atmoGrad.addColorStop(1, 'rgba(2, 132, 199, 0)');
+      ctx.fillStyle = atmoGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Rising vertical plasma/lightning pillar from bottom center (W/2, H) shooting up into the sky
+      const colTop = H * (1 - beamP);
+      const colW = (92 + Math.sin(t * 32) * 18) * (0.6 + 0.55 * beamP) + peakP * 140;
       const colGrad = ctx.createLinearGradient(W / 2 - colW / 2, 0, W / 2 + colW / 2, 0);
-      colGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-      colGrad.addColorStop(0.5, 'rgba(224, 242, 254, 0.85)');
-      colGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      colGrad.addColorStop(0, 'rgba(14, 165, 233, 0)');
+      colGrad.addColorStop(0.28, 'rgba(56, 189, 248, 0.55)');
+      colGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.96)');
+      colGrad.addColorStop(0.72, 'rgba(56, 189, 248, 0.55)');
+      colGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
       ctx.fillStyle = colGrad;
-      ctx.fillRect(W / 2 - colW / 2, 0, colW, H);
+      ctx.fillRect(W / 2 - colW / 2, colTop, colW, H - colTop);
+
+      // Jagged electric arcs shooting straight up along the beam
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.9)';
+      for (let b = 0; b < 4; b++) {
+        ctx.lineWidth = b === 0 ? 4 : 2.2;
+        ctx.beginPath();
+        const xOff = (b - 1.5) * 28;
+        ctx.moveTo(W / 2 + xOff, H);
+        const steps = 10;
+        for (let s = 1; s <= steps; s++) {
+          const sp = s / steps;
+          const yy = H - (H - colTop) * sp;
+          const jit = Math.sin(t * 48 + s * 3.1 + b * 2.4) * (18 + 16 * sp);
+          ctx.lineTo(W / 2 + xOff + jit, yy);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
 
       if (supAtlas && supAtlas.img && supAtlas.data) {
         if (sup.timer < 1.05) {
           const anim = supAtlas.data.animations.menorah;
           const idx = Math.min(anim.frames.length - 1, Math.floor((sup.timer / 1.05) * anim.frames.length));
           const f = supAtlas.data.frames[anim.frames[idx]];
-          if (f) {
-            const s = 1.25;
+          if (f && auraP > 0.02) {
+            const s = 1.15 + auraP * 0.16;
             const dw = f.w * s;
             const dh = f.h * s;
+            const drawX = W / 2 - dw / 2;
+            const drawY = H - dh - 26;
+            const revealH = dh * Math.min(1, auraP * 1.18);
             ctx.save();
+            // Clip bottom-to-top so the rising beam visibly forms the menorah aura!
+            ctx.beginPath();
+            ctx.rect(drawX - 40, drawY + dh - revealH, dw + 80, revealH + 40);
+            ctx.clip();
+            ctx.globalCompositeOperation = 'screen';
+            ctx.globalAlpha = Math.min(1, 0.35 + auraP * 0.8);
             ctx.shadowColor = '#38bdf8';
-            ctx.shadowBlur = 35;
-            ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, W / 2 - dw / 2, H - dh - 40, dw, dh);
+            ctx.shadowBlur = 42;
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, drawX, drawY, dw, dh);
             ctx.restore();
           }
         } else {
           const f = supAtlas.data.frames.menorah_peak;
-          const bp = Math.min(1, (sup.timer - 1.05) / 0.65);
           if (f) {
-            const s = 1.08 + bp * 0.25;
+            const s = 1.06 + peakP * 0.28;
             const dw = f.w * s;
             const dh = f.h * s;
+            const drawX = W / 2 - dw / 2;
+            const drawY = H / 2 - dh / 2 + 24;
             ctx.save();
-            ctx.shadowColor = '#ffffff';
-            ctx.shadowBlur = 45;
-            ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, W / 2 - dw / 2, H / 2 - dh / 2 + 20, dw, dh);
+            ctx.globalCompositeOperation = 'screen';
+            ctx.globalAlpha = 0.95;
+            ctx.shadowColor = '#7dd3fc';
+            ctx.shadowBlur = 55;
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, drawX, drawY, dw, dh);
             ctx.restore();
           }
-          if (bp > 0.55) {
-            ctx.fillStyle = `rgba(224, 242, 254, ${(bp - 0.55) / 0.45 * 0.9})`;
+          // Expanding energy shockwave rings at peak bloom
+          for (let r = 0; r < 2; r++) {
+            const rp = Math.max(0, Math.min(1, (peakP - r * 0.18) / 0.72));
+            if (rp <= 0 || rp >= 1) continue;
+            ctx.save();
+            ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - rp) * 0.8})`;
+            ctx.lineWidth = 6 * (1 - rp) + 1;
+            ctx.beginPath();
+            ctx.arc(W / 2, H * 0.56, 70 + rp * 340, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (peakP > 0.55) {
+            ctx.fillStyle = `rgba(224, 242, 254, ${(peakP - 0.55) / 0.45 * 0.92})`;
             ctx.fillRect(0, 0, W, H);
           }
         }
@@ -2879,6 +3816,74 @@ export class GameEngine {
       ctx.beginPath();
       ctx.arc(ex, ey, er, 0, Math.PI * 2);
       ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawStageMotoTrash(ctx) {
+    const fy = this.stage.floorY;
+    const W = this.stageWidth;
+    ctx.save();
+    // Dark rubber tire skid tracks across the entire stage floor
+    ctx.lineCap = 'round';
+    const tracks = [
+      { y: fy - 12, w: 6, a: 0.42 },
+      { y: fy - 2,  w: 8, a: 0.50 },
+      { y: fy + 9,  w: 9, a: 0.46 },
+      { y: fy + 18, w: 7, a: 0.36 },
+    ];
+    for (let ti = 0; ti < tracks.length; ti++) {
+      const tr = tracks[ti];
+      ctx.strokeStyle = `rgba(17, 24, 39, ${tr.a})`;
+      ctx.lineWidth = tr.w;
+      ctx.beginPath();
+      for (let x = 20; x <= W - 20; x += 60) {
+        const wy = tr.y + Math.sin(x * 0.013 + ti * 2.1) * 4;
+        if (x === 20) ctx.moveTo(x, wy);
+        else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
+    }
+    // Crushed cans & crumpled plastic delivery bags scattered along the floor
+    for (let i = 0; i < 24; i++) {
+      const tx = 60 + ((i * 53 + (i % 3) * 19) % (W - 120));
+      const ty = fy - 6 + ((i * 11) % 24);
+      const kind = i % 3;
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate(((i * 37) % 100) * 0.0628);
+      if (kind === 0) {
+        // Crushed soda/beer can
+        ctx.fillStyle = i % 2 === 0 ? '#ef4444' : '#38bdf8';
+        ctx.fillRect(-6, -3, 12, 6);
+        ctx.fillStyle = '#e5e7eb';
+        ctx.fillRect(-6, -3, 3, 6);
+        ctx.fillRect(3, -3, 3, 6);
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-6, -3, 12, 6);
+      } else if (kind === 1) {
+        // Crumpled white/orange delivery plastic bag
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(248, 250, 252, 0.78)' : 'rgba(254, 215, 170, 0.78)';
+        ctx.beginPath();
+        ctx.moveTo(-10, 2);
+        ctx.lineTo(-4, -5);
+        ctx.lineTo(5, -4);
+        ctx.lineTo(10, 3);
+        ctx.lineTo(2, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      } else {
+        // Dark brown crumpled paper takeout bag
+        ctx.fillStyle = 'rgba(146, 64, 14, 0.72)';
+        ctx.fillRect(-7, -4, 14, 8);
+        ctx.fillStyle = 'rgba(120, 53, 15, 0.65)';
+        ctx.fillRect(-4, -2, 8, 4);
+      }
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -3199,17 +4204,33 @@ export class GameEngine {
   _checkMeleeClash(f1, f2) {
     const hb1 = f1.activeHitbox;
     const hb2 = f2.activeHitbox;
+    if (!hb1 && !hb2) return false;
+
+    const f1Super = f1.state === 'attack' && f1.currentMove && f1.currentMove.type === 'super';
+    const f2Super = f2.state === 'attack' && f2.currentMove && f2.currentMove.type === 'super';
+
+    // Two SUPER melee moves colliding -> trigger SUPER CLASH minigame!
+    // Also handles teleport-behind supers (e.g. O Motohacker) overlapping the opponent's hurtbox during their Super.
+    if (f1Super && f2Super) {
+      if (hb1 && hb2 && this._rectsOverlap(hb1, hb2)) {
+        const cx = (Math.max(hb1.x, hb2.x) + Math.min(hb1.x + hb1.w, hb2.x + hb2.w)) / 2;
+        const cy = (Math.max(hb1.y, hb2.y) + Math.min(hb1.y + hb1.h, hb2.y + hb2.h)) / 2;
+        this._startSuperClash(cx, cy);
+        return true;
+      }
+      if ((hb1 && this._rectsOverlap(hb1, f2.hurtbox)) || (hb2 && this._rectsOverlap(hb2, f1.hurtbox))) {
+        const cx = (f1.x + f2.x) / 2;
+        const cy = Math.min(f1.y, f2.y) - 86;
+        this._startSuperClash(cx, cy);
+        return true;
+      }
+    }
+
     if (!hb1 || !hb2) return false;
     if (!this._rectsOverlap(hb1, hb2)) return false;
 
     const cx = (Math.max(hb1.x, hb2.x) + Math.min(hb1.x + hb1.w, hb2.x + hb2.w)) / 2;
     const cy = (Math.max(hb1.y, hb2.y) + Math.min(hb1.y + hb1.h, hb2.y + hb2.h)) / 2;
-
-    // Two SUPER melee moves colliding -> trigger SUPER CLASH minigame!
-    if (f1.currentMove && f1.currentMove.type === 'super' && f2.currentMove && f2.currentMove.type === 'super') {
-      this._startSuperClash(cx, cy);
-      return true;
-    }
 
     f1.moveHasHit = true;
     f2.moveHasHit = true;
@@ -3529,6 +4550,90 @@ export class GameEngine {
     ctx.restore();
   }
 
+  _updateStinkyAura(dt) {
+    // Purely cosmetic: never modifies HP or combat state
+    const sup = this.supreme;
+    if (sup && (sup.phase === 'cutin' || sup.phase === 'rps')) return;
+    if (sup && sup.phase === 'exec_sky') {
+      const style = sup.move.supremeStyle || 'jobson_menorah';
+      if (style !== 'stinky_nuke' && style !== 'kadu_dentist' && style !== 'longneck_stampede') return;
+    }
+    const colors = ['#84cc16', '#a3e635', '#65a30d', '#bef264'];
+    for (const f of [this.p1, this.p2]) {
+      if (!f || !this.stinkyFighters.has(`${f.slot}:${f.config.id}`)) continue;
+      this._stinkAccum[f.slot] = (this._stinkAccum[f.slot] || 0) + dt;
+      while (this._stinkAccum[f.slot] >= 0.085) {
+        this._stinkAccum[f.slot] -= 0.085;
+        const baseY = this.stage.floorY + f.y - (f.state === 'crouch' ? 50 : f.state === 'ko' ? 16 : 82);
+        this.particles.push({
+          x: f.x + (Math.random() - 0.5) * 62,
+          y: baseY + (Math.random() - 0.5) * 44,
+          vx: (Math.random() - 0.5) * 28,
+          vy: -(38 + Math.random() * 52),
+          gravity: -18,
+          size: 4 + Math.random() * 5.5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          isStinkPuff: true,
+          life: 0.65 + Math.random() * 0.45,
+          maxLife: 1.1,
+        });
+      }
+    }
+  }
+
+  _drawStinkyAuraOverlay(ctx, f) {
+    if (!f || !this.stinkyFighters.has(`${f.slot}:${f.config.id}`)) return;
+    const t = this.time;
+    const baseX = f.x;
+    const topY = this.stage.floorY + f.y - (f.state === 'crouch' ? 92 : f.state === 'ko' ? 32 : 148);
+    ctx.save();
+    // Soft toxic-green glow hugging the fighter
+    const gx = baseX;
+    const gy = this.stage.floorY + f.y - (f.state === 'crouch' ? 48 : f.state === 'ko' ? 18 : 76);
+    const gg = ctx.createRadialGradient(gx, gy, 8, gx, gy, 62);
+    gg.addColorStop(0, 'rgba(132, 204, 22, 0.24)');
+    gg.addColorStop(0.6, 'rgba(101, 163, 13, 0.12)');
+    gg.addColorStop(1, 'rgba(101, 163, 13, 0)');
+    ctx.fillStyle = gg;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 62, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3 wavy rising stink lines above head
+    ctx.strokeStyle = 'rgba(163, 230, 53, 0.85)';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const ox = (i - 1) * 18;
+      ctx.beginPath();
+      for (let s = 0; s <= 6; s++) {
+        const sp = s / 6;
+        const wx = baseX + ox + Math.sin(t * 7 + i * 1.9 + sp * 6) * 5;
+        const wy = topY + 12 - sp * 34;
+        if (s === 0) ctx.moveTo(wx, wy);
+        else ctx.lineTo(wx, wy);
+      }
+      ctx.stroke();
+    }
+
+    // 2 tiny black flies orbiting the stinky fighter
+    for (let i = 0; i < 2; i++) {
+      const ang = t * (4.5 + i * 1.7) + i * Math.PI;
+      const fx = baseX + Math.cos(ang) * (28 + i * 8);
+      const fy = topY - 4 + Math.sin(ang * 2) * 10;
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.75)';
+      ctx.beginPath();
+      ctx.arc(fx - 1.5, fy - 1.5, 1.3, 0, Math.PI * 2);
+      ctx.arc(fx + 1.5, fy - 1.5, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   _updateParticles(dt) {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
@@ -3641,6 +4746,11 @@ export class GameEngine {
       this._drawStageTrampleMarks(ctx);
     }
 
+    // Persistent tire skid marks, crushed cans & delivery bags (O Motohacker's Biker Gang Supreme)
+    if (this.stageMotoTrash) {
+      this._drawStageMotoTrash(ctx);
+    }
+
     // Persistent impact craters (e.g. Danilo's Supreme meteor slam)
     if (this.stageCraters && this.stageCraters.length) {
       this._drawStageCraters(ctx);
@@ -3657,18 +4767,25 @@ export class GameEngine {
       }
     }
 
+    const supStyle = this.supreme && this.supreme.move ? (this.supreme.move.supremeStyle || 'jobson_menorah') : null;
     const hideSupAttacker = this.supreme && (
       this.supreme.phase === 'exec_arena' ||
       this.supreme.phase === 'exec_finish' ||
-      (this.supreme.phase === 'exec_sky' && this.supreme.move.supremeStyle === 'kadu_dentist')
+      (this.supreme.phase === 'exec_sky' && (supStyle === 'kadu_dentist' || supStyle === 'longneck_stampede' || supStyle === 'stinky_nuke' || supStyle === 'motohacker_gang'))
     );
-    if (!hideSupAttacker || this.supreme.attacker !== this.p1) {
+    const hideSupDefender = this.supreme && (
+      (this.supreme.phase === 'exec_arena' && (supStyle === 'ratmaster_sky_drop' || supStyle === 'kazan_meteor' || supStyle === 'trespernas_meteor' || supStyle === 'stinky_nuke')) ||
+      (this.supreme.phase === 'exec_sky' && (supStyle === 'longneck_stampede' || supStyle === 'motohacker_gang'))
+    );
+    if ((!hideSupAttacker || this.supreme.attacker !== this.p1) && (!hideSupDefender || this.supreme.defender !== this.p1)) {
       this.p1.draw(ctx, this.stage.floorY);
       this._drawHeavyBleedingOverlay(ctx, this.p1);
+      this._drawStinkyAuraOverlay(ctx, this.p1);
     }
-    if (!hideSupAttacker || this.supreme.attacker !== this.p2) {
+    if ((!hideSupAttacker || this.supreme.attacker !== this.p2) && (!hideSupDefender || this.supreme.defender !== this.p2)) {
       this.p2.draw(ctx, this.stage.floorY);
       this._drawHeavyBleedingOverlay(ctx, this.p2);
+      this._drawStinkyAuraOverlay(ctx, this.p2);
     }
 
     // Draw projectiles
@@ -3786,6 +4903,13 @@ export class GameEngine {
           ctx.arc(pt.x - pt.size * 0.18, pt.y - pt.size * 0.25, pt.size * 0.22, 0, Math.PI * 2);
           ctx.fill();
         }
+      } else if (pt.isStinkPuff) {
+        const lifeP = Math.max(0, pt.life / pt.maxLife);
+        ctx.globalAlpha = lifeP * 0.55;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size * (1.3 - lifeP * 0.3), 0, Math.PI * 2);
+        ctx.fill();
       } else if (pt.isDebris) {
         ctx.fillStyle = pt.color;
         ctx.translate(pt.x, pt.y);
@@ -4841,14 +5965,25 @@ export class GameEngine {
     ctx.fillRect(x, y, w, h);
 
     const grad = ctx.createLinearGradient(x, y, x + w, y);
+    const supremeReady = stocks >= 3 && !inMax;
     if (inMax) {
       grad.addColorStop(0, '#dc2626');
       grad.addColorStop(1, '#f97316');
+    } else if (supremeReady) {
+      const shimmer = 0.5 + 0.5 * Math.sin(this.time * 8);
+      grad.addColorStop(0, '#b45309');
+      grad.addColorStop(0.35 + shimmer * 0.18, '#fde047');
+      grad.addColorStop(0.7, '#f59e0b');
+      grad.addColorStop(1, '#fef08a');
     } else {
       grad.addColorStop(0, '#0284c7');
       grad.addColorStop(1, stocks >= 1 ? '#38bdf8' : '#0369a1');
     }
     ctx.fillStyle = grad;
+    if (supremeReady) {
+      ctx.shadowColor = '#facc15';
+      ctx.shadowBlur = 10 + Math.sin(this.time * 8) * 5;
+    }
     const barRatio = inMax ? Math.max(0, fighter.maxModeTimer / 8.0) : fillPct;
     if (!flip) {
       ctx.fillRect(x + 2, y + 2, (w - 4) * barRatio, h - 4);
@@ -4856,15 +5991,18 @@ export class GameEngine {
       const fw = (w - 4) * barRatio;
       ctx.fillRect(x + w - 2 - fw, y + 2, fw, h - 4);
     }
+    ctx.shadowBlur = 0;
 
-    ctx.strokeStyle = inMax ? '#fb923c' : (stocks >= 1 ? '#38bdf8' : '#475569');
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = inMax ? '#fb923c' : (supremeReady ? '#fde047' : (stocks >= 1 ? '#38bdf8' : '#475569'));
+    ctx.lineWidth = supremeReady ? 2.5 : 2;
     ctx.strokeRect(x, y, w, h);
 
     ctx.font = 'bold 12px monospace';
-    ctx.fillStyle = inMax ? '#fb923c' : (fighter.powerUpTimer > 0 ? '#fde047' : (stocks >= 1 ? '#fde047' : '#94a3b8'));
+    ctx.fillStyle = inMax ? '#fb923c' : (supremeReady ? '#fde047' : (fighter.powerUpTimer > 0 ? '#fde047' : (stocks >= 1 ? '#fde047' : '#94a3b8')));
     ctx.textAlign = flip ? 'right' : 'left';
-    const baseLabel = stocks >= 1 ? `POWER MAX x${stocks} [SUPER / MAX!]` : `POWER ${Math.floor(fighter.power)}%`;
+    const baseLabel = supremeReady
+      ? `★ SUPREMO PRONTO! [→↓→+K] ★`
+      : (stocks >= 1 ? `POWER MAX x${stocks} [SUPER / MAX!]` : `POWER ${Math.floor(fighter.power)}%`);
     let label = baseLabel;
     if (inMax) {
       label = `🔥 MAX MODE +20% (${Math.ceil(fighter.maxModeTimer)}s) [x${stocks}]`;

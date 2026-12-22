@@ -323,4 +323,18 @@ export class ArcadeAudio {
     this._tone(f0, f1, 0.09, 'triangle', 0.22, 0);
     this._noise(0.08, 0.18, 450 + Math.random() * 250, 0);
   }
+  motoHorn() {
+    // Classic Brazilian motoboy double-beep "BIP! BIP!" horn
+    const base = 420 + Math.random() * 55;
+    this._tone(base, base * 0.99, 0.09, 'sawtooth', 0.13, 0);
+    this._tone(base * 1.24, base * 1.22, 0.09, 'square', 0.08, 0);
+    this._tone(base, base * 0.99, 0.11, 'sawtooth', 0.14, 0.12);
+    this._tone(base * 1.24, base * 1.22, 0.11, 'square', 0.08, 0.12);
+  }
+  motoRev() {
+    // Quick motorcycle engine rev "VRRUUUM!"
+    this._tone(95, 210, 0.16, 'sawtooth', 0.11, 0);
+    this._tone(210, 125, 0.14, 'sawtooth', 0.09, 0.16);
+    this._noise(0.24, 0.08, 680, 0);
+  }
 }

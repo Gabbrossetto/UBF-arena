@@ -237,6 +237,7 @@ const RAW_ROSTER = [
       special1: { name: 'Bateria Aérea',     baseDamage: 105, chip: 16, startup: 0.14, active: 0.14, recovery: 0.30, cooldown: 1.55, range: 95, height: 80, knockback: 250, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#facc15', projectile: { anim: 'projectile', boomerang: true, singleHit: true, reboundOnHit: true, decel: 1020, spin: 12, speed: 580, w: 54, h: 32, spawnY: -122, scale: 1.55, chip: 16, knockback: 250, color: '#facc15' } },
       special2: { name: 'Sobras do Almoço',  baseDamage: 115, chip: 15, startup: 0.09, active: 0.20, recovery: 0.36, range: 115, height: 155, hitboxOffsetX: 10, hitboxOffsetY: 46, knockback: 220, launchY: -470, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#84cc16', dashX: 140, dashY: -360 },
       super:    { name: 'VAI UMA CHUPETA?',  baseDamage: 245, chip: 38, startup: 0.18, active: 0.38, recovery: 0.36, range: 350, height: 125, hitboxOffsetX: 28, hitboxOffsetY: 32, knockback: 340, launchY: -320, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#38bdf8', electricBeam: true, electricShock: true, shockText: 'VAI UMA CHUPETA?' },
+      supreme:  { name: 'BOMBA DE PANO ATÔMICA', powerCost: 300, type: 'supreme', fxColor: '#84cc16', supremeStyle: 'stinky_nuke' },
     }
   },
   {
@@ -256,6 +257,7 @@ const RAW_ROSTER = [
       special1: { name: 'Bola Giratória',        baseDamage: 112, chip: 20, startup: 0.13, active: 0.54, recovery: 0.31, hasCooldown: true, cooldown: 1.1, range: 156, height: 126, hitboxOffsetX: -62, hitboxOffsetY: 12, knockback: 340, launchY: -240, hitstun: 0.44, powerGain: 24, type: 'special', fxColor: '#fbbf24', sustainDashX: 620, bounceOnHit: true, bounceOnProjectile: true, armor: true },
       special2: { name: 'Salto Sísmico',         baseDamage: 115, chip: 20, startup: 0.14, active: 0.26, recovery: 0.36, range: 146, height: 130, hitboxOffsetX: -42, hitboxOffsetY: 8,  knockback: 270, launchY: -440, hitstun: 0.44, powerGain: 22, type: 'special', fxColor: '#f59e0b', dashX: 220, dashY: -420, groundWave: true, slamOnLand: true, armor: true },
       super:    { name: 'BARRIGADA SUPREMA',     baseDamage: 245, chip: 40, startup: 0.18, active: 0.48, recovery: 0.38, range: 176, height: 118, hitboxOffsetX: -56, hitboxOffsetY: 8,  knockback: 440, launchY: -420, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#f97316', sustainDashX: 560, dashY: -310, groundWave: true, slamOnLand: true },
+      supreme:  { name: 'METEORO DO KAZAN',      powerCost: 300, type: 'supreme', fxColor: '#f59e0b', supremeStyle: 'kazan_meteor' },
     }
   },
   {
@@ -376,13 +378,14 @@ const RAW_ROSTER = [
       special1: { name: 'Saque Viagem',         baseDamage: 100, chip: 18, startup: 0.20, active: 0.14, recovery: 0.30, cooldown: 1.5, range: 90, height: 75, knockback: 240, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#fde047', projectile: { anim: 'projectile', fadeOut: true, maxRange: 255, fadeRange: 79, speed: 600, w: 54, h: 40, spawnY: -118, scale: 1.7, chip: 18, knockback: 240, color: '#fde047', spin: 12 } },
       special2: { name: 'Cortada Ascendente',   baseDamage: 115, chip: 16, startup: 0.08, active: 0.22, recovery: 0.36, range: 116, height: 168, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#38bdf8', dashX: 140, dashY: -400 },
       super:    { name: 'SAQUE DE FOGO',        baseDamage: 245, chip: 36, startup: 0.55, active: 0.20, recovery: 0.38, range: 120, height: 120, knockback: 420, launchY: -360, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#f97316', projectile: { anim: 'super_proj', speed: 560, w: 120, h: 100, spawnY: -92, scale: 3.4, chip: 36, knockback: 420, launchY: -360, color: '#f97316', piercing: true, spin: 4 } },
+      supreme:  { name: 'METEORO FLAMEJANTE',   powerCost: 300, type: 'supreme', fxColor: '#f97316', supremeStyle: 'trespernas_meteor' },
     }
   },
   {
     id: 'motohacker',
     name: 'O MOTOHACKER',
     subtitle: 'Entregador do Glitch',
-    weightClass: 'medium',
+    weightClass: 'heavy',
     accent: '#38bdf8',
     accentDark: '#1d4ed8',
     scale: 2.25,
@@ -392,9 +395,10 @@ const RAW_ROSTER = [
       heavy:    { name: 'Chicote de Traseira',  chip: 5,  startup: 0.12, active: 0.15, recovery: 0.21, range: 142, height: 86, knockback: 235, hitstun: 0.32, powerGain: 16, type: 'mid', dashX: 110, fxColor: '#38bdf8' },
       kick:     { name: 'Zerinho 360°',         baseDamage: 66, chip: 4, startup: 0.10, active: 0.18, recovery: 0.19, range: 144, height: 88, hitboxOffsetX: -18, hitboxOffsetY: 16, knockback: 215, hitstun: 0.30, powerGain: 14, type: 'low', fxColor: '#f97316', groundWave: true },
       jump_kick:{ name: 'RL Aéreo',             chip: 0,  startup: 0.06, active: 0.22, recovery: 0.12, range: 118, height: 82, knockback: 175, hitstun: 0.26, powerGain: 12, type: 'high', fxColor: '#38bdf8' },
-      special1: { name: 'Entrega Expressa',     baseDamage: 102, chip: 18, startup: 0.18, active: 0.14, recovery: 0.30, cooldown: 1.45, range: 96, height: 75, knockback: 240, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'projectile', speed: 620, w: 62, h: 30, spawnY: -120, scale: 1.5, chip: 18, knockback: 240, color: '#f97316', spin: 12 } },
+      special1: { name: 'Entrega Expressa',     baseDamage: 102, chip: 18, startup: 0.18, active: 0.14, recovery: 0.30, cooldown: 1.45, range: 96, height: 75, knockback: 240, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'projectile', fadeOut: true, maxRange: 255, fadeRange: 79, speed: 560, w: 62, h: 30, spawnY: -120, scale: 1.5, chip: 18, knockback: 240, color: '#f97316', spin: 12 } },
       special2: { name: 'Grau Ascendente',      baseDamage: 115, chip: 16, startup: 0.08, active: 0.22, recovery: 0.36, range: 122, height: 168, knockback: 220, launchY: -495, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#38bdf8', dashX: 160, dashY: -395 },
-      super:    { name: 'HACKEAMENTO FATAL',    baseDamage: 245, chip: 40, startup: 0.50, active: 0.42, recovery: 0.30, range: 172, height: 122, hitboxOffsetX: 10, hitboxOffsetY: 22, knockback: 450, launchY: -390, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#22d3ee', sustainDashX: 680, teleportBehindDash: true, preTeleportStart: 0.16, preTeleportDashX: 310, teleportBehindDist: 215, electricShock: true },
+      super:    { name: 'HACKEAMENTO FATAL',    baseDamage: 245, chip: 40, startup: 0.50, active: 0.42, recovery: 0.30, range: 195, height: 132, hitboxOffsetX: -24, hitboxOffsetY: 14, knockback: 450, launchY: -390, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#22d3ee', sustainDashX: 680, teleportBehindDash: true, preTeleportStart: 0.16, preTeleportDashX: 310, teleportBehindDist: 215, electricShock: true },
+      supreme:  { name: 'BONDE DOS MOTOBOYS',   powerCost: 300, type: 'supreme', fxColor: '#f97316', supremeStyle: 'motohacker_gang' },
     }
   }
 ];

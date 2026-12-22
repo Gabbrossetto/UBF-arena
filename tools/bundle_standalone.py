@@ -111,7 +111,7 @@ def build():
         embedded["supremeSky"] = b64_file(sky_path, "image/jpeg")
 
     embedded["supremeAtlases"] = {}
-    for sid in ["jobson", "ratmaster", "longneck", "superautista", "kadu"]:
+    for sid in ["jobson", "ratmaster", "longneck", "superautista", "kadu", "kazan", "stinky", "trespernas", "motohacker"]:
         sj = os.path.join(ROOT, "assets", "supreme", f"{sid}_supreme.json")
         sp = os.path.join(ROOT, "assets", "supreme", f"{sid}_supreme.png")
         if os.path.isfile(sj) and os.path.isfile(sp):
@@ -121,6 +121,10 @@ def build():
     chess_dest = os.path.join(ROOT, "assets", "supreme", "chess_destroyed.jpg")
     if os.path.isfile(chess_dest):
         embedded["stages"]["chess_destroyed"] = b64_file(chess_dest, "image/jpeg")
+
+    meteor_dest = os.path.join(ROOT, "assets", "supreme", "meteor_crater.jpg")
+    if os.path.isfile(meteor_dest):
+        embedded["stages"]["meteor_crater"] = b64_file(meteor_dest, "image/jpeg")
 
     embedded["chessSeq"] = []
     for i in range(12):

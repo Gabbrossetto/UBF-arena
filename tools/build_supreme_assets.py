@@ -56,6 +56,29 @@ F_KADU_SUMMON = os.path.join(KADU_DIR, "Pixel_art_fighting_sprite_sheet_092bef00
 F_KADU_EXTRACT = os.path.join(KADU_DIR, "Pixel_art_fighting_sprite_sheet_62ba0ed4.png")
 F_KADU_EXPLODE = os.path.join(KADU_DIR, "Pixel_art_fighting_sprite_sheet_e849828b.png")
 
+KAZAN_DIR = os.environ.get("KAZAN_UPLOADS") or glob.glob("/home/antigravity/upload/6892fda7-*")[0]
+F_KAZAN_PORT = os.path.join(KAZAN_DIR, "Pixel_art_fighting_game_sprite_041ee6cd.png")
+F_KAZAN_GRAB = os.path.join(KAZAN_DIR, "Pixel_art_fighting_sprite_sheet_561015ed.png")
+F_KAZAN_DIVE = os.path.join(KAZAN_DIR, "Character_belly-flop_attack_spri…_74edbaf9.png")
+F_KAZAN_SLAM = os.path.join(KAZAN_DIR, "Character_belly_flop_sprite_sheet_3c4f7875.png")
+F_KAZAN_CRATER = os.path.join(KAZAN_DIR, "meteor.jpg")
+
+STINKY_DIR = os.environ.get("STINKY_UPLOADS") or glob.glob("/home/antigravity/upload/8a2bec30-*")[0]
+F_STINKY_PORT = os.path.join(STINKY_DIR, "Mechanic_sprite_sheet_animation_1cb8dd18.png")
+F_STINKY_SHOCK = os.path.join(STINKY_DIR, "Pixel_art_fighting_sprite_sheet_0082efa6.png")
+F_STINKY_CLOTH = os.path.join(STINKY_DIR, "Mechanic_pixel_art_sprite_sheet_c2d70a3f.png")
+F_STINKY_VFX = os.path.join(STINKY_DIR, "Pixel_art_game_VFX_sprite_6c12ff9e.png")
+
+TP_DIR = os.environ.get("TP_UPLOADS") or glob.glob("/home/antigravity/upload/e935b1dc-*")[0]
+F_TP_PORT = os.path.join(TP_DIR, "Character_activating_super_move_…_e9dd6fd7.png")
+F_TP_LEAP = os.path.join(TP_DIR, "Character_performing_meteor_leap…_9c76ac83.png")
+F_TP_DIVE = os.path.join(TP_DIR, "Character_performing_brutal_mete…_f2c77367.png")
+F_TP_SLAM = os.path.join(TP_DIR, "Character_finishing_meteor_leap_…_7e187465.png")
+
+MH_DIR = os.environ.get("MH_UPLOADS") or glob.glob("/home/antigravity/upload/5c1de7fb-*")[0]
+F_MH_S1 = os.path.join(MH_DIR, "Motoboys_invadem_cenário_após_li…_6eb897e8.png")
+F_MH_S2 = os.path.join(MH_DIR, "Motoboys_invadem_cenário_após_li…_ae7b1ae8.png")
+
 
 def clean_alpha_bbox(cell: Image.Image, thresh: int = 24) -> Image.Image:
     rgba = cell.convert("RGBA")
@@ -665,6 +688,355 @@ def build_kadu_supreme():
     return entries
 
 
+def build_kazan_supreme():
+    entries = []
+
+    # 1. Portrait cut-in (2x6) -> ~220px tall
+    port_im = Image.open(F_KAZAN_PORT).convert("RGBA")
+    port_rows = split_grid_cells(port_im, [(80, 350), (410, 685)], 6)
+    idx = 0
+    for row in port_rows:
+        for cell in row:
+            img = scale_to_height(cell, 220)
+            entries.append((f"portrait_{idx}", img, {"ax": round(img.width / 2, 1), "ay": img.height}))
+            idx += 1
+
+    # 2. Grab, inflate & leap skyward (2x6 = 12 frames)
+    grab_im = Image.open(F_KAZAN_GRAB).convert("RGBA")
+    grab_rows = split_grid_cells(grab_im, [(85, 355), (395, 690)], 6)
+    ref_grab = grab_rows[0][4]  # upright leaping Kazan (no ground dust)
+    grab_scale = 104.0 / (float(ref_grab.height) if ref_grab and ref_grab.height > 100 else 255.0)
+    print(f"Kazan grab ref_h={ref_grab.height}, grab_scale={grab_scale:.4f}")
+    idx = 0
+    for row in grab_rows:
+        for cell in row:
+            img = scale_by_factor(cell, grab_scale)
+            entries.append((f"grab_{idx}", img, {"ax": round(img.width / 2, 1), "ay": img.height}))
+            idx += 1
+
+    # 3. Belly-flop meteor dive in the sky (2x6 = 12 frames)
+    dive_im = Image.open(F_KAZAN_DIVE).convert("RGBA")
+    dive_rows = split_grid_cells(dive_im, [(135, 360), (410, 650)], 6)
+    ref_dive = dive_rows[0][0]
+    dive_scale = 92.0 / (float(ref_dive.height) if ref_dive and ref_dive.height > 100 else 190.0)
+    print(f"Kazan dive ref_h={ref_dive.height}, dive_scale={dive_scale:.4f}")
+    idx = 0
+    for row in dive_rows:
+        for cell in row:
+            img = scale_by_factor(cell, dive_scale)
+            entries.append((f"dive_{idx}", img, {"ax": round(img.width / 2, 1), "ay": round(img.height / 2, 1)}))
+            idx += 1
+
+    # 4. Crater slam & boss cane victory pose (2x6 = 12 frames)
+    slam_im = Image.open(F_KAZAN_SLAM).convert("RGBA")
+    slam_rows = split_grid_cells(slam_im, [(165, 370), (390, 600)], 6)
+    ref_slam = slam_rows[1][4]  # standing boss pose with cane
+    slam_scale = 90.0 / (float(ref_slam.height) if ref_slam and ref_slam.height > 100 else 185.0)
+    print(f"Kazan slam ref_h={ref_slam.height}, slam_scale={slam_scale:.4f}")
+    idx = 0
+    for row in slam_rows:
+        for cell in row:
+            img = scale_by_factor(cell, slam_scale)
+            entries.append((f"slam_{idx}", img, {"ax": round(img.width / 2, 1), "ay": img.height}))
+            idx += 1
+
+    atlas, meta = pack_atlas(entries, atlas_w=2048, pad=4)
+    out_png = os.path.join(OUT_SUP_DIR, "kazan_supreme.png")
+    out_json = os.path.join(OUT_SUP_DIR, "kazan_supreme.json")
+    atlas.save(out_png, optimize=True)
+    anims = {
+        "portrait": {"frames": [f"portrait_{i}" for i in range(12)], "fps": 10, "loop": False},
+        "grab":     {"frames": [f"grab_{i}" for i in range(12)],     "fps": 9,  "loop": False},
+        "dive":     {"frames": [f"dive_{i}" for i in range(12)],     "fps": 10, "loop": False},
+        "slam":     {"frames": [f"slam_{i}" for i in range(12)],     "fps": 9,  "loop": False},
+    }
+    with open(out_json, "w") as f:
+        json.dump({
+            "id": "kazan",
+            "atlas": "assets/supreme/kazan_supreme.png",
+            "atlasWidth": atlas.width,
+            "atlasHeight": atlas.height,
+            "frames": meta,
+            "animations": anims,
+        }, f, indent=2)
+    print(f"Saved {out_png} ({atlas.size}, {len(entries)} frames, {os.path.getsize(out_png)} bytes)")
+
+    # 5. Permanent meteor crater arena (1280x720 JPEG q86)
+    crater_im = Image.open(F_KAZAN_CRATER).convert("RGB").resize((1280, 720), Image.Resampling.LANCZOS)
+    crater_out = os.path.join(OUT_SUP_DIR, "meteor_crater.jpg")
+    crater_im.save(crater_out, "JPEG", quality=86, optimize=True)
+    print(f"Saved {crater_out} ({crater_im.size}, {os.path.getsize(crater_out)} bytes)")
+
+    # Preview contact sheet
+    cols, cw, ch = 6, 175, 165
+    rows_n = (len(entries) + cols - 1) // cols
+    cv = Image.new("RGBA", (cols * cw, rows_n * ch), (15, 23, 42, 255))
+    d = ImageDraw.Draw(cv)
+    for i, (label, img, _) in enumerate(entries):
+        bx, by = (i % cols) * cw, (i // cols) * ch
+        fit = img.copy()
+        fit.thumbnail((cw - 12, ch - 26), Image.Resampling.LANCZOS)
+        ox = bx + (cw - fit.width) // 2
+        oy = by + ch - 8 - fit.height
+        cv.paste(fit, (ox, oy), fit)
+        d.text((bx + 4, by + 3), f"{label} ({img.width}x{img.height})", fill=(226, 232, 240, 255))
+    p_out = os.path.join(SCRATCH, "kazan_supreme_preview.png")
+    cv.save(p_out)
+    print(f"Saved preview: {p_out} ({cv.size})")
+    return entries
+
+
+def build_stinky_supreme():
+    entries = []
+
+    # 1. Portrait cut-in (2x6) -> crop inside borders to exclude 01..12 labels
+    port_im = Image.open(F_STINKY_PORT).convert("RGBA")
+    port_rows = split_grid_cells(port_im, [(32, 354), (404, 726)], 6)
+    idx = 0
+    for row in port_rows:
+        for cell in row:
+            img = scale_to_height(cell, 220)
+            entries.append((f"portrait_{idx}", img, {"ax": round(img.width / 2, 1), "ay": img.height}))
+            idx += 1
+
+    # 2. Battery dash + jumper cable electrocution (3x6 = 18 frames)
+    shock_im = Image.open(F_STINKY_SHOCK).convert("RGBA")
+    shock_rows = split_grid_cells(shock_im, [(50, 355), (422, 728), (745, 1105)], 6)
+    ref_shock = shock_rows[0][0]
+    shock_scale = 80.0 / (float(ref_shock.height) if ref_shock and ref_shock.height > 100 else 290.0)
+    print(f"Stinky shock ref_h={ref_shock.height}, shock_scale={shock_scale:.4f}")
+    idx = 0
+    for row in shock_rows:
+        for cell in row:
+            img = scale_by_factor(cell, shock_scale)
+            entries.append((f"shock_{idx}", img, {"ax": round(img.width / 2, 1), "ay": img.height}))
+            idx += 1
+
+    # 3. Stinky dishcloth combo -> atomic green mushroom explosion -> victory flex (3x6 = 18 frames)
+    cloth_im = Image.open(F_STINKY_CLOTH).convert("RGBA")
+    cloth_rows = split_grid_cells(cloth_im, [(50, 360), (426, 745), (815, 1115)], 6)
+    ref_cloth = cloth_rows[2][2]  # standing stinky laughing pose (no raised arm)
+    cloth_scale = 80.0 / (float(ref_cloth.height) if ref_cloth and ref_cloth.height > 100 else 270.0)
+    print(f"Stinky cloth ref_h={ref_cloth.height}, cloth_scale={cloth_scale:.4f}")
+    idx = 0
+    for row in cloth_rows:
+        for cell in row:
+            img = scale_by_factor(cell, cloth_scale)
+            entries.append((f"cloth_{idx}", img, {"ax": round(img.width / 2, 1), "ay": img.height}))
+            idx += 1
+
+    # 4. VFX sheet: row 0 = electric bursts, row 1 = green stink cloud, row 2 = flies swarm
+    vfx_im = Image.open(F_STINKY_VFX).convert("RGBA")
+    vfx_rows = split_grid_cells(vfx_im, [(30, 355), (395, 728), (802, 1086)], 6)
+    vfx_names = ["vfx_elec", "vfx_stink", "vfx_flies"]
+    for ri, row in enumerate(vfx_rows):
+        vname = vfx_names[ri]
+        for ci, cell in enumerate(row):
+            # Keep uniform scale per VFX row (110px max for peak frame)
+            img = scale_by_factor(cell, 0.36)
+            entries.append((f"{vname}_{ci}", img, {"ax": round(img.width / 2, 1), "ay": round(img.height / 2, 1)}))
+
+    atlas, meta = pack_atlas(entries, atlas_w=2048, pad=4)
+    out_png = os.path.join(OUT_SUP_DIR, "stinky_supreme.png")
+    out_json = os.path.join(OUT_SUP_DIR, "stinky_supreme.json")
+    atlas.save(out_png, optimize=True)
+    anims = {
+        "portrait":  {"frames": [f"portrait_{i}" for i in range(12)],  "fps": 10, "loop": False},
+        "shock":     {"frames": [f"shock_{i}" for i in range(18)],     "fps": 11, "loop": False},
+        "cloth":     {"frames": [f"cloth_{i}" for i in range(18)],     "fps": 10, "loop": False},
+        "vfx_elec":  {"frames": [f"vfx_elec_{i}" for i in range(6)],   "fps": 12, "loop": True},
+        "vfx_stink": {"frames": [f"vfx_stink_{i}" for i in range(6)],  "fps": 10, "loop": False},
+        "vfx_flies": {"frames": [f"vfx_flies_{i}" for i in range(6)],  "fps": 10, "loop": True},
+    }
+    with open(out_json, "w") as f:
+        json.dump({
+            "id": "stinky",
+            "atlas": "assets/supreme/stinky_supreme.png",
+            "atlasWidth": atlas.width,
+            "atlasHeight": atlas.height,
+            "frames": meta,
+            "animations": anims,
+        }, f, indent=2)
+    print(f"Saved {out_png} ({atlas.size}, {len(entries)} frames, {os.path.getsize(out_png)} bytes)")
+
+    # Preview contact sheet
+    cols, cw, ch = 6, 175, 165
+    rows_n = (len(entries) + cols - 1) // cols
+    cv = Image.new("RGBA", (cols * cw, rows_n * ch), (15, 23, 42, 255))
+    d = ImageDraw.Draw(cv)
+    for i, (label, img, _) in enumerate(entries):
+        bx, by = (i % cols) * cw, (i // cols) * ch
+        fit = img.copy()
+        fit.thumbnail((cw - 12, ch - 26), Image.Resampling.LANCZOS)
+        ox = bx + (cw - fit.width) // 2
+        oy = by + ch - 8 - fit.height
+        cv.paste(fit, (ox, oy), fit)
+        d.text((bx + 4, by + 3), f"{label} ({img.width}x{img.height})", fill=(226, 232, 240, 255))
+    p_out = os.path.join(SCRATCH, "stinky_supreme_preview.png")
+    cv.save(p_out)
+    print(f"Saved preview: {p_out} ({cv.size})")
+    return entries
+
+
+def build_trespernas_supreme():
+    entries = []
+
+    # 1. Portrait cut-in (2x6) -> ~220px tall
+    port_im = Image.open(F_TP_PORT).convert("RGBA")
+    port_rows = split_grid_cells(port_im, [(36, 362), (394, 720)], 6)
+    idx = 0
+    for row in port_rows:
+        for cell in row:
+            img = scale_to_height(cell, 220)
+            entries.append((f"portrait_{idx}", img, {"ax": round(img.width / 2, 1), "ay": img.height}))
+            idx += 1
+
+    # 2. Charge golden aura & launch skyward (3x4 = 12 frames) — stored in F_TP_DIVE
+    leap_im = Image.open(F_TP_DIVE).convert("RGBA")
+    leap_rows = split_grid_cells(leap_im, [(58, 368), (390, 745), (768, 1125)], 4)
+    ref_leap = leap_rows[0][0]
+    leap_scale = 84.0 / (float(ref_leap.height) if ref_leap and ref_leap.height > 100 else 280.0)
+    print(f"3 Pernas leap ref_h={ref_leap.height}, leap_scale={leap_scale:.4f}")
+    idx = 0
+    for row in leap_rows:
+        for cell in row:
+            img = scale_by_factor(cell, leap_scale)
+            entries.append((f"leap_{idx}", img, {"ax": round(img.width / 2, 1), "ay": img.height}))
+            idx += 1
+
+    # 3. Flip upside down & blazing comet dive (3x4 = 12 frames) — stored in F_TP_LEAP
+    dive_im = Image.open(F_TP_LEAP).convert("RGBA")
+    dive_rows = split_grid_cells(dive_im, [(48, 358), (390, 728), (764, 1124)], 4)
+    ref_dive = dive_rows[0][0]
+    dive_scale = 86.0 / (float(ref_dive.height) if ref_dive and ref_dive.height > 100 else 280.0)
+    print(f"3 Pernas dive ref_h={ref_dive.height}, dive_scale={dive_scale:.4f}")
+    idx = 0
+    for row in dive_rows:
+        for cell in row:
+            img = scale_by_factor(cell, dive_scale)
+            entries.append((f"dive_{idx}", img, {"ax": round(img.width / 2, 1), "ay": round(img.height / 2, 1)}))
+            idx += 1
+
+    # 4. Explosive crater slam & kneeling rise (3x4 = 12 frames)
+    slam_im = Image.open(F_TP_SLAM).convert("RGBA")
+    slam_rows = split_grid_cells(slam_im, [(0, 380), (410, 755), (826, 1120)], 4)
+    ref_slam = slam_rows[2][2]  # standing recovery stance
+    slam_scale = 84.0 / (float(ref_slam.height) if ref_slam and ref_slam.height > 100 else 270.0)
+    print(f"3 Pernas slam ref_h={ref_slam.height}, slam_scale={slam_scale:.4f}")
+    idx = 0
+    for row in slam_rows:
+        for cell in row:
+            img = scale_by_factor(cell, slam_scale)
+            entries.append((f"slam_{idx}", img, {"ax": round(img.width / 2, 1), "ay": img.height}))
+            idx += 1
+
+    atlas, meta = pack_atlas(entries, atlas_w=2048, pad=4)
+    out_png = os.path.join(OUT_SUP_DIR, "trespernas_supreme.png")
+    out_json = os.path.join(OUT_SUP_DIR, "trespernas_supreme.json")
+    atlas.save(out_png, optimize=True)
+    anims = {
+        "portrait": {"frames": [f"portrait_{i}" for i in range(12)], "fps": 10, "loop": False},
+        "leap":     {"frames": [f"leap_{i}" for i in range(12)],     "fps": 10, "loop": False},
+        "dive":     {"frames": [f"dive_{i}" for i in range(12)],     "fps": 10, "loop": False},
+        "slam":     {"frames": [f"slam_{i}" for i in range(12)],     "fps": 9,  "loop": False},
+    }
+    with open(out_json, "w") as f:
+        json.dump({
+            "id": "trespernas",
+            "atlas": "assets/supreme/trespernas_supreme.png",
+            "atlasWidth": atlas.width,
+            "atlasHeight": atlas.height,
+            "frames": meta,
+            "animations": anims,
+        }, f, indent=2)
+    print(f"Saved {out_png} ({atlas.size}, {len(entries)} frames, {os.path.getsize(out_png)} bytes)")
+
+    # Preview contact sheet
+    cols, cw, ch = 6, 175, 165
+    rows_n = (len(entries) + cols - 1) // cols
+    cv = Image.new("RGBA", (cols * cw, rows_n * ch), (15, 23, 42, 255))
+    d = ImageDraw.Draw(cv)
+    for i, (label, img, _) in enumerate(entries):
+        bx, by = (i % cols) * cw, (i // cols) * ch
+        fit = img.copy()
+        fit.thumbnail((cw - 12, ch - 26), Image.Resampling.LANCZOS)
+        ox = bx + (cw - fit.width) // 2
+        oy = by + ch - 8 - fit.height
+        cv.paste(fit, (ox, oy), fit)
+        d.text((bx + 4, by + 3), f"{label} ({img.width}x{img.height})", fill=(226, 232, 240, 255))
+    p_out = os.path.join(SCRATCH, "trespernas_supreme_preview.png")
+    cv.save(p_out)
+    print(f"Saved preview: {p_out} ({cv.size})")
+    return entries
+
+
+def build_motohacker_supreme():
+    entries = []
+
+    # 1. Sheet 1 (3x4 = 12 frames): first 5 are phone call poses, last 7 are biker gang waves
+    s1 = Image.open(F_MH_S1).convert("RGBA")
+    s1_rows = split_grid_cells(s1, [(20, 368), (400, 745), (778, 1122)], 4)
+    flat_s1 = [cell for row in s1_rows for cell in row]
+
+    ref_call = flat_s1[0]
+    call_scale = 88.0 / (float(ref_call.height) if ref_call and ref_call.height > 100 else 320.0)
+    print(f"Motohacker call ref_h={ref_call.height}, call_scale={call_scale:.4f}")
+    for i in range(5):
+        img = scale_by_factor(flat_s1[i], call_scale)
+        entries.append((f"call_{i}", img, {"ax": round(img.width / 2, 1), "ay": img.height}))
+
+    # Biker gang wave frames (larger for sweeping impact across the map!)
+    gang_scale = 138.0 / 320.0
+    for i in range(7):
+        img = scale_by_factor(flat_s1[5 + i], gang_scale)
+        entries.append((f"gang_{i}", img, {"ax": round(img.width / 2, 1), "ay": img.height}))
+
+    # 2. Sheet 2 rows 2 & 3: panoramic biker swarm waves (clean transparent RGBA!)
+    s2 = Image.open(F_MH_S2).convert("RGBA")
+    for wi, (y0, y1) in enumerate([(575, 850), (860, 1120)]):
+        strip = clean_alpha_bbox(s2.crop((0, y0, s2.width, y1)))
+        img = scale_to_height(strip, 160)
+        entries.append((f"wave_{wi}", img, {"ax": round(img.width / 2, 1), "ay": img.height}))
+
+    atlas, meta = pack_atlas(entries, atlas_w=2048, pad=4)
+    out_png = os.path.join(OUT_SUP_DIR, "motohacker_supreme.png")
+    out_json = os.path.join(OUT_SUP_DIR, "motohacker_supreme.json")
+    atlas.save(out_png, optimize=True)
+    anims = {
+        "call": {"frames": [f"call_{i}" for i in range(5)], "fps": 8,  "loop": False},
+        "gang": {"frames": [f"gang_{i}" for i in range(7)], "fps": 10, "loop": True},
+        "wave": {"frames": ["wave_0", "wave_1"],            "fps": 6,  "loop": True},
+    }
+    with open(out_json, "w") as f:
+        json.dump({
+            "id": "motohacker",
+            "atlas": "assets/supreme/motohacker_supreme.png",
+            "atlasWidth": atlas.width,
+            "atlasHeight": atlas.height,
+            "frames": meta,
+            "animations": anims,
+        }, f, indent=2)
+    print(f"Saved {out_png} ({atlas.size}, {len(entries)} frames, {os.path.getsize(out_png)} bytes)")
+
+    # Preview contact sheet
+    cols, cw, ch = 5, 220, 175
+    rows_n = (len(entries) + cols - 1) // cols
+    cv = Image.new("RGBA", (cols * cw, rows_n * ch), (15, 23, 42, 255))
+    d = ImageDraw.Draw(cv)
+    for i, (label, img, _) in enumerate(entries):
+        bx, by = (i % cols) * cw, (i // cols) * ch
+        fit = img.copy()
+        fit.thumbnail((cw - 12, ch - 26), Image.Resampling.LANCZOS)
+        ox = bx + (cw - fit.width) // 2
+        oy = by + ch - 8 - fit.height
+        cv.paste(fit, (ox, oy), fit)
+        d.text((bx + 4, by + 3), f"{label} ({img.width}x{img.height})", fill=(226, 232, 240, 255))
+    p_out = os.path.join(SCRATCH, "motohacker_supreme_preview.png")
+    cv.save(p_out)
+    print(f"Saved preview: {p_out} ({cv.size})")
+    return entries
+
+
 def make_preview(rps_entries, sup_entries):
     all_items = [(f"rps:{k}", im) for k, im, _ in rps_entries] + [(k, im) for k, im, _ in sup_entries]
     cols, cw, ch = 9, 175, 165
@@ -692,4 +1064,8 @@ if __name__ == "__main__":
     build_longneck_supreme()
     build_superautista_supreme()
     build_kadu_supreme()
+    build_kazan_supreme()
+    build_stinky_supreme()
+    build_trespernas_supreme()
+    build_motohacker_supreme()
     make_preview(rps_e, sup_e)
