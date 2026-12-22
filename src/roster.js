@@ -400,10 +400,74 @@ const RAW_ROSTER = [
       super:    { name: 'HACKEAMENTO FATAL',    baseDamage: 245, chip: 40, startup: 0.50, active: 0.42, recovery: 0.30, range: 195, height: 132, hitboxOffsetX: -24, hitboxOffsetY: 14, knockback: 450, launchY: -390, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#22d3ee', sustainDashX: 680, teleportBehindDash: true, preTeleportStart: 0.16, preTeleportDashX: 310, teleportBehindDist: 215, electricShock: true },
       supreme:  { name: 'BONDE DOS MOTOBOYS',   powerCost: 300, type: 'supreme', fxColor: '#f97316', supremeStyle: 'motohacker_gang' },
     }
+  },
+  {
+    id: 'anaobombado',
+    name: 'ANÃO BOMBADO',
+    subtitle: 'O Rei da Trembolona',
+    weightClass: 'heavy',
+    accent: '#22c55e',
+    accentDark: '#14532d',
+    scale: 2.05,
+    archetype: 'tank',
+    moves: {
+      light:    { name: 'Rosca Direta',          chip: 0,  startup: 0.06, active: 0.11, recovery: 0.13, range: 106, height: 74, knockback: 135, hitstun: 0.22, powerGain: 11, type: 'mid', fxColor: '#86efac' },
+      heavy:    { name: 'Halterada Bruta',       chip: 6,  startup: 0.12, active: 0.16, recovery: 0.22, range: 132, height: 84, knockback: 245, hitstun: 0.34, powerGain: 17, type: 'mid', dashX: 120, fxColor: '#22c55e', armor: true },
+      kick:     { name: 'Cadeira Extensora',     baseDamage: 68, chip: 5, startup: 0.10, active: 0.17, recovery: 0.19, range: 138, height: 86, hitboxOffsetX: 10, hitboxOffsetY: 28, knockback: 220, hitstun: 0.30, powerGain: 15, type: 'mid', fxColor: '#fde047' },
+      jump_kick:{ name: 'Mergulho de Haltere',   chip: 0,  startup: 0.06, active: 0.22, recovery: 0.12, range: 110, height: 80, knockback: 180, hitstun: 0.26, powerGain: 12, type: 'high', fxColor: '#22c55e' },
+      special1: { name: 'Desenvolvimento Sísmico', baseDamage: 110, chip: 18, startup: 0.14, active: 0.18, recovery: 0.32, cooldown: 1.35, range: 136, height: 118, knockback: 265, hitstun: 0.36, powerGain: 20, type: 'special', fxColor: '#f59e0b', dashX: 165, groundWave: true, armor: true },
+      special2: { name: 'Leg Press Anti-Aéreo',  baseDamage: 118, chip: 18, startup: 0.08, active: 0.22, recovery: 0.35, range: 132, height: 168, knockback: 235, launchY: -505, hitstun: 0.44, powerGain: 22, type: 'special', fxColor: '#fb923c', dashX: 130, dashY: -360, armor: true },
+      super:    { name: 'FAKE NATTY!',           baseDamage: 160, chip: 24, startup: 0.24, active: 0.20, recovery: 0.34, range: 110, height: 95, knockback: 260, launchY: -180, hitstun: 0.38, powerCost: 100, type: 'super', fxColor: '#22c55e', projectile: { anim: 'projectile', speed: 690, w: 92, h: 28, spawnY: -86, scale: 0.92, chip: 24, knockback: 260, color: '#22c55e', isSuper: true, steroidDart: true } },
+      supreme:  { name: 'METEORO DA ACADEMIA',   powerCost: 300, type: 'supreme', fxColor: '#f59e0b', supremeStyle: 'dwarf_meteor' },
+    }
+  },
+  {
+    id: 'bruxo',
+    name: 'BRUXO ILLUMINATTI',
+    subtitle: 'Senhor do Grimório',
+    weightClass: 'light',
+    accent: '#3b82f6',
+    accentDark: '#1e3a8a',
+    scale: 2.05,
+    archetype: 'zoner',
+    isFinalBoss: true,
+    moves: {
+      light:    { name: 'Bola de Fogo',          baseDamage: 38, chip: 4,  startup: 0.11, active: 0.10, recovery: 0.18, range: 90,  height: 70, knockback: 110, hitstun: 0.20, powerGain: 10, type: 'mid', fxColor: '#f97316', projectile: { speed: 620, w: 38, h: 28, spawnY: -108, scale: 1.0, chip: 4, knockback: 110, color: '#f97316', orbStyle: 'fireball' } },
+      heavy:    { name: 'Livração Arcana',       chip: 5,  startup: 0.11, active: 0.14, recovery: 0.20, range: 128, height: 82, knockback: 205, hitstun: 0.28, powerGain: 15, type: 'mid', fxColor: '#fbbf24' },
+      kick:     { name: 'Espada Dourada',        baseDamage: 58, chip: 4,  startup: 0.10, active: 0.16, recovery: 0.19, range: 154, height: 92, knockback: 195, hitstun: 0.28, powerGain: 14, type: 'mid', fxColor: '#fde047' },
+      jump_kick:{ name: 'Corte Astral Aéreo',    chip: 0,  startup: 0.06, active: 0.22, recovery: 0.12, range: 124, height: 84, knockback: 165, hitstun: 0.24, powerGain: 12, type: 'high', fxColor: '#fde047' },
+      special1: { name: 'Cabeça de Cabra',       baseDamage: 92, chip: 16, startup: 0.20, active: 0.14, recovery: 0.30, cooldown: 1.40, range: 90, height: 74, knockback: 250, hitstun: 0.30, powerGain: 18, type: 'special', fxColor: '#ef4444', projectile: { anim: 'projectile', speed: 540, w: 72, h: 46, spawnY: -112, scale: 1.25, chip: 16, knockback: 250, color: '#ef4444' } },
+      special2: { name: 'Punho do Portal',       baseDamage: 108, chip: 16, startup: 0.56, active: 0.24, recovery: 0.36, cooldown: 1.55, range: 118, height: 180, knockback: 225, launchY: -470, hitstun: 0.42, powerGain: 20, type: 'special', fxColor: '#38bdf8', portalFist: true },
+      super:    { name: 'CAVALGADA DO BODE',     baseDamage: 220, chip: 36, startup: 0.22, active: 0.52, recovery: 0.30, range: 165, height: 126, knockback: 440, launchY: -360, hitstun: 0.58, powerCost: 100, type: 'super', fxColor: '#a855f7', sustainDashX: 650 },
+      supreme:  { name: 'GRIMÓRIO PROIBIDO',     powerCost: 300, type: 'supreme', fxColor: '#ef4444', supremeStyle: 'bruxo_book' },
+    }
   }
 ];
 
 export const ROSTER = RAW_ROSTER.map(resolveFighter);
+
+// NPC-only Phase 2 transformation for Bruxo Illuminatti in Story/Arcade mode (NOT in selectable ROSTER!)
+export const DEMON_BOSS = resolveFighter({
+  id: 'demonio',
+  name: 'DEMÔNIO',
+  subtitle: 'Fase 2 · A Besta Profana',
+  weightClass: 'heavy',
+  accent: '#dc2626',
+  accentDark: '#450a0a',
+  scale: 2.22,
+  archetype: 'bruiser',
+  npcOnly: true,
+  moves: {
+    light:    { name: 'Jab Infernal',          chip: 0,  startup: 0.07, active: 0.12, recovery: 0.14, range: 118, height: 80, knockback: 165, hitstun: 0.24, powerGain: 12, type: 'mid', fxColor: '#ef4444' },
+    heavy:    { name: 'Garras da Perdição',    chip: 7,  startup: 0.12, active: 0.18, recovery: 0.22, range: 148, height: 94, knockback: 265, hitstun: 0.35, powerGain: 18, type: 'mid', dashX: 135, fxColor: '#dc2626', armor: true },
+    kick:     { name: 'Coice do Abismo',       baseDamage: 72, chip: 5,  startup: 0.10, active: 0.16, recovery: 0.20, range: 144, height: 86, knockback: 245, hitstun: 0.32, powerGain: 15, type: 'mid', fxColor: '#f97316' },
+    jump_kick:{ name: 'Queda de Casco',        chip: 0,  startup: 0.06, active: 0.22, recovery: 0.12, range: 122, height: 86, knockback: 195, hitstun: 0.28, powerGain: 12, type: 'high', fxColor: '#dc2626' },
+    special1: { name: 'Fissura Demoníaca',     baseDamage: 118, chip: 20, startup: 0.14, active: 0.20, recovery: 0.32, cooldown: 1.30, range: 156, height: 124, knockback: 290, hitstun: 0.38, powerGain: 20, type: 'special', fxColor: '#ef4444', dashX: 185, groundWave: true, armor: true },
+    special2: { name: 'Uppercut Profano',      baseDamage: 124, chip: 18, startup: 0.09, active: 0.22, recovery: 0.36, range: 132, height: 182, knockback: 250, launchY: -520, hitstun: 0.44, powerGain: 22, type: 'special', fxColor: '#f97316', dashX: 145, dashY: -390, armor: true },
+    super:    { name: 'FÚRIA DO BODE',         baseDamage: 265, chip: 42, startup: 0.20, active: 0.56, recovery: 0.30, range: 175, height: 135, knockback: 490, launchY: -410, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#dc2626', sustainDashX: 690, armor: true },
+    supreme:  { name: 'GRIMÓRIO PROIBIDO',     powerCost: 300, type: 'supreme', fxColor: '#dc2626', supremeStyle: 'bruxo_book' },
+  }
+});
 
 export const DUMMY_FIGHTER = resolveFighter({
   id: 'dummy',

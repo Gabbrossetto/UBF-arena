@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, "dist")
 os.makedirs(DIST, exist_ok=True)
 
-CHAR_IDS = ["stinky", "kazan", "ratmaster", "longneck", "jobson", "superautista", "kadu", "trespernas", "motohacker"]
+CHAR_IDS = ["stinky", "kazan", "ratmaster", "longneck", "jobson", "superautista", "kadu", "trespernas", "motohacker", "anaobombado", "bruxo", "demonio"]
 STAGE_IDS = ["garage", "dojo", "sewer", "soybean", "gym", "market", "tratores"]
 MUSIC_IDS = ["select", "story", "garage", "dojo", "sewer", "soybean", "gym", "market", "tratores"]
 AUDIO_MIMES = {
@@ -111,7 +111,7 @@ def build():
         embedded["supremeSky"] = b64_file(sky_path, "image/jpeg")
 
     embedded["supremeAtlases"] = {}
-    for sid in ["jobson", "ratmaster", "longneck", "superautista", "kadu", "kazan", "stinky", "trespernas", "motohacker"]:
+    for sid in ["jobson", "ratmaster", "longneck", "superautista", "kadu", "kazan", "stinky", "trespernas", "motohacker", "anaobombado", "bruxo"]:
         sj = os.path.join(ROOT, "assets", "supreme", f"{sid}_supreme.json")
         sp = os.path.join(ROOT, "assets", "supreme", f"{sid}_supreme.png")
         if os.path.isfile(sj) and os.path.isfile(sp):
@@ -125,6 +125,10 @@ def build():
     meteor_dest = os.path.join(ROOT, "assets", "supreme", "meteor_crater.jpg")
     if os.path.isfile(meteor_dest):
         embedded["stages"]["meteor_crater"] = b64_file(meteor_dest, "image/jpeg")
+
+    book_dest = os.path.join(ROOT, "assets", "supreme", "illuminati_book.jpg")
+    if os.path.isfile(book_dest):
+        embedded["stages"]["illuminati_book"] = b64_file(book_dest, "image/jpeg")
 
     embedded["chessSeq"] = []
     for i in range(12):

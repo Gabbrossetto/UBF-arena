@@ -1,11 +1,11 @@
-import { ROSTER, DUMMY_FIGHTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=113';
+import { ROSTER, DUMMY_FIGHTER, DEMON_BOSS, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=116';
 import { STAGES, TRAINING_STAGE } from './stage.js?v=91';
-import { ArcadeAudio } from './audio.js?v=103';
+import { ArcadeAudio } from './audio.js?v=104';
 import { ChiptuneBGM } from './bgm.js?v=92';
-import { GameEngine } from './engine.js?v=114';
-import { getAIArchetypeProfile } from './ai.js?v=100';
+import { GameEngine } from './engine.js?v=116';
+import { getAIArchetypeProfile } from './ai.js?v=102';
 import { getAltPaletteInfo } from './palette.js?v=99';
-import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=113';
+import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=116';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=88';
 import { initPWA } from './pwa.js?v=45';
@@ -323,31 +323,52 @@ async function loadAllAssets() {
     assets.supremeSky = await loadImage(src);
   })();
 
-  const supremeAtlasIds = ['jobson', 'ratmaster', 'longneck', 'superautista', 'kadu', 'kazan', 'stinky', 'trespernas', 'motohacker'];
+  const supremeAtlasIds = ['jobson', 'ratmaster', 'longneck', 'superautista', 'kadu', 'kazan', 'stinky', 'trespernas', 'motohacker', 'anaobombado', 'bruxo'];
   const supremePromises = supremeAtlasIds.map(async (id) => {
     if (embedded && embedded.supremeAtlases && embedded.supremeAtlases[id]) {
       const img = await loadImage(embedded.supremeAtlases[id].png);
       assets.supremeAtlases[id] = { data: embedded.supremeAtlases[id].json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch(`assets/supreme/${id}_supreme.json?v=110`).then((r) => r.json()),
-        loadImage(`assets/supreme/${id}_supreme.png?v=110`),
+        fetch(`assets/supreme/${id}_supreme.json?v=116`).then((r) => r.json()),
+        loadImage(`assets/supreme/${id}_supreme.png?v=116`),
       ]);
       assets.supremeAtlases[id] = { data, img };
     }
   });
 
+  // NPC-only Phase 2 Demon boss sprite atlas (not in selectable ROSTER)
+  const demonPromise = (async () => {
+    if (embedded && embedded.sprites && embedded.sprites[DEMON_BOSS.id]) {
+      const img = await loadImage(embedded.sprites[DEMON_BOSS.id].png);
+      assets.sprites[DEMON_BOSS.id] = { data: embedded.sprites[DEMON_BOSS.id].json, img };
+    } else {
+      const [data, img] = await Promise.all([
+        fetch(`assets/sprites/${DEMON_BOSS.id}.json?v=116`).then((r) => r.json()),
+        loadImage(`assets/sprites/${DEMON_BOSS.id}.png?v=116`),
+      ]);
+      assets.sprites[DEMON_BOSS.id] = { data, img };
+    }
+  })();
+
+  const bookStagePromise = (async () => {
+    const src = embedded && embedded.stages && embedded.stages.illuminati_book
+      ? embedded.stages.illuminati_book
+      : 'assets/supreme/illuminati_book.jpg?v=116';
+    assets.stages.illuminati_book = await loadImage(src);
+  })();
+
   const chessStagePromise = (async () => {
     const src = embedded && embedded.stages && embedded.stages.chess_destroyed
       ? embedded.stages.chess_destroyed
-      : 'assets/supreme/chess_destroyed.jpg?v=110';
+      : 'assets/supreme/chess_destroyed.jpg?v=116';
     assets.stages.chess_destroyed = await loadImage(src);
   })();
 
   const meteorStagePromise = (async () => {
     const src = embedded && embedded.stages && embedded.stages.meteor_crater
       ? embedded.stages.meteor_crater
-      : 'assets/supreme/meteor_crater.jpg?v=110';
+      : 'assets/supreme/meteor_crater.jpg?v=116';
     assets.stages.meteor_crater = await loadImage(src);
   })();
 
@@ -356,13 +377,13 @@ async function loadAllAssets() {
     for (let i = 0; i < 12; i++) {
       const src = embedded && embedded.chessSeq && embedded.chessSeq[i]
         ? embedded.chessSeq[i]
-        : `assets/supreme/chess_seq_${String(i).padStart(2, '0')}.jpg?v=110`;
+        : `assets/supreme/chess_seq_${String(i).padStart(2, '0')}.jpg?v=116`;
       list.push(loadImage(src));
     }
     assets.chessSeq = await Promise.all(list);
   })();
 
-  await Promise.all([...charPromises, ...stagePromises, fxPromise, gorePromise, clashPromise, subPromise, rpsPromise, skyPromise, ...supremePromises, chessStagePromise, meteorStagePromise, chessSeqPromise]);
+  await Promise.all([...charPromises, ...stagePromises, fxPromise, gorePromise, clashPromise, subPromise, rpsPromise, skyPromise, ...supremePromises, demonPromise, bookStagePromise, chessStagePromise, meteorStagePromise, chessSeqPromise]);
 }
 
 function getPortraitSrc(id) {
@@ -1456,11 +1477,16 @@ function startFight() {
   audio.menuSelect();
 
   if (state.mode === 'arcade') {
-    const others = ROSTER.map((_, i) => i).filter((i) => i !== state.p1Index);
-    // Shuffle opponents randomly for each Arcade run!
+    const bossIdx = ROSTER.findIndex((c) => c.id === 'bruxo');
+    const others = ROSTER.map((_, i) => i).filter((i) => i !== state.p1Index && i !== bossIdx);
+    // Shuffle regular opponents randomly for each Arcade run!
     for (let i = others.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [others[i], others[j]] = [others[j], others[i]];
+    }
+    // Always put Bruxo Illuminatti at the top as the Final Boss (unless player picked Bruxo)!
+    if (bossIdx >= 0 && bossIdx !== state.p1Index) {
+      others.push(bossIdx);
     }
     state.arcadeLadder = others;
     state.arcadeStep = 0;

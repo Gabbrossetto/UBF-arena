@@ -68,6 +68,11 @@ export class Fighter {
     this.parryGraceTimer = 0;
     this.powerUpTimer = 0;
     this.maxModeTimer = 0;
+    this.steroidBuffTimer = 0;
+    this.steroidDebuffTimer = 0;
+    this.fakeNattyBannerTimer = 0;
+    this.burned = false;
+    this.portalFistTargetX = null;
     this.guardMeter = 0;
     this.maxGuard = 100;
     this.guardCrushStun = false;
@@ -144,6 +149,11 @@ export class Fighter {
       const halfH = Math.max(36, r * Math.sin(0.54));
       const x = this.facing === 1 ? this.x : this.x - r;
       return { x, y: this.y - 104 - halfH, w: r, h: halfH * 2 };
+    }
+    if (m.portalFist && this.portalFistTargetX !== null) {
+      const hbW = m.range || 118;
+      const hbH = m.height || 180;
+      return { x: this.portalFistTargetX - hbW / 2, y: -hbH, w: hbW, h: hbH };
     }
     const hbW = m.range;
     const hbH = m.height;
@@ -228,6 +238,9 @@ export class Fighter {
     this.moveTeleported = false;
     this.moveHasSlammed = false;
     this.moveArmorUsed = false;
+    this.portalFistTargetX = move.portalFist
+      ? (engine.p1 === this ? engine.p2.x : engine.p1.x)
+      : null;
     this.setAnim(moveKey, true);
     if (moveKey === 'special2') {
       const isMedium = this.config.weightClass === 'medium';
@@ -268,7 +281,8 @@ export class Fighter {
   _getBuffDmgMult() {
     const parryMult = this.powerUpTimer > 0 ? 1.18 : 1.0;
     const maxMult = this.maxModeTimer > 0 ? 1.20 : 1.0;
-    return Math.min(1.35, parryMult * maxMult);
+    const steroidMult = this.steroidBuffTimer > 0 ? 1.25 : (this.steroidDebuffTimer > 0 ? 0.70 : 1.0);
+    return Math.min(1.55, parryMult * maxMult * steroidMult);
   }
 
   activateMaxMode(engine) {
@@ -766,7 +780,8 @@ export class Fighter {
     const rawScale = 1 - comboSteps * 0.10 - (isJuggle ? Math.max(0, this.juggleCount - 1) * 0.05 : 0);
     const comboScale = move.ignoreComboScaling ? 1.0 : Math.max(comboFloor, rawScale);
 
-    const scaledDamage = Math.round(move.damage * baseDmgMult * buffMult * counterMult * comboScale);
+    const debuffTakenMult = this.steroidDebuffTimer > 0 ? 1.20 : 1.0;
+    const scaledDamage = Math.round(move.damage * baseDmgMult * buffMult * counterMult * comboScale * debuffTakenMult);
 
     // Direct hit!
     this.hp = Math.max(0, this.hp - scaledDamage);
@@ -975,10 +990,25 @@ export class Fighter {
     if (this.parryGraceTimer > 0) this.parryGraceTimer -= dt;
     if (this.powerUpTimer > 0) this.powerUpTimer = Math.max(0, this.powerUpTimer - dt);
     if (this.maxModeTimer > 0) this.maxModeTimer = Math.max(0, this.maxModeTimer - dt);
+    if (this.steroidBuffTimer > 0) {
+      this.steroidBuffTimer = Math.max(0, this.steroidBuffTimer - dt);
+      if (this.steroidBuffTimer === 0) {
+        // Crash hormonal! Trigger 20s FAKE NATTY debuff + funny deflating/sad-trombone SFX!
+        this.steroidDebuffTimer = 20.0;
+        this.fakeNattyBannerTimer = 2.6;
+        engine.shake = Math.max(engine.shake, 16);
+        engine.audio.fakeNattyCrash?.();
+        engine.spawnSparks(this.x, this.y - 88, '#a855f7', 22, false);
+        engine.spawnDust(this.x, 0, 0);
+      }
+    }
+    if (this.steroidDebuffTimer > 0) this.steroidDebuffTimer = Math.max(0, this.steroidDebuffTimer - dt);
+    if (this.fakeNattyBannerTimer > 0) this.fakeNattyBannerTimer = Math.max(0, this.fakeNattyBannerTimer - dt);
     if (this.state !== 'block' && this.guardMeter > 0) {
       this.guardMeter = Math.max(0, this.guardMeter - 12 * dt);
     }
-    const spdMult = (this.powerUpTimer > 0 ? 1.12 : 1.0) * (this.maxModeTimer > 0 ? 1.08 : 1.0);
+    const steroidSpd = this.steroidBuffTimer > 0 ? 1.15 : (this.steroidDebuffTimer > 0 ? 0.75 : 1.0);
+    const spdMult = (this.powerUpTimer > 0 ? 1.12 : 1.0) * (this.maxModeTimer > 0 ? 1.08 : 1.0) * steroidSpd;
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) this.comboCount = 0;
@@ -1613,6 +1643,55 @@ export class Fighter {
       ctx.restore();
     }
 
+    // Steroid Rage Buff (10s red pulsing aura)
+    if (this.steroidBuffTimer > 0 && this.state !== 'ko') {
+      const pulse = 1 + Math.sin(performance.now() * 0.024) * 0.12;
+      ctx.save();
+      const grad = ctx.createRadialGradient(this.x, floorY + this.y - 76, 10, this.x, floorY + this.y - 76, 92 * pulse);
+      grad.addColorStop(0, 'rgba(239, 68, 68, 0.45)');
+      grad.addColorStop(0.55, 'rgba(220, 38, 38, 0.24)');
+      grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(this.x, floorY + this.y - 76, 92 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // FAKE NATTY! Crash Debuff (20s purple weakness haze + giant shaking text)
+    if (this.steroidDebuffTimer > 0 && this.state !== 'ko') {
+      const nowMs = performance.now();
+      const pulse = 1 + Math.sin(nowMs * 0.008) * 0.08;
+      ctx.save();
+      const grad = ctx.createRadialGradient(this.x, floorY + this.y - 70, 10, this.x, floorY + this.y - 70, 74 * pulse);
+      grad.addColorStop(0, 'rgba(168, 85, 247, 0.34)');
+      grad.addColorStop(0.6, 'rgba(88, 28, 135, 0.16)');
+      grad.addColorStop(1, 'rgba(88, 28, 135, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(this.x, floorY + this.y - 70, 74 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (this.fakeNattyBannerTimer > 0) {
+      const nowMs = performance.now();
+      const shakeX = Math.sin(nowMs * 0.085) * 6.5;
+      const shakeY = Math.cos(nowMs * 0.072) * 4.5;
+      const alpha = Math.min(1, this.fakeNattyBannerTimer * 1.4);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(this.x + shakeX, floorY + this.y - 196 + shakeY);
+      ctx.rotate(Math.sin(nowMs * 0.05) * 0.06);
+      ctx.textAlign = 'center';
+      ctx.font = 'italic 900 34px "Arial Black", Impact, sans-serif';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#090d16';
+      ctx.strokeText('FAKE NATTY!', 0, 0);
+      ctx.fillStyle = '#e879f9';
+      ctx.fillText('FAKE NATTY!', 0, 0);
+      ctx.restore();
+    }
+
     // Afterimages
     for (const img of this.afterimages) {
       ctx.save();
@@ -1669,6 +1748,8 @@ export class Fighter {
       ctx.filter = 'brightness(2.2) saturate(0.4)';
     } else if (isArmoredNow) {
       ctx.filter = 'brightness(1.12) drop-shadow(0 0 5px #f59e0b)';
+    } else if (this.burned && this.state !== 'ko') {
+      ctx.filter = 'brightness(0.48) contrast(1.25) saturate(0.35) drop-shadow(0 0 5px rgba(234, 88, 12, 0.7))';
     } else if (this.invulnTimer > 0 && this.state !== 'attack' && Math.floor(performance.now() / 55) % 2 === 0) {
       ctx.globalAlpha = 0.58;
     }
@@ -1679,6 +1760,71 @@ export class Fighter {
       -frame.ax, -frame.ay, frame.w, frame.h
     );
     ctx.restore();
+
+    // Permanent cosmetic Burned effect (after Bruxo's Supreme)
+    if (this.burned) {
+      const nowMs = performance.now();
+      ctx.save();
+      for (let i = 0; i < 6; i++) {
+        const phase = ((nowMs * 0.0014) + i * 0.17) % 1;
+        const sx = this.x + Math.sin(nowMs * 0.004 + i * 1.9) * 26;
+        const sy = floorY + this.y - 26 - phase * 115;
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(28, 25, 23, ${(1 - phase) * 0.45})`
+          : `rgba(249, 115, 22, ${(1 - phase) * 0.65})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, i % 2 === 0 ? 7 + phase * 11 : 3.2 - phase * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Reactable Portal Fist (Bruxo special2): glowing blue warning rune during startup, giant rising fist on active
+    if (this.state === 'attack' && this.currentMove?.portalFist && this.portalFistTargetX !== null) {
+      const px = this.portalFistTargetX;
+      const st = this.currentMove.startup || 0.56;
+      const act = this.currentMove.active || 0.24;
+      const nowMs = performance.now();
+      ctx.save();
+      if (this.stateTimer < st) {
+        const prog = Math.min(1, this.stateTimer / st);
+        const r = 34 + prog * 34;
+        const pulse = 0.65 + 0.35 * Math.sin(nowMs * 0.032);
+        const g = ctx.createRadialGradient(px, floorY - 4, 4, px, floorY - 4, r);
+        g.addColorStop(0, `rgba(14, 165, 233, ${0.72 * pulse})`);
+        g.addColorStop(0.6, `rgba(56, 189, 248, ${0.35 * prog})`);
+        g.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(px, floorY - 2, r, r * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(186, 230, 253, ${0.75 + 0.25 * prog})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(px, floorY - 2, r * 0.92, r * 0.24, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // Rising danger pillar shimmer so players can react cleanly
+        ctx.fillStyle = `rgba(56, 189, 248, ${0.12 + 0.20 * prog})`;
+        ctx.fillRect(px - r * 0.45, floorY - 140 * prog, r * 0.9, 140 * prog);
+      } else {
+        const pAnim = this.spriteData.animations.portal_fist;
+        if (pAnim && pAnim.frames.length) {
+          const elapsed = this.stateTimer - st;
+          const idx = Math.min(pAnim.frames.length - 1, Math.floor((elapsed / (act + 0.22)) * pAnim.frames.length));
+          const pFrame = this.spriteData.frames[pAnim.frames[idx]];
+          if (pFrame) {
+            ctx.translate(px, floorY + 6);
+            ctx.scale(this.facing * 1.9, 1.9);
+            ctx.drawImage(
+              this.atlasImg,
+              pFrame.x, pFrame.y, pFrame.w, pFrame.h,
+              -pFrame.ax, -pFrame.ay, pFrame.w, pFrame.h
+            );
+          }
+        }
+      }
+      ctx.restore();
+    }
 
     // Translucent faceted ice crystal block encasing frozen fighter!
     if (isFrozen) {

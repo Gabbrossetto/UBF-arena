@@ -1,7 +1,7 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=100';
-import { getFighterClass } from './roster.js?v=113';
-import { FighterAI } from './ai.js?v=100';
+import { Fighter } from './fighter.js?v=102';
+import { getFighterClass, DEMON_BOSS } from './roster.js?v=116';
+import { FighterAI } from './ai.js?v=102';
 import { STAGES, TRAINING_STAGE, drawStageBackground } from './stage.js?v=91';
 import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=99';
 
@@ -20,6 +20,15 @@ const METEOR_CRATER_STAGE = {
   name: 'CRATERA DO METEORO',
   shortName: 'Cratera',
   file: 'assets/supreme/meteor_crater.jpg',
+  floorY: 476,
+};
+
+const ILLUMINATI_BOOK_STAGE = {
+  id: 'illuminati_book',
+  fighterId: 'bruxo',
+  name: 'DENTRO DO GRIMÓRIO',
+  shortName: 'Grimório',
+  file: 'assets/supreme/illuminati_book.jpg',
   floorY: 476,
 };
 
@@ -227,13 +236,15 @@ export class GameEngine {
     this._bleedAccum = { 1: 0, 2: 0 };
     this.stinkyFighters = new Set();
     this._stinkAccum = { 1: 0, 2: 0 };
+    this.bossTransformed = false;
+    this.bossTransform = null;
     this._guestMatchEndSent = false;
 
     if (netRole === 'host') {
       const SYNC_SFX = new Set([
         'hitLight', 'hitHeavy', 'block', 'parry', 'whoosh', 'special', 'superFlash',
         'ko', 'visceralExplosion', 'win', 'roundStart', 'dash', 'jump',
-        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'riskCancel', 'armorClang', 'superClashFinish', 'electricShock', 'iceFreeze', 'iceShatter', 'subPoof', 'whistle', 'stampedeHoof', 'motoHorn', 'motoRev',
+        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'riskCancel', 'armorClang', 'superClashFinish', 'electricShock', 'iceFreeze', 'iceShatter', 'subPoof', 'whistle', 'stampedeHoof', 'motoHorn', 'motoRev', 'fakeNattyCrash',
       ]);
       this.audio = new Proxy(this._rawAudio, {
         get: (target, prop) => {
@@ -1005,6 +1016,35 @@ export class GameEngine {
           }
         }
       }
+    } else if (this.phase === 'boss_transform' && this.bossTransform) {
+      this.bossTransform.timer += dt;
+      const p = Math.min(1, this.bossTransform.timer / this.bossTransform.dur);
+      this.shake = Math.max(this.shake, 10 + 18 * Math.sin(p * Math.PI));
+      if (this.bossTransform.timer >= 0.45 && !this.bossTransform.roared) {
+        this.bossTransform.roared = true;
+        this.audio.superFlash?.();
+        this.spawnSparks(this.p2.x, -85, '#dc2626', 36, false);
+        this.spawnSparks(this.p2.x, -85, '#a855f7', 26, true);
+      }
+      if (this.bossTransform.timer >= this.bossTransform.dur) {
+        const px = this.p2.x;
+        const pFacing = this.p2.facing;
+        const pWins = this.p2.wins;
+        this.bossTransformed = true;
+        this.bossTransform = null;
+        this.p2 = this._createFighter(2, DEMON_BOSS, px, pFacing, true, 1.0, 1.0);
+        this.p2.wins = pWins;
+        this.p2.power = 150;
+        this.p2.setAnim('win', true);
+        this.p1.state = 'idle';
+        this.p1.setAnim('idle');
+        this.phase = 'fight';
+        this.banner = { text: '★ DEMÔNIO DESPERTO! ★', subtext: 'FASE 2 · A BESTA PROFANA', color: '#dc2626' };
+        this.spawnGroundSlam?.(px, true);
+        this.audio.superClashFinish?.();
+        this.shake = 28;
+        setTimeout(() => { if (this.phase === 'fight' && this.banner && this.banner.text.includes('DEMÔNIO')) this.banner = null; }, 1900);
+      }
     } else if (this.phase === 'ko') {
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 1.2) {
@@ -1012,6 +1052,20 @@ export class GameEngine {
         if (this.p2.hp > 0 && this.p1.hp <= 0) { this.p2.state = 'win'; this.p2.setAnim('win'); }
       }
       if (this.phaseTimer <= 0) {
+        // Trigger Phase 2 Demon Transformation when Bruxo Final Boss would lose the match!
+        if (this.isBossMatch && this.mode === 'arcade' && !this.bossTransformed && this.p2.config.id === 'bruxo' && this.p1.wins >= 2) {
+          this.phase = 'boss_transform';
+          this.bossTransform = { timer: 0, dur: 1.85, roared: false };
+          this.banner = { text: 'FASE 2: DEMÔNIO!', subtext: 'O BRUXO LIBERA A BESTA!', color: '#dc2626' };
+          this.p1.state = 'idle';
+          this.p1.setAnim('idle');
+          this.p2.hp = this.p2.maxHp;
+          this.p2.displayHp = this.p2.maxHp;
+          this.p2.state = 'idle';
+          this.audio.superFlash?.();
+          this.shake = 22;
+          return;
+        }
         const teamDone = this.mode === 'team3v3' && this.p1Team && this.p2Team &&
           (this.p1TeamIdx >= this.p1Team.length || this.p2TeamIdx >= this.p2Team.length);
         const standardDone = this.mode !== 'team3v3' && (this.p1.wins >= 2 || this.p2.wins >= 2);
@@ -1664,6 +1718,73 @@ export class GameEngine {
     const style = sup.move.supremeStyle || 'jobson_menorah';
 
     if (sup.phase === 'exec_arena') {
+      if (style === 'bruxo_book') {
+        sup.beatFlags = sup.beatFlags || {};
+        const att = sup.attacker;
+        const def = sup.defender;
+        if (sup.timer >= 0.35 && !sup.beatFlags.openBook) {
+          sup.beatFlags.openBook = true;
+          this.audio.special();
+          this.shake = 12;
+          this.spawnSparks(att.x + att.facing * 70, -105, '#a855f7', 24, false);
+          this.spawnFloatingText(att.x, -165, 'GRIMÓRIO!', '#c084fc');
+        }
+        // Pull defender towards the dark portal vortex
+        if (sup.timer >= 0.65) {
+          const portalX = att.x + att.facing * 125;
+          def.x += (portalX - def.x) * Math.min(1, dt * 6.5);
+          def.y = Math.min(0, def.y - 45 * dt);
+          def.state = 'hit';
+          def.setAnim('hit');
+          if (!sup.beatFlags.suck) {
+            sup.beatFlags.suck = true;
+            this.audio.superFlash?.();
+            this.spawnSparks(portalX, -95, '#38bdf8', 22, true);
+          }
+        }
+        if (sup.timer >= 1.75) {
+          sup.phase = 'exec_sky';
+          sup.timer = 0;
+          sup.beatFlags = {};
+          this.audio.superClashFinish?.();
+        }
+        return;
+      }
+
+      if (style === 'dwarf_meteor') {
+        sup.beatFlags = sup.beatFlags || {};
+        const att = sup.attacker;
+        if (sup.timer >= 0.45 && !sup.beatFlags.crack) {
+          sup.beatFlags.crack = true;
+          this.shake = 12;
+          this.audio.hitHeavy();
+          this.spawnSparks(att.x, -16, '#f59e0b', 22, false);
+          this.spawnFloatingText(att.x, -155, 'ARRANCANDO!', '#fbbf24');
+          this.groundWaves.push({
+            x: att.x,
+            y: this.stage.floorY + 2,
+            r: 14,
+            maxR: 195,
+            color: '#f59e0b',
+            life: 0.42,
+            maxLife: 0.42,
+          });
+        }
+        if (sup.timer >= 1.25 && !sup.beatFlags.lift) {
+          sup.beatFlags.lift = true;
+          this.shake = 18;
+          this.audio.special();
+          this.spawnSparks(att.x, -120, '#fde047', 26, false);
+        }
+        if (sup.timer >= 2.05) {
+          sup.phase = 'exec_sky';
+          sup.timer = 0;
+          sup.beatFlags = {};
+          this.audio.whoosh?.();
+        }
+        return;
+      }
+
       if (style === 'motohacker_gang') {
         sup.beatFlags = sup.beatFlags || {};
         const att = sup.attacker;
@@ -1980,6 +2101,120 @@ export class GameEngine {
     }
 
     if (sup.phase === 'exec_sky') {
+      if (style === 'bruxo_book') {
+        sup.beatFlags = sup.beatFlags || {};
+        const att = sup.attacker;
+        const def = sup.defender;
+        const hits = [0.35, 0.72, 1.08, 1.48];
+        hits.forEach((ht, idx) => {
+          const k = `bhit_${idx}`;
+          if (sup.timer >= ht && !sup.beatFlags[k]) {
+            sup.beatFlags[k] = true;
+            this.audio.hitHeavy();
+            this.shake = 18 + idx * 4;
+            this.spawnSparks(640 + (idx % 2 === 0 ? -45 : 45), -145, idx % 2 === 0 ? '#ef4444' : '#f97316', 24, false);
+            this.spawnSparks(640, -145, '#a855f7', 16, true);
+            def.flashTimer = 0.14;
+            def.state = 'hit';
+            def.setAnim('hit', true);
+          }
+        });
+        if (sup.timer >= 1.65 && !sup.appliedDamage) {
+          sup.appliedDamage = true;
+          def.burned = true; // Permanent cosmetic burned effect for the rest of the match!
+          const prevInv = def.invulnTimer;
+          const prevBack = def._holdingBack;
+          def.invulnTimer = 0;
+          def._holdingBack = false;
+          def.takeHit({
+            name: sup.move.name,
+            damage: sup.move.damage,
+            fixedDamage: sup.move.damage,
+            chip: 0,
+            knockback: 520,
+            launchY: -470,
+            hitstun: 0.85,
+            type: 'super',
+            fxColor: '#ef4444',
+          }, att, this);
+          def.invulnTimer = prevInv;
+          def._holdingBack = prevBack;
+          this.audio.superClashFinish?.();
+          this.shake = 30;
+          this.spawnSparks(def.x, -85, '#ef4444', 44, false);
+          this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#f87171');
+        }
+        if (sup.timer >= 2.05) {
+          sup.phase = 'exec_finish';
+          sup.timer = 0;
+          sup.beatFlags = {};
+        }
+        return;
+      }
+
+      if (style === 'dwarf_meteor') {
+        sup.beatFlags = sup.beatFlags || {};
+        const att = sup.attacker;
+        const def = sup.defender;
+        if (sup.timer >= 0.08 && !sup.beatFlags.throwText) {
+          sup.beatFlags.throwText = true;
+          this.audio.special();
+          this.spawnFloatingText(att.x, -162, 'METEORO!', '#f97316');
+        }
+        if (sup.timer >= 0.80 && !sup.beatFlags.impact) {
+          sup.beatFlags.impact = true;
+          // Permanently transform arena into the meteor crater stage right on boulder impact!
+          this.stage = METEOR_CRATER_STAGE;
+          this.stageBlueFlames = false;
+          this.stageCraters = [];
+          this.stageTrampleMarks = false;
+          this.stageMotoTrash = false;
+
+          this.groundWaves.push({
+            x: def.x,
+            y: this.stage.floorY + 2,
+            r: 28,
+            maxR: 360,
+            color: '#f97316',
+            life: 0.62,
+            maxLife: 0.62,
+          });
+          this.spawnGroundSlam?.(def.x, true);
+          this.audio.superClashFinish?.();
+          this.audio.hitHeavy();
+          this.shake = 32;
+
+          if (!sup.appliedDamage) {
+            sup.appliedDamage = true;
+            const prevInv = def.invulnTimer;
+            const prevBack = def._holdingBack;
+            def.invulnTimer = 0;
+            def._holdingBack = false;
+            def.takeHit({
+              name: sup.move.name,
+              damage: sup.move.damage,
+              fixedDamage: sup.move.damage,
+              chip: 0,
+              knockback: 560,
+              launchY: -490,
+              hitstun: 0.82,
+              type: 'super',
+              fxColor: '#f97316',
+            }, att, this);
+            def.invulnTimer = prevInv;
+            def._holdingBack = prevBack;
+            this.spawnSparks(def.x, -70, '#f97316', 48, false);
+            this.spawnSparks(def.x, -70, '#fde047', 28, true);
+            this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#fbbf24');
+          }
+        }
+        if (sup.timer >= 1.45) {
+          sup.phase = 'exec_finish';
+          sup.timer = 0;
+        }
+        return;
+      }
+
       if (style === 'motohacker_gang') {
         sup.beatFlags = sup.beatFlags || {};
         sup.hornTimer = (sup.hornTimer || 0) + dt;
@@ -2517,7 +2752,7 @@ export class GameEngine {
           this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#f59e0b');
         }
       }
-      const dur = style === 'motohacker_gang' ? 1.05 : style === 'stinky_nuke' ? 1.25 : (style === 'kazan_meteor' || style === 'trespernas_meteor') ? 1.65 : style === 'ratmaster_sky_drop' ? 1.45 : style === 'longneck_stampede' ? 1.05 : style === 'kadu_dentist' ? 1.15 : style === 'autista_chess' ? 0.75 : 0.55;
+      const dur = style === 'bruxo_book' ? 1.15 : style === 'dwarf_meteor' ? 0.85 : style === 'motohacker_gang' ? 1.05 : style === 'stinky_nuke' ? 1.25 : (style === 'kazan_meteor' || style === 'trespernas_meteor') ? 1.65 : style === 'ratmaster_sky_drop' ? 1.45 : style === 'longneck_stampede' ? 1.05 : style === 'kadu_dentist' ? 1.15 : style === 'autista_chess' ? 0.75 : 0.55;
       if (sup.timer >= dur) {
         const att = sup.attacker;
         att.state = 'idle';
@@ -2829,7 +3064,25 @@ export class GameEngine {
       let drawX = att.x - this.camX;
       let drawY = this.stage.floorY;
 
-      if (style === 'motohacker_gang') {
+      if (style === 'bruxo_book') {
+        if (sup.phase === 'exec_arena') {
+          const p = Math.min(1, sup.timer / 1.75);
+          const idx = Math.min(11, Math.floor(p * 12));
+          fKey = `portal_${idx}`;
+        } else {
+          const p = Math.min(1, sup.timer / 1.15);
+          const idx = Math.min(11, Math.floor(p * 12));
+          fKey = `close_${idx}`;
+        }
+      } else if (style === 'dwarf_meteor') {
+        if (sup.phase === 'exec_arena') {
+          const p = Math.min(1, sup.timer / 2.05);
+          const idx = Math.min(7, Math.floor(p * 8));
+          fKey = `lift_${idx}`;
+        } else {
+          fKey = 'lift_11';
+        }
+      } else if (style === 'motohacker_gang') {
         if (sup.phase === 'exec_arena') {
           const p = Math.min(1, sup.timer / 1.95);
           const idx = Math.min(4, Math.floor(p * 5));
@@ -2989,6 +3242,40 @@ export class GameEngine {
         ctx.restore();
       }
 
+      // Draw giant rock/concrete arena chunk ripped overhead by Anão Bombado
+      if (style === 'dwarf_meteor' && sup.phase === 'exec_arena' && sup.timer >= 0.55) {
+        const lp = Math.min(1, (sup.timer - 0.55) / 1.15);
+        const bx = drawX + Math.sin(t * 42) * (lp < 0.85 ? 5 : 2);
+        const by = this.stage.floorY - 22 - lp * 175;
+        const r = 46 + lp * 28;
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(Math.sin(t * 14) * 0.06);
+        ctx.fillStyle = '#57534e';
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2;
+          const rr = r * (0.82 + ((i * 37) % 10) * 0.032);
+          const px = Math.cos(a) * rr;
+          const py = Math.sin(a) * rr * 0.78;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.4, -r * 0.2);
+        ctx.lineTo(r * 0.12, r * 0.12);
+        ctx.lineTo(r * 0.45, -r * 0.15);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Draw defender getting electrocuted then whipped by Pano de Pia's stinky cloth
       if (style === 'stinky_nuke' && sup.phase === 'exec_arena') {
         const def = sup.defender;
@@ -3130,6 +3417,128 @@ export class GameEngine {
     // 4. Sky Arena Cutscene (Jobson Menorah OR Danilo Aerial Combo & Meteor Dive) OR Secão Full-Map Stampede
     if (sup.phase === 'exec_sky') {
       const style = sup.move.supremeStyle || 'jobson_menorah';
+      if (style === 'bruxo_book') {
+        const bgImg = this.assets.stages && (this.assets.stages.illuminati_book || this.assets.stages.sky_bg);
+        if (bgImg) {
+          ctx.drawImage(bgImg, 0, 0, 1280, 720);
+        } else {
+          ctx.fillStyle = '#12081c';
+          ctx.fillRect(0, 0, 1280, 720);
+        }
+        const pulse = 0.22 + 0.14 * Math.sin(this.time * 18);
+        ctx.fillStyle = `rgba(124, 58, 237, ${pulse})`;
+        ctx.fillRect(0, 0, 1280, 720);
+
+        const att = sup.attacker;
+        const def = sup.defender;
+        const p = Math.min(1, sup.timer / 2.05);
+        ctx.save();
+        const defX = 640 + Math.sin(this.time * 22) * 58;
+        const defY = 420 - Math.abs(Math.sin(this.time * 12)) * 95;
+        ctx.translate(defX, defY);
+        ctx.rotate(Math.sin(this.time * 18) * 0.45);
+        ctx.scale(def.facing * (def.config.scale || 2.1), def.config.scale || 2.1);
+        const df = def.getCurrentFrame();
+        if (df && def.atlasImg) {
+          ctx.filter = `brightness(${0.7 + 0.8 * Math.sin(this.time * 40)}) contrast(1.25)`;
+          ctx.drawImage(def.atlasImg, df.x, df.y, df.w, df.h, -df.ax, -df.ay, df.w, df.h);
+        }
+        ctx.restore();
+
+        if (supAtlas && supAtlas.img && supAtlas.data) {
+          const idx = Math.min(11, Math.floor(p * 12));
+          const fr = supAtlas.data.frames[`book_burst_${idx}`];
+          if (fr) {
+            ctx.save();
+            ctx.translate(640 - 210 * att.facing, 480);
+            ctx.scale(att.facing * 2.1, 2.1);
+            ctx.drawImage(supAtlas.img, fr.x, fr.y, fr.w, fr.h, -fr.ax, -fr.ay, fr.w, fr.h);
+            ctx.restore();
+          }
+        }
+        return;
+      }
+      if (style === 'dwarf_meteor') {
+        const att = sup.attacker;
+        const def = sup.defender;
+        const sc = att.config.scale || 2.05;
+        const drawBoulder = (bx, by, r, fieryAmt, rot) => {
+          ctx.save();
+          ctx.translate(bx, by);
+          ctx.rotate(rot);
+          if (fieryAmt > 0) {
+            const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.9);
+            g.addColorStop(0, `rgba(255, 255, 255, ${0.75 * fieryAmt})`);
+            g.addColorStop(0.45, `rgba(251, 146, 60, ${0.65 * fieryAmt})`);
+            g.addColorStop(1, 'rgba(234, 88, 12, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#57534e';
+          ctx.strokeStyle = '#1c1917';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          const pts = 9;
+          for (let i = 0; i < pts; i++) {
+            const a = (i / pts) * Math.PI * 2;
+            const rr = r * (0.82 + ((i * 37) % 10) * 0.032);
+            const px = Math.cos(a) * rr;
+            const py = Math.sin(a) * rr * 0.78;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Cracked asphalt/lava highlight seams
+          ctx.strokeStyle = fieryAmt > 0.3 ? '#f97316' : '#a8a29e';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.45, -r * 0.2);
+          ctx.lineTo(r * 0.1, r * 0.1);
+          ctx.lineTo(r * 0.5, -r * 0.15);
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        // Draw Anão Bombado hurling the boulder
+        if (supAtlas && supAtlas.img && supAtlas.data) {
+          const p = Math.min(1, sup.timer / 1.45);
+          const idx = 8 + Math.min(3, Math.floor(p * 4));
+          const f = supAtlas.data.frames[`lift_${idx}`];
+          if (f) {
+            ctx.save();
+            ctx.translate(att.x - this.camX, this.stage.floorY);
+            ctx.scale(att.facing, 1);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, -(f.ax ?? f.w / 2) * sc, -(f.ay ?? f.h) * sc, f.w * sc, f.h * sc);
+            ctx.restore();
+          }
+        }
+
+        // Giant blazing boulder flying straight from Anão Bombado into the enemy!
+        if (sup.timer < 0.86) {
+          const fp = Math.min(1, sup.timer / 0.80);
+          const sx = att.x - this.camX + att.facing * 20;
+          const sy = this.stage.floorY - 195;
+          const tx = def.x - this.camX;
+          const ty = this.stage.floorY - 68;
+          const bx = sx + (tx - sx) * fp;
+          const by = sy + (ty - sy) * fp - Math.sin(fp * Math.PI) * 58;
+          drawBoulder(bx, by, 68 + fp * 14, 0.45 + fp * 0.55, t * 7 * att.facing);
+        } else {
+          // Bright orange-white meteor impact flash into the crater stage
+          const ip = (sup.timer - 0.80) / 0.65;
+          ctx.save();
+          ctx.fillStyle = `rgba(255, 237, 213, ${Math.max(0, (1 - ip) * 0.82)})`;
+          ctx.fillRect(0, 0, W, H);
+          ctx.restore();
+        }
+        return;
+      }
+
       if (style === 'motohacker_gang') {
         const att = sup.attacker;
         const def = sup.defender;
@@ -4526,6 +4935,14 @@ export class GameEngine {
         if (target.takeHit(hitMove, p.owner, this)) {
           p.hitDone = true;
           p.hasConnected = true;
+          if (p.spec.steroidDart && target.state !== 'block') {
+            target.steroidBuffTimer = 10.0;
+            target.steroidDebuffTimer = 0;
+            target.fakeNattyBannerTimer = 0;
+            this.spawnSparks(target.x, target.y - 86, '#22c55e', 28, false);
+            this.spawnSparks(target.x, target.y - 86, '#ef4444', 18, true);
+            this.spawnFloatingText(target.x, target.y - 168, '💉 BUFF ANABOL 10s!', '#4ade80');
+          }
           if (p.spec.reboundOnHit && !p.returning) {
             p.returning = true;
             p.returnStartDx = Math.max(80, Math.abs(p.owner.x - p.x));
@@ -4825,18 +5242,40 @@ export class GameEngine {
     const hideSupAttacker = this.supreme && (
       this.supreme.phase === 'exec_arena' ||
       this.supreme.phase === 'exec_finish' ||
-      (this.supreme.phase === 'exec_sky' && (supStyle === 'kadu_dentist' || supStyle === 'longneck_stampede' || supStyle === 'stinky_nuke' || supStyle === 'motohacker_gang'))
+      (this.supreme.phase === 'exec_sky' && (supStyle === 'kadu_dentist' || supStyle === 'longneck_stampede' || supStyle === 'stinky_nuke' || supStyle === 'motohacker_gang' || supStyle === 'dwarf_meteor' || supStyle === 'bruxo_book'))
     );
     const hideSupDefender = this.supreme && (
       (this.supreme.phase === 'exec_arena' && (supStyle === 'ratmaster_sky_drop' || supStyle === 'kazan_meteor' || supStyle === 'trespernas_meteor' || supStyle === 'stinky_nuke')) ||
-      (this.supreme.phase === 'exec_sky' && (supStyle === 'longneck_stampede' || supStyle === 'motohacker_gang'))
+      (this.supreme.phase === 'exec_sky' && (supStyle === 'longneck_stampede' || supStyle === 'motohacker_gang' || supStyle === 'bruxo_book'))
     );
     if ((!hideSupAttacker || this.supreme.attacker !== this.p1) && (!hideSupDefender || this.supreme.defender !== this.p1)) {
       this.p1.draw(ctx, this.stage.floorY);
       this._drawHeavyBleedingOverlay(ctx, this.p1);
       this._drawStinkyAuraOverlay(ctx, this.p1);
     }
-    if ((!hideSupAttacker || this.supreme.attacker !== this.p2) && (!hideSupDefender || this.supreme.defender !== this.p2)) {
+    if (this.phase === 'boss_transform' && this.bossTransform) {
+      const supAtlas = this.assets.supremeAtlases && this.assets.supremeAtlases.bruxo;
+      const p = Math.min(1, this.bossTransform.timer / this.bossTransform.dur);
+      ctx.save();
+      const grad = ctx.createRadialGradient(this.p2.x, this.stage.floorY - 95, 16, this.p2.x, this.stage.floorY - 95, 220);
+      grad.addColorStop(0, `rgba(220, 38, 38, ${0.42 + 0.35 * Math.sin(p * Math.PI)})`);
+      grad.addColorStop(0.55, 'rgba(124, 58, 237, 0.32)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(this.p2.x, this.stage.floorY - 95, 220, 0, Math.PI * 2);
+      ctx.fill();
+      if (supAtlas && supAtlas.img && supAtlas.data) {
+        const idx = Math.min(11, Math.floor(p * 12));
+        const fr = supAtlas.data.frames[`transform_${idx}`];
+        if (fr) {
+          ctx.translate(this.p2.x, this.stage.floorY);
+          ctx.scale(this.p2.facing * 2.15, 2.15);
+          ctx.drawImage(supAtlas.img, fr.x, fr.y, fr.w, fr.h, -fr.ax, -fr.ay, fr.w, fr.h);
+        }
+      }
+      ctx.restore();
+    } else if ((!hideSupAttacker || this.supreme.attacker !== this.p2) && (!hideSupDefender || this.supreme.defender !== this.p2)) {
       this.p2.draw(ctx, this.stage.floorY);
       this._drawHeavyBleedingOverlay(ctx, this.p2);
       this._drawStinkyAuraOverlay(ctx, this.p2);
@@ -5778,6 +6217,30 @@ export class GameEngine {
     // KOF Power Gauges at bottom
     this._drawPowerBar(ctx, 28, this.height - 34, 240, 14, this.p1, false);
     this._drawPowerBar(ctx, this.width - 28 - 240, this.height - 34, 240, 14, this.p2, true);
+
+    // Steroid buff / FAKE NATTY debuff live countdown pills under HP bars
+    const drawSteroidBadge = (f, x, align) => {
+      if (!f || (f.steroidBuffTimer <= 0 && f.steroidDebuffTimer <= 0)) return;
+      const isBuff = f.steroidBuffTimer > 0;
+      const secs = Math.ceil(isBuff ? f.steroidBuffTimer : f.steroidDebuffTimer);
+      const text = isBuff ? `💉 BUFF ${secs}s (+25%)` : `💀 FAKE NATTY ${secs}s (-30%)`;
+      ctx.save();
+      ctx.font = 'bold 12px monospace';
+      const tw = ctx.measureText(text).width + 14;
+      const bx = align === 'left' ? x : x - tw;
+      const by = 92;
+      ctx.fillStyle = isBuff ? 'rgba(185, 28, 28, 0.88)' : 'rgba(107, 33, 168, 0.88)';
+      ctx.strokeStyle = isBuff ? '#fca5a5' : '#e879f9';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(bx, by, tw, 18);
+      ctx.strokeRect(bx, by, tw, 18);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.fillText(text, bx + 7, by + 13);
+      ctx.restore();
+    };
+    drawSteroidBadge(this.p1, 92, 'left');
+    drawSteroidBadge(this.p2, this.width - 92, 'right');
 
     // Online Ping badge at bottom-center
     if (this.netRole) {

@@ -132,6 +132,48 @@ const ARCHETYPE_PROFILES = {
     signatureClose: ['heavy', 'special2', 'light', 'kick'],
     signatureMid: ['special1', 'heavy', 'kick'],
   },
+  // Anão Bombado — Heavy · Tanque de Academia (avança com armor, Leg Press anti-aéreo, seringa)
+  anaobombado: {
+    id: 'tank',
+    label: 'Tanque / Academia',
+    aggroBias: 1.18,
+    retreatBias: 0.60,
+    zoneBias: 0.72,
+    riskBias: 1.24,
+    cornerPressBias: 1.30,
+    jumpBias: 0.78,
+    preferredRange: 118,
+    signatureClose: ['heavy', 'kick', 'light', 'special2'],
+    signatureMid: ['special1', 'special2', 'heavy'],
+  },
+  // Bruxo Illuminatti — Light · Zoner / Mago Sombrio (mantém distância com bolas de fogo e cabra flamejante)
+  bruxo: {
+    id: 'zoner',
+    label: 'Zoner / Mago Sombrio',
+    aggroBias: 0.78,
+    retreatBias: 1.38,
+    zoneBias: 1.55,
+    riskBias: 0.92,
+    cornerPressBias: 0.90,
+    jumpBias: 0.88,
+    preferredRange: 290,
+    signatureClose: ['kick', 'heavy', 'special2'],
+    signatureMid: ['special1', 'light', 'special2'],
+  },
+  // Demônio (Fase 2 Boss) — Heavy · Brutamontes Físico (pressão total, garras, armor e uppercut)
+  demonio: {
+    id: 'bruiser',
+    label: 'Chefão / Besta Física',
+    aggroBias: 1.38,
+    retreatBias: 0.48,
+    zoneBias: 0.40,
+    riskBias: 1.30,
+    cornerPressBias: 1.40,
+    jumpBias: 0.82,
+    preferredRange: 112,
+    signatureClose: ['heavy', 'kick', 'light', 'special2'],
+    signatureMid: ['special1', 'special2', 'heavy'],
+  },
 };
 
 export function getAIArchetypeProfile(charId, weightClass = 'medium') {

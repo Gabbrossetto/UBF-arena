@@ -1,8 +1,11 @@
 // Service Worker for Ultimate Beradeiros Fighters (UBF 98) PWA
-const CORE_CACHE = 'ubf98-core-v73';
+const CORE_CACHE = 'ubf98-core-v75';
 const AUDIO_CACHE = 'ubf98-audio-v3';
 
 const CHAR_IDS = [
+  'anaobombado',
+  'bruxo',
+  'demonio',
   'dummy',
   'jobson',
   'kadu',
@@ -125,6 +128,11 @@ const GAME_ASSETS = [
   './assets/supreme/trespernas_supreme.png',
   './assets/supreme/motohacker_supreme.json',
   './assets/supreme/motohacker_supreme.png',
+  './assets/supreme/anaobombado_supreme.json',
+  './assets/supreme/anaobombado_supreme.png',
+  './assets/supreme/bruxo_supreme.json',
+  './assets/supreme/bruxo_supreme.png',
+  './assets/supreme/illuminati_book.jpg',
   './assets/supreme/meteor_crater.jpg',
   './assets/supreme/chess_destroyed.jpg',
   ...Array.from({ length: 12 }, (_, i) => `./assets/supreme/chess_seq_${String(i).padStart(2, '0')}.jpg`),

@@ -337,4 +337,13 @@ export class ArcadeAudio {
     this._tone(210, 125, 0.14, 'sawtooth', 0.09, 0.16);
     this._noise(0.24, 0.08, 680, 0);
   }
+  fakeNattyCrash() {
+    // Funny deflating balloon + sad trombone "womp womp womp womppp!" for FAKE NATTY crash
+    this._noise(0.28, 0.14, 1800, 0);
+    this._tone(311, 293, 0.24, 'sawtooth', 0.18, 0.02);
+    this._tone(293, 277, 0.24, 'sawtooth', 0.18, 0.28);
+    this._tone(277, 261, 0.24, 'sawtooth', 0.18, 0.54);
+    this._tone(261, 142, 0.62, 'sawtooth', 0.20, 0.80);
+    this._tone(261, 142, 0.62, 'triangle', 0.14, 0.80);
+  }
 }
