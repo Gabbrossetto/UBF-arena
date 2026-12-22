@@ -2,7 +2,7 @@ import { ROSTER, DUMMY_FIGHTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighter
 import { STAGES, TRAINING_STAGE } from './stage.js?v=91';
 import { ArcadeAudio } from './audio.js?v=103';
 import { ChiptuneBGM } from './bgm.js?v=92';
-import { GameEngine } from './engine.js?v=111';
+import { GameEngine } from './engine.js?v=112';
 import { getAIArchetypeProfile } from './ai.js?v=99';
 import { getAltPaletteInfo } from './palette.js?v=99';
 import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=110';

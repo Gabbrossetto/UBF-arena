@@ -2118,12 +2118,6 @@ export class GameEngine {
           this.shake = 24;
         }
         if (sup.timer >= 2.10) {
-          // Permanently transform the arena into the blazing meteor crater stage!
-          this.stage = METEOR_CRATER_STAGE;
-          this.stageBlueFlames = false;
-          this.stageCraters = [];
-          this.stageTrampleMarks = false;
-
           const impactX = Math.max(220, Math.min(this.stageWidth - 220, this.stageWidth / 2));
           const att = sup.attacker;
           const def = sup.defender;
@@ -2134,45 +2128,7 @@ export class GameEngine {
           def.x = impactX + att.facing * 72;
           def.y = 0;
           this.camX = Math.max(0, Math.min(this.stageWidth - this.width, impactX - this.width / 2));
-
-          this.groundWaves.push({
-            x: impactX,
-            y: this.stage.floorY + 2,
-            r: 28,
-            maxR: 340,
-            color: '#f97316',
-            life: 0.60,
-            maxLife: 0.60,
-          });
-          this.spawnGroundSlam?.(impactX, true);
-          this.audio.superClashFinish?.();
-          this.audio.hitHeavy();
-          this.shake = 30;
-
-          if (!sup.appliedDamage) {
-            sup.appliedDamage = true;
-            const prevInv = def.invulnTimer;
-            const prevBack = def._holdingBack;
-            def.invulnTimer = 0;
-            def._holdingBack = false;
-            def.takeHit({
-              name: sup.move.name,
-              damage: sup.move.damage,
-              fixedDamage: sup.move.damage,
-              chip: 0,
-              knockback: 540,
-              launchY: -470,
-              hitstun: 0.80,
-              type: 'super',
-              fxColor: '#f59e0b',
-            }, att, this);
-            def.invulnTimer = prevInv;
-            def._holdingBack = prevBack;
-            this.spawnSparks(impactX, -60, '#f59e0b', 46, false);
-            this.spawnSparks(impactX, -60, '#fde047', 28, true);
-            this.spawnSparks(impactX, -60, '#ffffff', 18, true);
-            this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#f59e0b');
-          }
+          sup.impactTriggered = false;
           sup.phase = 'exec_finish';
           sup.timer = 0;
         }
@@ -2510,6 +2466,57 @@ export class GameEngine {
     }
 
     if (sup.phase === 'exec_finish') {
+      if ((style === 'kazan_meteor' || style === 'trespernas_meteor') && !sup.impactTriggered && sup.timer >= 0.28) {
+        sup.impactTriggered = true;
+        // Permanently transform the arena into the blazing meteor crater stage RIGHT on ground impact!
+        this.stage = METEOR_CRATER_STAGE;
+        this.stageBlueFlames = false;
+        this.stageCraters = [];
+        this.stageTrampleMarks = false;
+        this.stageMotoTrash = false;
+
+        const att = sup.attacker;
+        const def = sup.defender;
+        const impactX = att.x;
+        this.groundWaves.push({
+          x: impactX,
+          y: this.stage.floorY + 2,
+          r: 28,
+          maxR: 340,
+          color: '#f97316',
+          life: 0.60,
+          maxLife: 0.60,
+        });
+        this.spawnGroundSlam?.(impactX, true);
+        this.audio.superClashFinish?.();
+        this.audio.hitHeavy();
+        this.shake = 30;
+
+        if (!sup.appliedDamage) {
+          sup.appliedDamage = true;
+          const prevInv = def.invulnTimer;
+          const prevBack = def._holdingBack;
+          def.invulnTimer = 0;
+          def._holdingBack = false;
+          def.takeHit({
+            name: sup.move.name,
+            damage: sup.move.damage,
+            fixedDamage: sup.move.damage,
+            chip: 0,
+            knockback: 540,
+            launchY: -470,
+            hitstun: 0.80,
+            type: 'super',
+            fxColor: '#f59e0b',
+          }, att, this);
+          def.invulnTimer = prevInv;
+          def._holdingBack = prevBack;
+          this.spawnSparks(impactX, -60, '#f59e0b', 46, false);
+          this.spawnSparks(impactX, -60, '#fde047', 28, true);
+          this.spawnSparks(impactX, -60, '#ffffff', 18, true);
+          this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#f59e0b');
+        }
+      }
       const dur = style === 'motohacker_gang' ? 1.05 : style === 'stinky_nuke' ? 1.25 : (style === 'kazan_meteor' || style === 'trespernas_meteor') ? 1.65 : style === 'ratmaster_sky_drop' ? 1.45 : style === 'longneck_stampede' ? 1.05 : style === 'kadu_dentist' ? 1.15 : style === 'autista_chess' ? 0.75 : 0.55;
       if (sup.timer >= dur) {
         const att = sup.attacker;
@@ -2870,6 +2877,10 @@ export class GameEngine {
           }
         } else {
           drawX = att.x - this.camX;
+          if (sup.timer < 0.28) {
+            const fp = sup.timer / 0.28;
+            drawY -= (1 - fp * fp) * 290;
+          }
           const p = Math.min(1, sup.timer / 1.65);
           const idx = Math.min(11, Math.floor(p * 12));
           fKey = `slam_${idx}`;
@@ -3585,7 +3596,9 @@ export class GameEngine {
         if (supAtlas && supAtlas.img && supAtlas.data) {
           const f = supAtlas.data.frames[`dive_${idx}`];
           if (f) {
-            const sc = 2.65 + fiery * 0.35;
+            const sc = style === 'trespernas_meteor'
+              ? (sup.attacker.config.scale || 2.3)
+              : (2.65 + fiery * 0.35);
             ctx.save();
             ctx.shadowColor = '#f97316';
             ctx.shadowBlur = 32 + fiery * 24;
