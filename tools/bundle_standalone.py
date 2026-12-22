@@ -99,6 +99,35 @@ def build():
             sub_j = json.load(f)
         embedded["subFx"] = {"json": sub_j, "png": b64_file(sub_png_path, "image/png")}
 
+    rps_json_path = os.path.join(ROOT, "assets", "fx", "rps_fx.json")
+    rps_png_path = os.path.join(ROOT, "assets", "fx", "rps_fx.png")
+    if os.path.isfile(rps_json_path) and os.path.isfile(rps_png_path):
+        with open(rps_json_path) as f:
+            rps_j = json.load(f)
+        embedded["rpsFx"] = {"json": rps_j, "png": b64_file(rps_png_path, "image/png")}
+
+    sky_path = os.path.join(ROOT, "assets", "supreme", "sky_bg.jpg")
+    if os.path.isfile(sky_path):
+        embedded["supremeSky"] = b64_file(sky_path, "image/jpeg")
+
+    embedded["supremeAtlases"] = {}
+    for sid in ["jobson", "ratmaster", "longneck", "superautista", "kadu"]:
+        sj = os.path.join(ROOT, "assets", "supreme", f"{sid}_supreme.json")
+        sp = os.path.join(ROOT, "assets", "supreme", f"{sid}_supreme.png")
+        if os.path.isfile(sj) and os.path.isfile(sp):
+            with open(sj) as f:
+                embedded["supremeAtlases"][sid] = {"json": json.load(f), "png": b64_file(sp, "image/png")}
+
+    chess_dest = os.path.join(ROOT, "assets", "supreme", "chess_destroyed.jpg")
+    if os.path.isfile(chess_dest):
+        embedded["stages"]["chess_destroyed"] = b64_file(chess_dest, "image/jpeg")
+
+    embedded["chessSeq"] = []
+    for i in range(12):
+        cp = os.path.join(ROOT, "assets", "supreme", f"chess_seq_{i:02d}.jpg")
+        if os.path.isfile(cp):
+            embedded["chessSeq"].append(b64_file(cp, "image/jpeg"))
+
     sfx_dir = os.path.join(ROOT, "assets", "sfx")
     embedded["sfx"] = {}
     for ext, mime in AUDIO_MIMES.items():

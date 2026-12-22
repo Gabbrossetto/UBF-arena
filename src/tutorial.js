@@ -1,5 +1,5 @@
 // Interactive Tutorial System with Ragdoll Dummy Instructor & Undertale-Style Typewriter Dialogue
-import { ROSTER, getFighterClass } from './roster.js?v=99';
+import { ROSTER, getFighterClass } from './roster.js?v=104';
 
 const STORAGE_KEY = 'kof_tutorial_done_v1';
 

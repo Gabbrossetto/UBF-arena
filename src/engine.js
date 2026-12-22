@@ -1,9 +1,18 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=99';
-import { getFighterClass } from './roster.js?v=99';
+import { Fighter } from './fighter.js?v=100';
+import { getFighterClass } from './roster.js?v=104';
 import { FighterAI } from './ai.js?v=99';
 import { STAGES, TRAINING_STAGE, drawStageBackground } from './stage.js?v=91';
 import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=99';
+
+const CHESS_DESTROYED_STAGE = {
+  id: 'chess_destroyed',
+  fighterId: 'superautista',
+  name: 'DOMÍNIO DO XEQUE-MATE',
+  shortName: 'Xadrez',
+  file: 'assets/supreme/chess_destroyed.jpg',
+  floorY: 476,
+};
 
 export class GameEngine {
   constructor(canvas, audio, assets, onMatchEnd, bgm = null) {
@@ -69,6 +78,13 @@ export class GameEngine {
     this.arcadeTotal = 0;
     this.isBossMatch = false;
     this.superClash = null;
+    this.supreme = null;
+    this._rpsCardRects = [];
+    this.stageBlueFlames = false;
+    this.stageCraters = [];
+    this.stageTrampleMarks = false;
+    this.bleedingFighters = new Set();
+    this._bleedAccum = { 1: 0, 2: 0 };
     this._queuedTouchClashTaps = 0;
     this._lastNotifiedSuperClash = false;
     this._clashGuestReleaseTimer = null;
@@ -109,6 +125,13 @@ export class GameEngine {
     this.particles = [];
     this.groundRemains = [];
     this.superClash = null;
+    this.supreme = null;
+    this._rpsCardRects = [];
+    this.stageBlueFlames = false;
+    this.stageCraters = [];
+    this.stageTrampleMarks = false;
+    this.bleedingFighters = new Set();
+    this._bleedAccum = { 1: 0, 2: 0 };
     this._queuedTouchClashTaps = 0;
     this._notifySuperClashState();
     this.spawnFloatingText(640, -140, 'POSIÇÕES RESETADAS', '#38bdf8');
@@ -181,13 +204,18 @@ export class GameEngine {
     this._netTick = 0;
     this._lastGuestInputStr = '';
     this._guestInputTimer = 0;
+    this.stageBlueFlames = false;
+    this.stageCraters = [];
+    this.stageTrampleMarks = false;
+    this.bleedingFighters = new Set();
+    this._bleedAccum = { 1: 0, 2: 0 };
     this._guestMatchEndSent = false;
 
     if (netRole === 'host') {
       const SYNC_SFX = new Set([
         'hitLight', 'hitHeavy', 'block', 'parry', 'whoosh', 'special', 'superFlash',
         'ko', 'visceralExplosion', 'win', 'roundStart', 'dash', 'jump',
-        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'riskCancel', 'armorClang', 'superClashFinish', 'electricShock', 'iceFreeze', 'iceShatter', 'subPoof',
+        'maxMode', 'guardCrush', 'guardCancel', 'clash', 'throwImpact', 'wallBounce', 'counterHit', 'riskCancel', 'armorClang', 'superClashFinish', 'electricShock', 'iceFreeze', 'iceShatter', 'subPoof', 'whistle', 'stampedeHoof',
       ]);
       this.audio = new Proxy(this._rawAudio, {
         get: (target, prop) => {
@@ -249,6 +277,8 @@ export class GameEngine {
       this._clashGuestReleaseTimer = null;
     }
     this.superClash = null;
+    this.supreme = null;
+    this._rpsCardRects = [];
     this._queuedTouchClashTaps = 0;
     this._notifySuperClashState();
   }
@@ -289,6 +319,10 @@ export class GameEngine {
     this.subSmokes = [];
     this.subDecoys = [];
     this.superClash = null;
+    this.supreme = null;
+    this._rpsCardRects = [];
+    this.stageBlueFlames = false;
+    this.stageCraters = [];
     this._queuedTouchClashTaps = 0;
     this._notifySuperClashState();
     this.counterFlash = 0;
@@ -727,7 +761,7 @@ export class GameEngine {
   }
 
   _notifySuperClashState() {
-    const active = Boolean(this.superClash);
+    const active = Boolean(this.superClash || this.supreme);
     if (active !== this._lastNotifiedSuperClash) {
       this._lastNotifiedSuperClash = active;
       if (this.onSuperClashChange) this.onSuperClashChange(active);
@@ -838,6 +872,12 @@ export class GameEngine {
       this.p1.animTime += vfxDt;
       this.p2.animTime += vfxDt;
       this._updateParticles(vfxDt);
+      return;
+    }
+
+    // Active SUPREMO cinematic & RPS minigame!
+    if (this.supreme) {
+      this._updateSupreme(dt);
       return;
     }
 
@@ -958,6 +998,9 @@ export class GameEngine {
 
     this.p1.update(simDt, in1, this.p2, this, canAct);
     this.p2.update(simDt, in2, this.p1, this, canAct);
+    if (this.bleedingFighters.size > 0) {
+      this._updateHeavyBleeding(simDt);
+    }
 
     // Body pushbox separation so fighters don't overlap awkwardly (skipped during Emergency Dodge Roll)
     if (this.p1.state !== 'ko' && this.p2.state !== 'ko' && this.p1.state !== 'roll' && this.p2.state !== 'roll') {
@@ -1320,6 +1363,1617 @@ export class GameEngine {
       this.spawnSparks(sc.cx, sc.cy, '#38bdf8', 10, false);
     } else {
       this.audio.whoosh();
+    }
+  }
+
+  _evalRpsWinner(a, b) {
+    if (a === b) return 0;
+    if ((a === 'rock' && b === 'scissors') || (a === 'paper' && b === 'rock') || (a === 'scissors' && b === 'paper')) {
+      return 1;
+    }
+    return 2;
+  }
+
+  selectSupremeRpsChoice(slot, choice) {
+    const sup = this.supreme;
+    if (!sup || sup.phase !== 'rps' || sup.rps.subphase !== 'choose') return false;
+    if (!['rock', 'paper', 'scissors'].includes(choice)) return false;
+    if (slot === 1 && !sup.rps.p1Choice) {
+      sup.rps.p1Choice = choice;
+      sup.rps.p1Pulse = 1;
+      this.audio.menuMove?.();
+      return true;
+    }
+    if (slot === 2 && !sup.rps.p2Choice) {
+      sup.rps.p2Choice = choice;
+      sup.rps.p2Pulse = 1;
+      this.audio.menuMove?.();
+      return true;
+    }
+    return false;
+  }
+
+  handleSupremePointer(cx, cy) {
+    const sup = this.supreme;
+    if (!sup || sup.phase !== 'rps' || sup.rps.subphase !== 'choose') return false;
+    const isCPU = Boolean(this.ai && this.netRole !== 'host' && (this.mode !== 'training' || this.dummyMode === 'cpu'));
+    const rects = this._rpsCardRects || [];
+    for (const r of rects) {
+      if (cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h) {
+        const slot = (isCPU || this.netRole) ? 1 : (sup.rps.p1Choice ? 2 : 1);
+        return this.selectSupremeRpsChoice(slot, r.choice);
+      }
+    }
+    return false;
+  }
+
+  startSupremeSequence(attacker, defender, move) {
+    if (this.supreme || this.superClash || this.phase !== 'fight') return;
+    this.superFlash = null;
+    this.hitStop = 0;
+    this.projectiles = [];
+    this.shake = 18;
+    attacker.vx = 0;
+    attacker.vy = 0;
+    defender.vx = 0;
+    defender.vy = 0;
+    attacker.currentMove = null;
+    attacker.currentMoveKey = null;
+    defender.currentMove = null;
+    defender.currentMoveKey = null;
+    this.audio.superFlash();
+    this.spawnSparks(attacker.x, attacker.y - 90, move.fxColor || '#38bdf8', 32, false);
+
+    const isCPU = Boolean(this.ai && this.netRole !== 'host' && (this.mode !== 'training' || this.dummyMode === 'cpu'));
+    this.supreme = {
+      phase: 'cutin', // cutin | rps | exec_arena | exec_sky | exec_finish
+      timer: 0,
+      attacker,
+      defender,
+      move,
+      appliedDamage: false,
+      slamTriggered: false,
+      peakTriggered: false,
+      rps: {
+        subphase: 'choose', // choose | reveal | done
+        timer: 0,
+        countdown: 2.4,
+        lastCountNum: 4,
+        round: 1,
+        p1Wins: 0,
+        p2Wins: 0,
+        p1Choice: null,
+        p2Choice: null,
+        lastWinner: 0, // 0=tie, 1=p1, 2=p2
+        p1Pulse: 0,
+        p2Pulse: 0,
+        cpuPickAt: isCPU ? (0.6 + Math.random() * 0.9) : 99,
+        prevP1: { light: true, heavy: true, kick: true },
+        prevP2: { light: true, heavy: true, kick: true },
+      },
+      exec: {
+        startX: attacker.x,
+        targetX: defender.x,
+      },
+    };
+    this._rpsCardRects = [];
+    this._notifySuperClashState();
+  }
+
+  _updateSupreme(dt) {
+    const sup = this.supreme;
+    if (!sup) return;
+    sup.timer += dt;
+    this._updateParticles(dt);
+
+    if (sup.phase === 'cutin') {
+      this.shake = Math.max(this.shake, 3.5);
+      if (sup.timer >= 1.35) {
+        sup.phase = 'rps';
+        sup.timer = 0;
+        sup.rps.subphase = 'choose';
+        sup.rps.countdown = 2.4;
+        sup.rps.lastCountNum = 4;
+        this.audio.clash?.();
+      }
+      return;
+    }
+
+    if (sup.phase === 'rps') {
+      const r = sup.rps;
+      r.p1Pulse = Math.max(0, r.p1Pulse - dt * 4.5);
+      r.p2Pulse = Math.max(0, r.p2Pulse - dt * 4.5);
+      const isCPU = Boolean(this.ai && this.netRole !== 'host' && (this.mode !== 'training' || this.dummyMode === 'cpu'));
+      const choices = ['rock', 'paper', 'scissors'];
+
+      if (r.subphase === 'choose') {
+        r.timer += dt;
+        r.countdown = Math.max(0, r.countdown - dt);
+        const countNum = Math.ceil(r.countdown / 0.8);
+        if (countNum >= 1 && countNum <= 3 && countNum < r.lastCountNum) {
+          r.lastCountNum = countNum;
+          this.audio.menuMove?.();
+        }
+
+        const in1 = this._readP1Input();
+        if (in1.light && !r.prevP1.light) this.selectSupremeRpsChoice(1, 'rock');
+        else if (in1.heavy && !r.prevP1.heavy) this.selectSupremeRpsChoice(1, 'paper');
+        else if (in1.kick && !r.prevP1.kick) this.selectSupremeRpsChoice(1, 'scissors');
+        r.prevP1 = { light: Boolean(in1.light), heavy: Boolean(in1.heavy), kick: Boolean(in1.kick) };
+
+        if (isCPU) {
+          if (!r.p2Choice && r.timer >= r.cpuPickAt) {
+            r.p2Choice = choices[Math.floor(Math.random() * 3)];
+            r.p2Pulse = 0.7;
+          }
+        } else {
+          const in2 = this.netRole === 'host' ? (this.remoteInput || {}) : this._readP2Input();
+          if (in2.light && !r.prevP2.light) this.selectSupremeRpsChoice(2, 'rock');
+          else if (in2.heavy && !r.prevP2.heavy) this.selectSupremeRpsChoice(2, 'paper');
+          else if (in2.kick && !r.prevP2.kick) this.selectSupremeRpsChoice(2, 'scissors');
+          r.prevP2 = { light: Boolean(in2.light), heavy: Boolean(in2.heavy), kick: Boolean(in2.kick) };
+        }
+
+        if ((r.p1Choice && r.p2Choice) || r.countdown <= 0) {
+          if (!r.p1Choice) r.p1Choice = choices[Math.floor(Math.random() * 3)];
+          if (!r.p2Choice) r.p2Choice = choices[Math.floor(Math.random() * 3)];
+          r.lastWinner = this._evalRpsWinner(r.p1Choice, r.p2Choice);
+          r.subphase = 'reveal';
+          r.timer = 0;
+          if (r.lastWinner === 1) {
+            r.p1Wins += 1;
+            r.p1Pulse = 1.2;
+            this.shake = Math.max(this.shake, 11);
+            this.audio.parry();
+            this.spawnSparks(this.width / 2, this.height / 2, '#fde047', 18, false);
+          } else if (r.lastWinner === 2) {
+            r.p2Wins += 1;
+            r.p2Pulse = 1.2;
+            this.shake = Math.max(this.shake, 11);
+            this.audio.hitHeavy();
+            this.spawnSparks(this.width / 2, this.height / 2, '#ef4444', 18, false);
+          } else {
+            this.audio.clash?.();
+          }
+        }
+      } else if (r.subphase === 'reveal') {
+        r.timer += dt;
+        if (r.timer >= 1.15) {
+          if (r.p1Wins >= 2 || r.p2Wins >= 2) {
+            r.subphase = 'done';
+            r.timer = 0;
+          } else {
+            r.round += 1;
+            r.subphase = 'choose';
+            r.timer = 0;
+            r.countdown = 2.4;
+            r.lastCountNum = 4;
+            r.p1Choice = null;
+            r.p2Choice = null;
+            r.cpuPickAt = isCPU ? (0.55 + Math.random() * 0.85) : 99;
+          }
+        }
+      } else if (r.subphase === 'done') {
+        r.timer += dt;
+        if (r.timer >= 0.65) {
+          const attackerWins = sup.attacker.slot === 1 ? r.p1Wins : r.p2Wins;
+          if (attackerWins >= 2) {
+            // Attacker WON! Start Jobson dunk sequence in arena
+            const att = sup.attacker;
+            const def = sup.defender;
+            const facing = def.x >= att.x ? 1 : -1;
+            att.facing = facing;
+            def.facing = -facing;
+            const startX = Math.max(110, Math.min(this.stageWidth - 110, def.x - facing * 135));
+            att.x = startX;
+            att.y = 0;
+            att.vx = 0;
+            att.vy = 0;
+            def.vx = 0;
+            def.vy = 0;
+            def.state = 'hit';
+            def.stateTimer = 3.5;
+            def.setAnim('hit', true);
+            sup.exec.startX = startX;
+            sup.exec.targetX = def.x;
+            sup.phase = 'exec_arena';
+            sup.timer = 0;
+            this.audio.superFlash();
+          } else {
+            // Attacker LOST! Takes a parry and loses all 3 bars (already spent)
+            const att = sup.attacker;
+            const def = sup.defender;
+            def.triggerParry(this);
+            att.state = 'hit';
+            att.stateTimer = 0.55;
+            att.vx = -att.facing * 420;
+            att.vy = -180;
+            att.setAnim('hit', true);
+            this.spawnFloatingText(att.x, att.y - 165, 'SUPREMO ANULADO!', '#ef4444');
+            this.supreme = null;
+            this._rpsCardRects = [];
+            this._notifySuperClashState();
+          }
+        }
+      }
+      return;
+    }
+
+    const style = sup.move.supremeStyle || 'jobson_menorah';
+
+    if (sup.phase === 'exec_arena') {
+      if (style === 'kadu_dentist') {
+        sup.beatFlags = sup.beatFlags || {};
+        const att = sup.attacker;
+        const def = sup.defender;
+        if (sup.timer >= 0.80 && !sup.beatFlags.pliersReady) {
+          sup.beatFlags.pliersReady = true;
+          this.shake = 8;
+          this.audio.special();
+          this.spawnSparks(att.x + att.facing * 42, -95, '#ef4444', 14, false);
+        }
+        if (sup.timer >= 1.70 && !sup.beatFlags.grip) {
+          sup.beatFlags.grip = true;
+          this.shake = 12;
+          this.audio.hitLight();
+          this.spawnHitSplashes(def.x, def.y - 105, -att.facing, 130);
+          this.spawnSparks(def.x, def.y - 105, '#fde047', 16, false);
+        }
+        if (sup.timer >= 2.15 && !sup.beatFlags.yank) {
+          sup.beatFlags.yank = true;
+          this.shake = 20;
+          this.audio.hitHeavy();
+          this.spawnHitSplashes(def.x, def.y - 110, -att.facing, 260);
+          for (let i = 0; i < 18; i++) {
+            const cols = ['#dc2626', '#b91c1c', '#ef4444', '#991b1b'];
+            this.particles.push({
+              x: def.x + (Math.random() - 0.5) * 18,
+              y: this.stage.floorY + def.y - 115 + (Math.random() - 0.5) * 14,
+              vx: -att.facing * (40 + Math.random() * 140) + (Math.random() - 0.5) * 80,
+              vy: -(60 + Math.random() * 160),
+              gravity: 680,
+              size: 3.2 + Math.random() * 3.8,
+              color: cols[i % cols.length],
+              isBloodDrip: true,
+              life: 0.55 + Math.random() * 0.35,
+              maxLife: 0.9,
+            });
+          }
+          this.spawnFloatingText(def.x, def.y - 170, 'DENTE ARRANCADO!', '#ef4444');
+        }
+        if (sup.timer >= 2.70) {
+          sup.phase = 'exec_sky';
+          sup.timer = 0;
+          sup.beatFlags = {};
+        }
+        return;
+      }
+
+      if (style === 'autista_chess') {
+        sup.beatFlags = sup.beatFlags || {};
+        if (sup.timer >= 0.65 && !sup.beatFlags.dropped) {
+          sup.beatFlags.dropped = true;
+          this.shake = 16;
+          this.audio.special();
+          const att = sup.attacker;
+          this.spawnSparks(att.x + att.facing * 36, -30, '#facc15', 30, false);
+          this.spawnSparks(att.x + att.facing * 36, -30, '#38bdf8', 22, true);
+          this.groundWaves.push({
+            x: att.x + att.facing * 36,
+            y: this.stage.floorY + 2,
+            r: 18,
+            maxR: 250,
+            color: '#facc15',
+            life: 0.45,
+            maxLife: 0.45,
+          });
+        }
+        if (sup.timer >= 1.45) {
+          sup.phase = 'exec_sky';
+          sup.timer = 0;
+          sup.beatFlags = {};
+          this.shake = 18;
+          this.audio.superFlash();
+        }
+        return;
+      }
+
+      if (style === 'longneck_stampede') {
+        sup.beatFlags = sup.beatFlags || {};
+        const att = sup.attacker;
+        const def = sup.defender;
+        if (sup.timer >= 0.55 && !sup.beatFlags.neckHit) {
+          sup.beatFlags.neckHit = true;
+          this.shake = 14;
+          this.audio.hitHeavy();
+          this.spawnSparks(def.x, def.y - 90, '#facc15', 24, false);
+          this.spawnSparks(def.x, def.y - 90, '#ffffff', 12, true);
+          this.spawnFloatingText(def.x, def.y - 165, 'ATORDOADO!', '#fde047');
+        }
+        if (sup.timer >= 1.22 && !sup.beatFlags.whistled) {
+          sup.beatFlags.whistled = true;
+          this.shake = 8;
+          this.audio.whistle?.();
+          this.groundWaves.push({
+            x: att.x,
+            y: this.stage.floorY + 2,
+            r: 14,
+            maxR: 185,
+            color: '#facc15',
+            life: 0.42,
+            maxLife: 0.42,
+          });
+        }
+        if (sup.timer >= 2.15) {
+          sup.phase = 'exec_sky'; // reused as full-map stampede on current arena
+          sup.timer = 0;
+          sup.beatFlags = {};
+          sup.hoofTimer = 0;
+          sup.dustTimer = 0;
+          this.stageTrampleMarks = true;
+          this.shake = 16;
+          this.audio.stampedeHoof?.();
+        }
+        return;
+      }
+
+      if (style === 'ratmaster_sky_drop') {
+        sup.beatFlags = sup.beatFlags || {};
+        const att = sup.attacker;
+        const def = sup.defender;
+        const beats = [
+          { k: 'b1', at: 0.35, heavy: false, shake: 8 },
+          { k: 'b2', at: 0.72, heavy: false, shake: 10 },
+          { k: 'b3', at: 1.08, heavy: true, shake: 14 },
+          { k: 'b4', at: 1.48, heavy: true, shake: 20 },
+        ];
+        for (const b of beats) {
+          if (sup.timer >= b.at && !sup.beatFlags[b.k]) {
+            sup.beatFlags[b.k] = true;
+            this.shake = Math.max(this.shake, b.shake);
+            if (b.heavy) this.audio.hitHeavy();
+            else this.audio.hitLight();
+            this.spawnSparks(def.x, def.y - 80, '#22d3ee', b.heavy ? 24 : 14, false);
+            this.spawnSparks(def.x, def.y - 80, '#ffffff', b.heavy ? 12 : 6, true);
+          }
+        }
+        // Uppercut launch sends defender soaring into the sky!
+        if (sup.timer >= 1.48) {
+          const lp = Math.min(1, (sup.timer - 1.48) / 0.37);
+          def.y = -lp * lp * 640;
+        }
+        if (sup.timer >= 1.85) {
+          sup.phase = 'exec_sky';
+          sup.timer = 0;
+          sup.beatFlags = {};
+          this.shake = 16;
+          this.audio.superFlash();
+        }
+        return;
+      }
+
+      if (sup.timer >= 0.95 && !sup.slamTriggered) {
+        sup.slamTriggered = true;
+        this.shake = 22;
+        this.audio.hitHeavy();
+        this.audio.electricShock?.();
+        const att = sup.attacker;
+        this.spawnSparks(att.x + att.facing * 30, -40, '#38bdf8', 36, false);
+        this.spawnSparks(att.x + att.facing * 30, -40, '#ffffff', 20, true);
+        this.groundWaves.push({
+          x: att.x,
+          y: this.stage.floorY + 2,
+          r: 20,
+          maxR: 260,
+          color: '#38bdf8',
+          life: 0.45,
+          maxLife: 0.45,
+        });
+      }
+      if (sup.timer >= 1.75) {
+        sup.phase = 'exec_sky';
+        sup.timer = 0;
+        this.shake = 18;
+        this.audio.electricShock?.();
+      }
+      return;
+    }
+
+    if (sup.phase === 'exec_sky') {
+      if (style === 'kadu_dentist') {
+        sup.beatFlags = sup.beatFlags || {};
+        const att = sup.attacker;
+        const def = sup.defender;
+        if (sup.timer >= 0.12 && !sup.beatFlags.boom) {
+          sup.beatFlags.boom = true;
+          this.shake = 26;
+          this.audio.superClashFinish?.();
+          this.audio.hitHeavy();
+          this.spawnSparks(def.x, def.y - 100, '#ef4444', 44, false);
+          this.spawnSparks(def.x, def.y - 100, '#fb923c', 26, false);
+          this.spawnSparks(def.x, def.y - 100, '#ffffff', 18, true);
+          this.groundWaves.push({
+            x: def.x,
+            y: this.stage.floorY + 2,
+            r: 20,
+            maxR: 280,
+            color: '#ef4444',
+            life: 0.48,
+            maxLife: 0.48,
+          });
+          this.spawnHitSplashes(def.x, def.y - 100, -att.facing, 300);
+          for (let i = 0; i < 24; i++) {
+            const cols = ['#dc2626', '#b91c1c', '#ef4444', '#991b1b'];
+            this.particles.push({
+              x: def.x + (Math.random() - 0.5) * 26,
+              y: this.stage.floorY + def.y - 110 + (Math.random() - 0.5) * 24,
+              vx: (Math.random() - 0.5) * 280,
+              vy: -(80 + Math.random() * 220),
+              gravity: 660,
+              size: 3.4 + Math.random() * 4.0,
+              color: cols[i % cols.length],
+              isBloodDrip: true,
+              life: 0.6 + Math.random() * 0.4,
+              maxLife: 1.0,
+            });
+          }
+        }
+        if (sup.timer >= 0.32 && !sup.appliedDamage) {
+          sup.appliedDamage = true;
+          const prevInv = def.invulnTimer;
+          const prevBack = def._holdingBack;
+          def.invulnTimer = 0;
+          def._holdingBack = false;
+          def.takeHit({
+            name: sup.move.name,
+            damage: sup.move.damage,
+            fixedDamage: sup.move.damage,
+            chip: 0,
+            knockback: 500,
+            launchY: -450,
+            hitstun: 0.78,
+            type: 'super',
+            fxColor: '#ef4444',
+          }, att, this);
+          def.invulnTimer = prevInv;
+          def._holdingBack = prevBack;
+          this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#ef4444');
+          // Purely cosmetic heavy blood-dripping effect on the victim for the rest of the match
+          this.bleedingFighters.add(`${def.slot}:${def.config.id}`);
+        }
+        if (sup.timer >= 1.15) {
+          sup.phase = 'exec_finish';
+          sup.timer = 0;
+        }
+        return;
+      }
+
+      if (style === 'autista_chess') {
+        sup.beatFlags = sup.beatFlags || {};
+        this.shake = Math.max(this.shake, sup.timer >= 2.40 ? 20 : 8);
+        const chessBeats = [
+          { k: 'c1', at: 0.45, shake: 11, sfx: 'hitLight' },
+          { k: 'c2', at: 0.95, shake: 14, sfx: 'hitHeavy' },
+          { k: 'c3', at: 1.45, shake: 16, sfx: 'hitHeavy' },
+          { k: 'c4', at: 1.95, shake: 19, sfx: 'electricShock' },
+          { k: 'c5', at: 2.45, shake: 22, sfx: 'hitHeavy' },
+          { k: 'c6', at: 2.75, shake: 24, sfx: 'superClashFinish' },
+        ];
+        for (const b of chessBeats) {
+          if (sup.timer >= b.at && !sup.beatFlags[b.k]) {
+            sup.beatFlags[b.k] = true;
+            this.shake = Math.max(this.shake, b.shake);
+            this.audio[b.sfx]?.();
+          }
+        }
+        if (sup.timer >= 3.10) {
+          // Permanently transform the arena into the destroyed chess dimension!
+          this.stage = CHESS_DESTROYED_STAGE;
+          this.stageBlueFlames = false;
+          this.stageCraters = [];
+          this.stageTrampleMarks = false;
+          if (!sup.appliedDamage) {
+            sup.appliedDamage = true;
+            const att = sup.attacker;
+            const def = sup.defender;
+            const prevInv = def.invulnTimer;
+            const prevBack = def._holdingBack;
+            def.invulnTimer = 0;
+            def._holdingBack = false;
+            def.takeHit({
+              name: sup.move.name,
+              damage: sup.move.damage,
+              fixedDamage: sup.move.damage,
+              chip: 0,
+              knockback: 520,
+              launchY: -460,
+              hitstun: 0.78,
+              type: 'super',
+              fxColor: '#facc15',
+              electricShock: true,
+            }, att, this);
+            def.invulnTimer = prevInv;
+            def._holdingBack = prevBack;
+            this.shake = 24;
+            this.spawnSparks(def.x, def.y - 90, '#facc15', 40, false);
+            this.spawnSparks(def.x, def.y - 90, '#38bdf8', 24, true);
+            this.spawnFloatingText(def.x, def.y - 175, `★ XEQUE-MATE! -${sup.move.damage} ★`, '#fde047');
+          }
+          sup.phase = 'exec_finish';
+          sup.timer = 0;
+        }
+        return;
+      }
+
+      if (style === 'longneck_stampede') {
+        sup.beatFlags = sup.beatFlags || {};
+        sup.hoofTimer = (sup.hoofTimer || 0) + dt;
+        sup.dustTimer = (sup.dustTimer || 0) + dt;
+        this.shake = Math.max(this.shake, 13 + 5 * Math.sin(this.time * 28));
+
+        if (sup.hoofTimer >= 0.13) {
+          sup.hoofTimer = 0;
+          this.audio.stampedeHoof?.();
+        }
+        if (sup.dustTimer >= 0.06) {
+          sup.dustTimer = 0;
+          const dx = this.camX + Math.random() * this.width;
+          this.spawnDust(dx, -Math.random() * 24, sup.attacker.facing);
+        }
+
+        const def = sup.defender;
+        const trampleBeats = [
+          { k: 't1', at: 0.55 },
+          { k: 't2', at: 0.95 },
+          { k: 't3', at: 1.35 },
+          { k: 't4', at: 1.75 },
+        ];
+        for (const b of trampleBeats) {
+          if (sup.timer >= b.at && !sup.beatFlags[b.k]) {
+            sup.beatFlags[b.k] = true;
+            this.shake = Math.max(this.shake, 18);
+            this.audio.hitHeavy();
+            this.spawnSparks(def.x, def.y - 70, '#facc15', 20, false);
+            this.spawnSparks(def.x, def.y - 70, '#fed7aa', 12, true);
+          }
+        }
+
+        if (sup.timer >= 2.35) {
+          if (!sup.appliedDamage) {
+            sup.appliedDamage = true;
+            const att = sup.attacker;
+            const prevInv = def.invulnTimer;
+            const prevBack = def._holdingBack;
+            def.invulnTimer = 0;
+            def._holdingBack = false;
+            def.takeHit({
+              name: sup.move.name,
+              damage: sup.move.damage,
+              fixedDamage: sup.move.damage,
+              chip: 0,
+              knockback: 500,
+              launchY: -440,
+              hitstun: 0.78,
+              type: 'super',
+              fxColor: '#facc15',
+            }, att, this);
+            def.invulnTimer = prevInv;
+            def._holdingBack = prevBack;
+            this.shake = 22;
+            this.audio.superClashFinish?.();
+            this.spawnSparks(def.x, def.y - 85, '#facc15', 36, false);
+            this.spawnSparks(def.x, def.y - 85, '#ffffff', 18, true);
+            this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#fde047');
+          }
+          sup.phase = 'exec_finish';
+          sup.timer = 0;
+        }
+        return;
+      }
+
+      if (style === 'ratmaster_sky_drop') {
+        sup.beatFlags = sup.beatFlags || {};
+        this.shake = Math.max(this.shake, sup.timer >= 1.50 ? 18 : 6);
+        const skyBeats = [
+          { k: 's1', at: 0.35, heavy: false },
+          { k: 's2', at: 0.85, heavy: false },
+          { k: 's3', at: 1.35, heavy: true },
+          { k: 's4', at: 1.65, heavy: true },
+        ];
+        for (const b of skyBeats) {
+          if (sup.timer >= b.at && !sup.beatFlags[b.k]) {
+            sup.beatFlags[b.k] = true;
+            this.shake = Math.max(this.shake, b.heavy ? 18 : 10);
+            if (b.heavy) this.audio.hitHeavy();
+            else this.audio.hitLight();
+          }
+        }
+        if (sup.timer >= 2.05) {
+          // Switch to a random playable stage (excluding current stage; sky_bg is never in STAGES!)
+          const candidates = STAGES.filter((s) => s.id !== this.stage.id);
+          const nextStage = candidates.length > 0
+            ? candidates[Math.floor(Math.random() * candidates.length)]
+            : STAGES[0];
+          this.stage = nextStage;
+          this.stageBlueFlames = false;
+          this.stageCraters = [];
+          this.stageTrampleMarks = false;
+          if (this.bgm && typeof this.bgm.playStage === 'function') {
+            this.bgm.playStage(nextStage.id);
+          }
+
+          const impactX = Math.max(220, Math.min(this.stageWidth - 220, this.stageWidth / 2));
+          const att = sup.attacker;
+          const def = sup.defender;
+          att.x = impactX;
+          att.y = 0;
+          att.vx = 0;
+          att.vy = 0;
+          def.x = impactX + att.facing * 64;
+          def.y = 0;
+          this.camX = Math.max(0, Math.min(this.stageWidth - this.width, impactX - this.width / 2));
+
+          // Spawn persistent ground crater at impact point!
+          this.stageCraters.push({ x: impactX, y: this.stage.floorY, r: 96, seed: Math.random() * 100 });
+          this.groundWaves.push({
+            x: impactX,
+            y: this.stage.floorY + 2,
+            r: 24,
+            maxR: 300,
+            color: '#22d3ee',
+            life: 0.55,
+            maxLife: 0.55,
+          });
+          this.audio.superClashFinish?.();
+          this.shake = 26;
+
+          if (!sup.appliedDamage) {
+            sup.appliedDamage = true;
+            const prevInv = def.invulnTimer;
+            const prevBack = def._holdingBack;
+            def.invulnTimer = 0;
+            def._holdingBack = false;
+            def.takeHit({
+              name: sup.move.name,
+              damage: sup.move.damage,
+              fixedDamage: sup.move.damage,
+              chip: 0,
+              knockback: 490,
+              launchY: -460,
+              hitstun: 0.78,
+              type: 'super',
+              fxColor: '#22d3ee',
+              electricShock: true,
+            }, att, this);
+            def.invulnTimer = prevInv;
+            def._holdingBack = prevBack;
+            this.spawnSparks(impactX, -60, '#22d3ee', 42, false);
+            this.spawnSparks(impactX, -60, '#ffffff', 22, true);
+            this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#22d3ee');
+          }
+          sup.phase = 'exec_finish';
+          sup.timer = 0;
+        }
+        return;
+      }
+
+      // Default: Jobson Menorah sky cutscene
+      this.shake = Math.max(this.shake, sup.timer >= 1.05 ? 16 : 6);
+      if (sup.timer >= 1.05 && !sup.peakTriggered) {
+        sup.peakTriggered = true;
+        this.shake = 24;
+        this.audio.superClashFinish?.();
+      }
+      if (sup.timer >= 1.70) {
+        // Apply unblockable Supreme damage on cut back to arena!
+        if (!sup.appliedDamage) {
+          sup.appliedDamage = true;
+          const att = sup.attacker;
+          const def = sup.defender;
+          const launchDir = def.x >= att.x ? 1 : -1;
+          att.facing = launchDir;
+          const prevInv = def.invulnTimer;
+          const prevBack = def._holdingBack;
+          def.invulnTimer = 0;
+          def._holdingBack = false;
+          def.takeHit({
+            name: sup.move.name,
+            damage: sup.move.damage,
+            fixedDamage: sup.move.damage,
+            chip: 0,
+            knockback: 520,
+            launchY: -460,
+            hitstun: 0.75,
+            type: 'super',
+            fxColor: '#38bdf8',
+            electricShock: true,
+          }, att, this);
+          def.invulnTimer = prevInv;
+          def._holdingBack = prevBack;
+          this.shake = 22;
+          this.spawnSparks(def.x, def.y - 90, '#38bdf8', 38, false);
+          this.spawnSparks(def.x, def.y - 90, '#ffffff', 20, true);
+          this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#38bdf8');
+          // Jobson's Menorah leaves the stage engulfed in blue flames!
+          this.stageBlueFlames = true;
+        }
+        sup.phase = 'exec_finish';
+        sup.timer = 0;
+      }
+      return;
+    }
+
+    if (sup.phase === 'exec_finish') {
+      const dur = style === 'ratmaster_sky_drop' ? 1.45 : style === 'longneck_stampede' ? 1.05 : style === 'kadu_dentist' ? 1.15 : style === 'autista_chess' ? 0.75 : 0.55;
+      if (sup.timer >= dur) {
+        const att = sup.attacker;
+        att.state = 'idle';
+        att.stateTimer = 0;
+        att.vx = 0;
+        att.vy = 0;
+        att.y = 0;
+        att.setAnim('idle', true);
+        this.supreme = null;
+        this._rpsCardRects = [];
+        this._notifySuperClashState();
+      }
+    }
+  }
+
+  _drawSupreme(ctx) {
+    const sup = this.supreme;
+    if (!sup) return;
+    const t = this.time;
+    const W = this.width;
+    const H = this.height;
+    const supAtlas = this.assets.supremeAtlases && this.assets.supremeAtlases[sup.attacker.config.id];
+    const rpsFx = this.assets.rpsFx;
+
+    // 1. Giant Center Animated Portrait Cut-in
+    if (sup.phase === 'cutin') {
+      const prog = Math.min(1, sup.timer / 1.35);
+      const easeIn = 1 - Math.pow(1 - Math.min(1, sup.timer / 0.22), 3);
+      ctx.save();
+      ctx.fillStyle = `rgba(6, 12, 28, ${0.82 * easeIn})`;
+      ctx.fillRect(0, 0, W, H);
+
+      // Speed rays
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2 + t * 3.5;
+        ctx.beginPath();
+        ctx.moveTo(W / 2 + Math.cos(ang) * 90, H / 2 + Math.sin(ang) * 90);
+        ctx.lineTo(W / 2 + Math.cos(ang) * 600, H / 2 + Math.sin(ang) * 600);
+        ctx.stroke();
+      }
+
+      if (supAtlas && supAtlas.img && supAtlas.data) {
+        const anim = supAtlas.data.animations.portrait;
+        const idx = Math.min(anim.frames.length - 1, Math.floor(Math.min(1, sup.timer / 1.2) * anim.frames.length));
+        const f = supAtlas.data.frames[anim.frames[idx]];
+        if (f) {
+          const drawH = H * 0.78;
+          const s = drawH / f.h;
+          const dw = f.w * s;
+          ctx.save();
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 32;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, W / 2 - dw / 2, H / 2 - drawH / 2 - 12, dw, drawH);
+          ctx.restore();
+        }
+      }
+
+      // Banners
+      ctx.textAlign = 'center';
+      ctx.font = 'italic 900 32px "Arial Black", Impact, sans-serif';
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = '#090d16';
+      ctx.strokeText('★ SUPREMO ★', W / 2, 54);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('★ SUPREMO ★', W / 2, 54);
+
+      ctx.font = 'italic 900 42px "Arial Black", Impact, sans-serif';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#090d16';
+      ctx.strokeText(sup.move.name, W / 2, H - 36);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(sup.move.name, W / 2, H - 36);
+
+      if (prog > 0.9) {
+        ctx.fillStyle = `rgba(255,255,255,${(prog - 0.9) * 8})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 2. Best-of-3 Rock-Paper-Scissors Minigame (SuperClash visual language)
+    if (sup.phase === 'rps') {
+      const r = sup.rps;
+      const fxImg = rpsFx && rpsFx.img;
+      const fxF = rpsFx && rpsFx.data && rpsFx.data.frames;
+
+      ctx.save();
+      const bgGrad = ctx.createRadialGradient(W / 2, H * 0.48, 70, W / 2, H * 0.48, W * 0.65);
+      bgGrad.addColorStop(0, 'rgba(10, 22, 46, 0.36)');
+      bgGrad.addColorStop(1, 'rgba(4, 6, 14, 0.86)');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Side portraits (P1 left, P2 right)
+      const drawSidePortrait = (fighter, isLeft, wins, pulse) => {
+        const img = this.assets.portraits[fighter.config.id];
+        const pw = 176;
+        const ph = 204;
+        const px = isLeft ? 20 : W - 20 - pw;
+        const py = 128 - pulse * 8;
+        const slant = isLeft ? 12 : -12;
+        const accent = fighter.config.accent || (isLeft ? '#38bdf8' : '#ef4444');
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(px + Math.max(0, slant), py);
+        ctx.lineTo(px + pw + Math.min(0, slant), py);
+        ctx.lineTo(px + pw - Math.max(0, slant), py + ph);
+        ctx.lineTo(px - Math.min(0, slant), py + ph);
+        ctx.closePath();
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(px - 20, py, pw + 40, ph);
+        if (img && img.width && img.height) {
+          ctx.imageSmoothingEnabled = false;
+          const ia = img.width / img.height;
+          const ba = pw / ph;
+          let sx = 0, sy = 0, sw = img.width, sh = img.height;
+          if (ia > ba) { sw = img.height * ba; sx = (img.width - sw) / 2; }
+          else { sh = img.width / ba; sy = Math.max(0, (img.height - sh) * 0.12); }
+          if (!isLeft) {
+            ctx.translate(px + pw, py);
+            ctx.scale(-1, 1);
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, pw, ph);
+          } else {
+            ctx.drawImage(img, sx, sy, sw, sh, px, py, pw, ph);
+          }
+        }
+        ctx.restore();
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Nameplate
+        ctx.textAlign = 'center';
+        ctx.font = 'italic 900 15px "Arial Black", sans-serif';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#090d16';
+        ctx.strokeText(fighter.config.name, px + pw / 2, py + ph + 22);
+        ctx.fillStyle = accent;
+        ctx.fillText(fighter.config.name, px + pw / 2, py + ph + 22);
+
+        // Star score orbs (best of 3 -> 2 orbs to win)
+        for (let i = 0; i < 2; i++) {
+          const ox = px + pw / 2 + (i - 0.5) * 46;
+          const oy = py - 24;
+          const won = i < wins;
+          const oframe = fxF && (won ? fxF.orb_win_glow : fxF.orb_empty);
+          if (fxImg && oframe) {
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(fxImg, oframe.x, oframe.y, oframe.w, oframe.h, ox - 20, oy - 20, 40, 40);
+          } else {
+            ctx.fillStyle = won ? '#facc15' : '#334155';
+            ctx.beginPath();
+            ctx.arc(ox, oy, 14, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      };
+
+      drawSidePortrait(this.p1, true, r.p1Wins, r.p1Pulse);
+      drawSidePortrait(this.p2, false, r.p2Wins, r.p2Pulse);
+
+      // Top title & round indicator
+      ctx.textAlign = 'center';
+      ctx.font = 'italic 900 28px "Arial Black", Impact, sans-serif';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#090d16';
+      ctx.strokeText(`SUPREMO: JO-KEN-PÔ · ROUND ${r.round}`, W / 2, 48);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(`SUPREMO: JO-KEN-PÔ · ROUND ${r.round}`, W / 2, 48);
+
+      ctx.font = 'bold 14px monospace';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText('Melhor de 3 (primeiro a 2 estrelas)', W / 2, 74);
+
+      if (r.subphase === 'choose') {
+        // Countdown number (3, 2, 1)
+        const countNum = Math.max(1, Math.min(3, Math.ceil(r.countdown / 0.8)));
+        const cf = fxF && fxF[`count_${countNum}`];
+        if (fxImg && cf) {
+          const pulseS = 0.72 + 0.14 * Math.sin(t * 16);
+          const dw = cf.w * pulseS;
+          const dh = cf.h * pulseS;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(fxImg, cf.x, cf.y, cf.w, cf.h, W / 2 - dw / 2, 108 - (dh - 100) / 2, dw, dh);
+        }
+
+        // 3 selectable cards
+        const items = [
+          { choice: 'rock', key: 'J', key2: '1', label: 'PEDRA', frameKey: 'card_rock', glowKey: 'rock_glow' },
+          { choice: 'paper', key: 'K', key2: '2', label: 'PAPEL', frameKey: 'card_paper', glowKey: 'paper_glow' },
+          { choice: 'scissors', key: 'L', key2: '3', label: 'TESOURA', frameKey: 'card_scissors', glowKey: 'scissors_glow' },
+        ];
+        const cardW = 148;
+        const cardH = 140;
+        const gap = 34;
+        const startX = W / 2 - (cardW * 3 + gap * 2) / 2;
+        const cardY = 278;
+        this._rpsCardRects = [];
+
+        items.forEach((it, idx) => {
+          const cx = startX + idx * (cardW + gap);
+          const selected = r.p1Choice === it.choice;
+          this._rpsCardRects.push({ x: cx, y: cardY, w: cardW, h: cardH, choice: it.choice });
+          ctx.save();
+          if (selected) {
+            ctx.shadowColor = '#facc15';
+            ctx.shadowBlur = 22;
+          }
+          const f = fxF && fxF[it.frameKey];
+          if (fxImg && f) {
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(fxImg, f.x, f.y, f.w, f.h, cx, cardY - (selected ? 8 : 0), cardW, cardH);
+          } else {
+            ctx.fillStyle = selected ? '#1d4ed8' : '#0f172a';
+            ctx.fillRect(cx, cardY, cardW, cardH);
+          }
+          ctx.textAlign = 'center';
+          ctx.font = 'italic 900 15px "Arial Black", sans-serif';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#090d16';
+          ctx.strokeText(`[${it.key}] ${it.label}`, cx + cardW / 2, cardY + cardH + 22);
+          ctx.fillStyle = selected ? '#fde047' : '#f8fafc';
+          ctx.fillText(`[${it.key}] ${it.label}`, cx + cardW / 2, cardY + cardH + 22);
+          ctx.restore();
+        });
+
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 14px monospace';
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(
+          r.p1Choice ? 'P1 PRONTO! Aguardando oponente...' : 'Clique numa carta ou aperte J (Pedra) · K (Papel) · L (Tesoura)',
+          W / 2,
+          H - 34
+        );
+      } else {
+        // Reveal & Done: show clashing horizontal hands
+        this._rpsCardRects = [];
+        const h1 = fxF && fxF[`hand_${r.p1Choice}`];
+        const h2 = fxF && fxF[`hand_${r.p2Choice}`];
+        if (fxImg && h1) {
+          ctx.save();
+          ctx.translate(W / 2 - 120, 270);
+          ctx.scale(-1, 1);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(fxImg, h1.x, h1.y, h1.w, h1.h, -h1.w / 2, -h1.h / 2, h1.w, h1.h);
+          ctx.restore();
+        }
+        if (fxImg && h2) {
+          ctx.save();
+          ctx.translate(W / 2 + 120, 270);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(fxImg, h2.x, h2.y, h2.w, h2.h, -h2.w / 2, -h2.h / 2, h2.w, h2.h);
+          ctx.restore();
+        }
+
+        const msg = r.lastWinner === 0
+          ? 'EMPATE! DE NOVO!'
+          : r.lastWinner === 1
+            ? `${this.p1.config.name} VENCEU!`
+            : `${this.p2.config.name} VENCEU!`;
+        const col = r.lastWinner === 0 ? '#e2e8f0' : (r.lastWinner === 1 ? '#38bdf8' : '#ef4444');
+        ctx.textAlign = 'center';
+        ctx.font = 'italic 900 36px "Arial Black", Impact, sans-serif';
+        ctx.lineWidth = 7;
+        ctx.strokeStyle = '#090d16';
+        ctx.strokeText(msg, W / 2, 412);
+        ctx.fillStyle = col;
+        ctx.fillText(msg, W / 2, 412);
+
+        if (r.subphase === 'done') {
+          const attWon = (sup.attacker.slot === 1 ? r.p1Wins : r.p2Wins) >= 2;
+          ctx.font = 'italic 900 24px "Arial Black", sans-serif';
+          ctx.strokeText(attWon ? '★ SUPREMO LIBERADO! ★' : '✖ SUPREMO ANULADO (PARRY)!', W / 2, 456);
+          ctx.fillStyle = attWon ? '#fde047' : '#ef4444';
+          ctx.fillText(attWon ? '★ SUPREMO LIBERADO! ★' : '✖ SUPREMO ANULADO (PARRY)!', W / 2, 456);
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 3. Exec in Arena & Exec Finish
+    if (sup.phase === 'exec_arena' || sup.phase === 'exec_finish') {
+      if (!supAtlas || !supAtlas.img || !supAtlas.data) return;
+      const style = sup.move.supremeStyle || 'jobson_menorah';
+      const att = sup.attacker;
+      const sc = att.config.scale || 2.35;
+      let fKey = null;
+      let drawX = att.x - this.camX;
+      let drawY = this.stage.floorY;
+
+      if (style === 'kadu_dentist') {
+        const targetPosX = sup.exec.targetX - att.facing * 68;
+        if (sup.phase === 'exec_arena') {
+          const stepP = Math.min(1, sup.timer / 0.45);
+          drawX = (sup.exec.startX + (targetPosX - sup.exec.startX) * stepP) - this.camX;
+          if (sup.timer < 1.30) {
+            const p = Math.min(1, sup.timer / 1.30);
+            const idx = Math.min(11, Math.floor(p * 12));
+            fKey = `summon_${idx}`;
+          } else {
+            const p = Math.min(1, (sup.timer - 1.30) / 1.40);
+            const idx = Math.min(11, Math.floor(p * 12));
+            fKey = `extract_${idx}`;
+          }
+        } else {
+          drawX = targetPosX - this.camX;
+          const p = Math.min(1, sup.timer / 1.15);
+          const idx = 6 + Math.min(5, Math.floor(p * 6));
+          fKey = `explode_${idx}`;
+        }
+      } else if (style === 'autista_chess') {
+        if (sup.phase === 'exec_arena') {
+          const p = Math.min(1, sup.timer / 1.45);
+          const idx = Math.min(7, Math.floor(p * 8));
+          fKey = `throw_${idx}`;
+        } else {
+          const p = Math.min(1, sup.timer / 0.75);
+          const idx = 8 + Math.min(3, Math.floor(p * 4));
+          fKey = `throw_${idx}`;
+        }
+      } else if (style === 'longneck_stampede') {
+        if (sup.phase === 'exec_arena') {
+          if (sup.timer < 1.20) {
+            const p = Math.min(1, sup.timer / 1.20);
+            const idx = Math.min(11, Math.floor(p * 12));
+            fKey = `neck_${idx}`;
+          } else {
+            const p = Math.min(1, (sup.timer - 1.20) / 0.95);
+            const idx = Math.min(5, Math.floor(p * 6));
+            fKey = `whistle_${idx}`;
+          }
+        } else {
+          const p = Math.min(1, sup.timer / 1.05);
+          const idx = Math.min(5, Math.floor(p * 6));
+          fKey = `pose_${idx}`;
+        }
+      } else if (style === 'ratmaster_sky_drop') {
+        if (sup.phase === 'exec_arena') {
+          const p = Math.min(1, sup.timer / 1.85);
+          const idx = Math.min(17, Math.floor(p * 18));
+          fKey = `combo_${idx}`;
+          if (idx >= 2 && idx <= 5) {
+            const rp = (idx - 2) / 3;
+            drawX = (sup.exec.startX + (sup.exec.targetX - att.facing * 52 - sup.exec.startX) * rp) - this.camX;
+          } else if (idx > 5) {
+            drawX = (sup.exec.targetX - att.facing * 52) - this.camX;
+          }
+        } else {
+          const p = Math.min(1, sup.timer / 1.45);
+          const idx = Math.min(7, Math.floor(p * 8));
+          fKey = `land_${idx}`;
+        }
+      } else if (sup.phase === 'exec_arena') {
+        if (sup.timer < 0.95) {
+          const p = sup.timer / 0.95;
+          const idx = Math.min(11, Math.floor(p * 12));
+          fKey = `dunk_${idx}`;
+          if (idx >= 6) {
+            const jp = (idx - 6) / 5;
+            drawY -= Math.sin(jp * Math.PI) * 145;
+            drawX = (sup.exec.startX + (sup.exec.targetX - att.facing * 45 - sup.exec.startX) * jp) - this.camX;
+          }
+        } else {
+          const p = Math.min(1, (sup.timer - 0.95) / 0.80);
+          const idx = Math.min(5, Math.floor(p * 6));
+          fKey = `slam_${idx}`;
+        }
+      } else {
+        const p = Math.min(1, sup.timer / 0.55);
+        const idx = 6 + Math.min(5, Math.floor(p * 6));
+        fKey = `slam_${idx}`;
+      }
+
+      const f = supAtlas.data.frames[fKey];
+      if (f) {
+        ctx.save();
+        if (sup.phase === 'exec_arena') {
+          ctx.fillStyle = 'rgba(4, 10, 26, 0.35)';
+          ctx.fillRect(0, 0, W, H);
+        }
+        ctx.translate(drawX, drawY);
+        ctx.scale(att.facing, 1);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          supAtlas.img,
+          f.x, f.y, f.w, f.h,
+          -(f.ax ?? f.w / 2) * sc,
+          -(f.ay ?? f.h) * sc,
+          f.w * sc,
+          f.h * sc
+        );
+        ctx.restore();
+      }
+
+      // Draw spinning golden dizzy stars over stunned defender after Secão's neck whip
+      if (style === 'longneck_stampede' && sup.phase === 'exec_arena' && sup.timer >= 0.55) {
+        const def = sup.defender;
+        const dx = def.x - this.camX;
+        const dy = this.stage.floorY + def.y - 168;
+        ctx.save();
+        for (let i = 0; i < 4; i++) {
+          const ang = t * 8 + (i / 4) * Math.PI * 2;
+          const sx = dx + Math.cos(ang) * 26;
+          const sy = dy + Math.sin(ang) * 8;
+          ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#fef9c3';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      return;
+    }
+
+    // 4. Sky Arena Cutscene (Jobson Menorah OR Danilo Aerial Combo & Meteor Dive) OR Secão Full-Map Stampede
+    if (sup.phase === 'exec_sky') {
+      const style = sup.move.supremeStyle || 'jobson_menorah';
+      if (style === 'kadu_dentist') {
+        const att = sup.attacker;
+        const sc = att.config.scale || 2.25;
+        // Brief crimson explosion flash overlay around the detonation peak
+        if (sup.timer >= 0.12 && sup.timer <= 0.44) {
+          const fp = (sup.timer - 0.12) / 0.32;
+          ctx.save();
+          ctx.fillStyle = `rgba(239, 68, 68, ${(1 - fp) * 0.48})`;
+          ctx.fillRect(0, 0, W, H);
+          ctx.restore();
+        }
+        if (supAtlas && supAtlas.img && supAtlas.data) {
+          const p = Math.min(1, sup.timer / 1.15);
+          const idx = Math.min(5, Math.floor(p * 6));
+          const f = supAtlas.data.frames[`explode_${idx}`];
+          if (f) {
+            const drawX = (sup.exec.targetX - att.facing * 68) - this.camX;
+            const drawY = this.stage.floorY;
+            ctx.save();
+            ctx.translate(drawX, drawY);
+            ctx.scale(att.facing, 1);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(
+              supAtlas.img,
+              f.x, f.y, f.w, f.h,
+              -(f.ax ?? f.w / 2) * sc,
+              -(f.ay ?? f.h) * sc,
+              f.w * sc,
+              f.h * sc
+            );
+            ctx.restore();
+          }
+        }
+        return;
+      }
+      if (style === 'autista_chess') {
+        const seq = this.assets.chessSeq || [];
+        ctx.save();
+        if (seq.length > 0) {
+          const p = Math.min(0.9999, sup.timer / 3.10);
+          const pos = p * (seq.length - 1);
+          const i0 = Math.floor(pos);
+          const i1 = Math.min(seq.length - 1, i0 + 1);
+          const frac = pos - i0;
+          const zoom = 1.0 + 0.045 * Math.sin(p * Math.PI);
+          const drawChessBg = (img, alpha) => {
+            if (!img || !img.width) return;
+            const dw = W * zoom;
+            const dh = H * zoom;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+            ctx.restore();
+          };
+          drawChessBg(seq[i0], 1);
+          if (i1 !== i0 && frac > 0.02) {
+            drawChessBg(seq[i1], frac);
+          }
+        } else {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        // Battered defender shaking/spinning in the center of the chessboard!
+        const def = sup.defender;
+        const defSp = this.assets.sprites[def.config.id];
+        if (defSp && defSp.img && defSp.data) {
+          const hitAnim = defSp.data.animations.hit || defSp.data.animations.idle;
+          const df = defSp.data.frames[hitAnim.frames[0]];
+          if (df) {
+            const dsc = (def.config.scale || 2.25) * 1.18;
+            const sx = Math.sin(t * 46) * (sup.timer >= 2.2 ? 18 : 10);
+            const sy = Math.cos(t * 38) * 10 - (sup.timer >= 2.4 ? 22 : 0);
+            ctx.save();
+            ctx.translate(W / 2 + sx, H * 0.56 + sy);
+            ctx.rotate(Math.sin(t * 16) * 0.25);
+            ctx.shadowColor = sup.timer >= 2.4 ? '#fde047' : '#38bdf8';
+            ctx.shadowBlur = 24;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(defSp.img, df.x, df.y, df.w, df.h, (-df.w * dsc) / 2, (-df.h * dsc) / 2, df.w * dsc, df.h * dsc);
+            ctx.restore();
+          }
+        }
+
+        // Concentric golden/cyan shockwave rings on impact
+        const ringR = 60 + ((t * 420) % 340);
+        ctx.strokeStyle = `rgba(250, 204, 21, ${Math.max(0, 1 - ringR / 400) * 0.65})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(W / 2, H * 0.56, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Climax XEQUE-MATE! flash
+        if (sup.timer >= 2.45) {
+          ctx.textAlign = 'center';
+          ctx.font = 'italic 900 46px "Arial Black", Impact, sans-serif';
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = '#090d16';
+          ctx.strokeText('★ XEQUE-MATE! ★', W / 2, 92);
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('★ XEQUE-MATE! ★', W / 2, 92);
+        }
+        if (sup.timer > 2.82) {
+          ctx.fillStyle = `rgba(254, 249, 195, ${((sup.timer - 2.82) / 0.28) * 0.92})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (style === 'longneck_stampede') {
+        const att = sup.attacker;
+        const sc = att.config.scale || 2.25;
+        ctx.save();
+        // Dusty golden-brown stampede haze across the floor
+        const haze = ctx.createLinearGradient(0, H - 220, 0, H);
+        haze.addColorStop(0, 'rgba(180, 130, 70, 0)');
+        haze.addColorStop(0.55, 'rgba(180, 130, 70, 0.28)');
+        haze.addColorStop(1, 'rgba(120, 80, 40, 0.52)');
+        ctx.fillStyle = haze;
+        ctx.fillRect(0, H - 220, W, 220);
+
+        if (supAtlas && supAtlas.img && supAtlas.data) {
+          // Secão cheering/pointing behind the herd
+          const chAnim = supAtlas.data.animations.charge;
+          const chIdx = Math.floor(t * (chAnim.fps || 8)) % chAnim.frames.length;
+          const cf = supAtlas.data.frames[chAnim.frames[chIdx]];
+          if (cf) {
+            ctx.save();
+            ctx.translate(att.x - this.camX, this.stage.floorY);
+            ctx.scale(att.facing, 1);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(supAtlas.img, cf.x, cf.y, cf.w, cf.h, -(cf.ax ?? cf.w / 2) * sc, -(cf.ay ?? cf.h) * sc, cf.w * sc, cf.h * sc);
+            ctx.restore();
+          }
+
+          // 3 staggered waves of galloping bulls & horses crossing the entire map!
+          const herdAnim = supAtlas.data.animations.herd;
+          const dir = att.facing;
+          const lanes = [
+            { yOff: -12, scale: 1.42, speed: 680, offset: 0 },
+            { yOff: 10,  scale: 1.68, speed: 790, offset: -310 },
+            { yOff: 28,  scale: 1.92, speed: 910, offset: -620 },
+          ];
+          const progress = sup.timer / 2.35;
+          for (let li = 0; li < lanes.length; li++) {
+            const lane = lanes[li];
+            const hIdx = Math.floor(t * (herdAnim.fps || 15) + li * 3) % herdAnim.frames.length;
+            const hf = supAtlas.data.frames[herdAnim.frames[hIdx]];
+            if (!hf) continue;
+            for (let copy = 0; copy < 2; copy++) {
+              const travel = sup.timer * lane.speed + lane.offset - copy * 420;
+              const hx = dir === 1 ? (-260 + travel) : (W + 260 - travel);
+              if (hx < -380 || hx > W + 380) continue;
+              const hy = this.stage.floorY + lane.yOff;
+              const dw = hf.w * lane.scale;
+              const dh = hf.h * lane.scale;
+              ctx.save();
+              ctx.translate(hx, hy);
+              ctx.scale(dir, 1);
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(supAtlas.img, hf.x, hf.y, hf.w, hf.h, -dw / 2, -dh, dw, dh);
+              ctx.restore();
+            }
+          }
+
+          // Dense billowing trampling dust clouds across the entire bottom
+          for (let i = 0; i < 18; i++) {
+            const cx = ((i * 78 + (dir * t * 380)) % (W + 200) + (W + 200)) % (W + 200) - 100;
+            const cy = this.stage.floorY - 12 - (i % 3) * 26 + Math.sin(t * 11 + i) * 10;
+            const cr = 36 + (i % 4) * 14 + Math.sin(t * 9 + i) * 6;
+            ctx.fillStyle = `rgba(214, 186, 148, ${0.34 + 0.14 * Math.sin(progress * Math.PI)})`;
+            ctx.beginPath();
+            ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+        return;
+      }
+
+      const sky = this.assets.supremeSky;
+      ctx.save();
+      if (sky && sky.width && sky.height) {
+        const panY = style === 'ratmaster_sky_drop'
+          ? Math.min(40, sup.timer * 18)
+          : Math.min(35, sup.timer * 20);
+        ctx.drawImage(sky, 0, -panY, W, H + 40);
+      } else {
+        const sg = ctx.createLinearGradient(0, 0, 0, H);
+        sg.addColorStop(0, '#0c4a6e');
+        sg.addColorStop(1, '#38bdf8');
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      if (style === 'ratmaster_sky_drop') {
+        // Dynamic cyan speed lines across the clouds
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 14; i++) {
+          const sx = ((i * 89 + t * 420) % (W + 120)) - 60;
+          const sy = (i * 47) % H;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx - 55, sy + 75);
+          ctx.stroke();
+        }
+
+        if (supAtlas && supAtlas.img && supAtlas.data) {
+          const p = Math.min(1, sup.timer / 2.05);
+          const idx = Math.min(9, Math.floor(p * 10));
+          const f = supAtlas.data.frames[`sky_${idx}`];
+          const diveP = idx >= 8 ? (sup.timer - 1.64) / 0.41 : 0;
+          const ax = W * 0.42 + (idx >= 8 ? diveP * 110 : Math.sin(t * 9) * 28);
+          const ay = H * 0.46 + (idx >= 8 ? diveP * 240 : Math.cos(t * 8) * 18);
+          const dx = ax + (idx >= 8 ? 56 : 115 + Math.sin(t * 14) * 22);
+          const dy = ay + (idx >= 8 ? 56 : -10 + Math.cos(t * 12) * 18);
+
+          // Draw enemy being juggled in the clouds
+          const def = sup.defender;
+          const defSp = this.assets.sprites[def.config.id];
+          if (defSp && defSp.img && defSp.data) {
+            const hitAnim = defSp.data.animations.hit || defSp.data.animations.idle;
+            const df = defSp.data.frames[hitAnim.frames[0]];
+            if (df) {
+              const dsc = (def.config.scale || 2.25) * 1.15;
+              ctx.save();
+              ctx.translate(dx, dy);
+              ctx.rotate(idx >= 8 ? 1.1 : -0.35 + Math.sin(t * 18) * 0.25);
+              ctx.scale(-1, 1);
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(defSp.img, df.x, df.y, df.w, df.h, (-df.w * dsc) / 2, (-df.h * dsc) / 2, df.w * dsc, df.h * dsc);
+              ctx.restore();
+            }
+          }
+
+          // Draw Danilo aerial combo / meteor dive frame
+          if (f) {
+            const sc = 2.7;
+            ctx.save();
+            ctx.shadowColor = '#22d3ee';
+            ctx.shadowBlur = idx >= 8 ? 36 : 20;
+            ctx.translate(ax, ay);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, -(f.ax ?? f.w / 2) * sc, -(f.ay ?? f.h / 2) * sc, f.w * sc, f.h * sc);
+            ctx.restore();
+          }
+        }
+
+        if (sup.timer > 1.85) {
+          ctx.fillStyle = `rgba(224, 242, 254, ${((sup.timer - 1.85) / 0.20) * 0.9})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+        ctx.restore();
+        return;
+      }
+
+      // Rising blue energy column from bottom center (Jobson Menorah)
+      const colW = 140 + Math.sin(t * 26) * 20 + (sup.timer >= 1.05 ? 70 : 0);
+      const colGrad = ctx.createLinearGradient(W / 2 - colW / 2, 0, W / 2 + colW / 2, 0);
+      colGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      colGrad.addColorStop(0.5, 'rgba(224, 242, 254, 0.85)');
+      colGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = colGrad;
+      ctx.fillRect(W / 2 - colW / 2, 0, colW, H);
+
+      if (supAtlas && supAtlas.img && supAtlas.data) {
+        if (sup.timer < 1.05) {
+          const anim = supAtlas.data.animations.menorah;
+          const idx = Math.min(anim.frames.length - 1, Math.floor((sup.timer / 1.05) * anim.frames.length));
+          const f = supAtlas.data.frames[anim.frames[idx]];
+          if (f) {
+            const s = 1.25;
+            const dw = f.w * s;
+            const dh = f.h * s;
+            ctx.save();
+            ctx.shadowColor = '#38bdf8';
+            ctx.shadowBlur = 35;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, W / 2 - dw / 2, H - dh - 40, dw, dh);
+            ctx.restore();
+          }
+        } else {
+          const f = supAtlas.data.frames.menorah_peak;
+          const bp = Math.min(1, (sup.timer - 1.05) / 0.65);
+          if (f) {
+            const s = 1.08 + bp * 0.25;
+            const dw = f.w * s;
+            const dh = f.h * s;
+            ctx.save();
+            ctx.shadowColor = '#ffffff';
+            ctx.shadowBlur = 45;
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, W / 2 - dw / 2, H / 2 - dh / 2 + 20, dw, dh);
+            ctx.restore();
+          }
+          if (bp > 0.55) {
+            ctx.fillStyle = `rgba(224, 242, 254, ${(bp - 0.55) / 0.45 * 0.9})`;
+            ctx.fillRect(0, 0, W, H);
+          }
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawStageBlueFlames(ctx) {
+    const t = this.time;
+    const W = this.width;
+    const H = this.height;
+    ctx.save();
+    // Subtle glowing blue heat haze along bottom of the arena
+    const haze = ctx.createLinearGradient(0, H - 180, 0, H);
+    haze.addColorStop(0, 'rgba(14, 165, 233, 0)');
+    haze.addColorStop(0.65, 'rgba(14, 165, 233, 0.22)');
+    haze.addColorStop(1, 'rgba(3, 105, 161, 0.42)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, H - 180, W, 180);
+
+    // Animated blue flame tongues licking up from the floor edge
+    const count = 24;
+    for (let i = 0; i < count; i++) {
+      const fx = (i / (count - 1)) * W;
+      const fh = 52 + 34 * Math.sin(t * 7.5 + i * 1.37) + 18 * Math.cos(t * 11.2 + i * 2.1);
+      const fw = 36 + 10 * Math.sin(t * 6.1 + i * 0.9);
+      const fg = ctx.createLinearGradient(fx, H, fx, H - fh);
+      fg.addColorStop(0, 'rgba(224, 242, 254, 0.65)');
+      fg.addColorStop(0.35, 'rgba(56, 189, 248, 0.55)');
+      fg.addColorStop(1, 'rgba(29, 78, 216, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.moveTo(fx - fw * 0.6, H + 8);
+      ctx.quadraticCurveTo(fx + Math.sin(t * 9 + i) * 14, H - fh * 0.6, fx, H - fh);
+      ctx.quadraticCurveTo(fx - Math.cos(t * 8 + i) * 14, H - fh * 0.5, fx + fw * 0.6, H + 8);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Rising blue ember sparks
+    ctx.fillStyle = '#bae6fd';
+    for (let i = 0; i < 20; i++) {
+      const ex = ((i * 73 + Math.sin(t * 1.8 + i) * 24) % W + W) % W;
+      const ey = H - ((t * (55 + (i % 4) * 22) + i * 41) % (H * 0.85));
+      const er = 1.5 + (i % 3) * 0.8;
+      ctx.globalAlpha = 0.35 + 0.45 * Math.sin(t * 6 + i);
+      ctx.beginPath();
+      ctx.arc(ex, ey, er, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawStageTrampleMarks(ctx) {
+    const yBase = this.stage.floorY + 6;
+    ctx.save();
+    // Long dirt scuff/skid streaks across the entire arena floor
+    ctx.strokeStyle = 'rgba(68, 42, 22, 0.45)';
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 18; i++) {
+      const sx = 60 + i * 68 + ((i * 29) % 24);
+      const sy = yBase - 6 + (i % 3) * 8;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + 46 + (i % 4) * 10, sy + ((i % 2) ? 2 : -2));
+      ctx.stroke();
+    }
+
+    // Horseshoe / hoofprint U-marks scattered across the stage
+    ctx.strokeStyle = 'rgba(42, 24, 12, 0.72)';
+    ctx.fillStyle = 'rgba(58, 34, 18, 0.38)';
+    ctx.lineWidth = 2.6;
+    for (let x = 54; x < this.stageWidth - 54; x += 48) {
+      const row = ((x * 7) % 3);
+      const hy = yBase - 4 + row * 9;
+      const tilt = ((x % 96) === 0 ? 0.15 : -0.15);
+      ctx.save();
+      ctx.translate(x, hy);
+      ctx.rotate(tilt);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 10, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8, 3.8, 0, -Math.PI * 0.65, Math.PI * 0.65);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  _drawStageCraters(ctx) {
+    for (const c of this.stageCraters) {
+      const r = c.r || 96;
+      ctx.save();
+      ctx.translate(c.x, c.y + 4);
+
+      // Scorched cyan-tinted outer blast rim
+      const rimGrad = ctx.createRadialGradient(0, 0, r * 0.35, 0, 0, r * 1.25);
+      rimGrad.addColorStop(0, 'rgba(10, 16, 30, 0.92)');
+      rimGrad.addColorStop(0.65, 'rgba(15, 23, 42, 0.72)');
+      rimGrad.addColorStop(0.88, 'rgba(34, 211, 238, 0.28)');
+      rimGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+      ctx.fillStyle = rimGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.25, r * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Deep dark crater pit
+      ctx.fillStyle = '#070b14';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, r * 0.78, r * 0.19, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Inner rocky edge highlight
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 2, r * 0.78, r * 0.19, 0, Math.PI * 0.1, Math.PI * 0.9);
+      ctx.stroke();
+
+      // Jagged radial crack lines
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + (c.seed || 0) * 0.1;
+        const len = r * (0.95 + ((i * 37) % 10) * 0.04);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * r * 0.55, Math.sin(ang) * r * 0.14);
+        ctx.lineTo(Math.cos(ang + 0.08) * len * 0.85, Math.sin(ang + 0.08) * len * 0.22);
+        ctx.lineTo(Math.cos(ang - 0.04) * len * 1.15, Math.sin(ang - 0.04) * len * 0.29);
+        ctx.stroke();
+      }
+
+      // Scattered debris rocks around the rim
+      ctx.fillStyle = '#334155';
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + 0.4;
+        const rx = Math.cos(ang) * r * 0.85;
+        const ry = Math.sin(ang) * r * 0.22;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, 7 + (i % 3) * 3, 4 + (i % 2) * 2, ang * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
   }
 
@@ -1820,6 +3474,61 @@ export class GameEngine {
     }
   }
 
+  _updateHeavyBleeding(dt) {
+    // Purely cosmetic: never modifies HP or combat state
+    const sup = this.supreme;
+    if (sup && (sup.phase === 'cutin' || sup.phase === 'rps')) return;
+    if (sup && sup.phase === 'exec_sky') {
+      const style = sup.move.supremeStyle || 'jobson_menorah';
+      if (style !== 'kadu_dentist' && style !== 'longneck_stampede') return;
+    }
+    const colors = ['#dc2626', '#b91c1c', '#ef4444', '#991b1b'];
+    for (const f of [this.p1, this.p2]) {
+      if (!f || !this.bleedingFighters.has(`${f.slot}:${f.config.id}`)) continue;
+      this._bleedAccum[f.slot] = (this._bleedAccum[f.slot] || 0) + dt;
+      while (this._bleedAccum[f.slot] >= 0.055) {
+        this._bleedAccum[f.slot] -= 0.055;
+        const mouthY = this.stage.floorY + f.y - (f.state === 'crouch' ? 76 : f.state === 'ko' ? 18 : 128);
+        for (let k = 0; k < 2; k++) {
+          const mouthX = f.x + f.facing * (10 + Math.random() * 12);
+          this.particles.push({
+            x: mouthX,
+            y: mouthY + (Math.random() - 0.5) * 6,
+            vx: f.facing * (12 + Math.random() * 40) + (Math.random() - 0.5) * 35,
+            vy: -25 + Math.random() * 45,
+            gravity: 640,
+            size: 2.8 + Math.random() * 3.2,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            isBloodDrip: true,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8,
+          });
+        }
+      }
+    }
+  }
+
+  _drawHeavyBleedingOverlay(ctx, f) {
+    if (!f || f.state === 'ko' || !this.bleedingFighters.has(`${f.slot}:${f.config.id}`)) return;
+    const t = this.time;
+    const baseX = f.x + f.facing * 12;
+    const baseY = this.stage.floorY + f.y - (f.state === 'crouch' ? 76 : 128);
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const ox = (i - 1) * 5 * f.facing;
+      const len = 12 + ((Math.sin(t * 9 + i * 2.1 + f.slot) + 1) * 0.5) * 16;
+      ctx.fillStyle = i === 1 ? '#dc2626' : '#991b1b';
+      ctx.beginPath();
+      ctx.roundRect(baseX + ox - 1.5, baseY, 3, len, 1.5);
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(baseX + ox, baseY + len, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   _updateParticles(dt) {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
@@ -1827,6 +3536,13 @@ export class GameEngine {
       pt.y += pt.vy * dt;
       pt.vy += (pt.gravity || 420) * dt;
       if (pt.rot !== undefined && pt.vrot) pt.rot += pt.vrot * dt;
+      if (pt.isBloodDrip && pt.y >= this.stage.floorY + 6) {
+        pt.y = this.stage.floorY + 6;
+        pt.vx *= 0.25;
+        pt.vy = 0;
+        pt.gravity = 0;
+        pt.splat = true;
+      }
       if (pt.bounce && pt.y >= this.stage.floorY + 2) {
         pt.y = this.stage.floorY + 2;
         pt.vy = -Math.abs(pt.vy) * pt.bounce;
@@ -1893,6 +3609,11 @@ export class GameEngine {
     const stageImg = this.assets.stages ? this.assets.stages[this.stage.id] : null;
     drawStageBackground(ctx, this.stage, stageImg, this.width, this.height, this.camX, this.stageWidth);
 
+    // Persistent blue flames aftermath from Jobson's Menorah Supreme
+    if (this.stageBlueFlames) {
+      this._drawStageBlueFlames(ctx);
+    }
+
     // Super Flash dramatic backdrop
     if (this.superFlash) {
       ctx.fillStyle = 'rgba(4, 7, 18, 0.72)';
@@ -1915,6 +3636,16 @@ export class GameEngine {
     ctx.save();
     ctx.translate(-this.camX, 0);
 
+    // Persistent trample marks across the floor (Secão's Cattle Stampede Supreme)
+    if (this.stageTrampleMarks) {
+      this._drawStageTrampleMarks(ctx);
+    }
+
+    // Persistent impact craters (e.g. Danilo's Supreme meteor slam)
+    if (this.stageCraters && this.stageCraters.length) {
+      this._drawStageCraters(ctx);
+    }
+
     // Draw ground remains (blood puddle + bone pile from Super Brutality)
     if (this.assets.goreFx) {
       for (const rem of this.groundRemains) {
@@ -1926,8 +3657,19 @@ export class GameEngine {
       }
     }
 
-    this.p1.draw(ctx, this.stage.floorY);
-    this.p2.draw(ctx, this.stage.floorY);
+    const hideSupAttacker = this.supreme && (
+      this.supreme.phase === 'exec_arena' ||
+      this.supreme.phase === 'exec_finish' ||
+      (this.supreme.phase === 'exec_sky' && this.supreme.move.supremeStyle === 'kadu_dentist')
+    );
+    if (!hideSupAttacker || this.supreme.attacker !== this.p1) {
+      this.p1.draw(ctx, this.stage.floorY);
+      this._drawHeavyBleedingOverlay(ctx, this.p1);
+    }
+    if (!hideSupAttacker || this.supreme.attacker !== this.p2) {
+      this.p2.draw(ctx, this.stage.floorY);
+      this._drawHeavyBleedingOverlay(ctx, this.p2);
+    }
 
     // Draw projectiles
     for (const p of this.projectiles) {
@@ -2029,6 +3771,21 @@ export class GameEngine {
         ctx.scale((pt.facing || 1) * pt.fxScale, pt.fxScale);
         const f = pt.fxFrame;
         ctx.drawImage(this.assets.hitFx.img, f.x, f.y, f.w, f.h, -f.w / 2, -f.h / 2, f.w, f.h);
+      } else if (pt.isBloodDrip) {
+        ctx.fillStyle = pt.color;
+        if (pt.splat) {
+          ctx.beginPath();
+          ctx.ellipse(pt.x, pt.y, pt.size * 1.45, pt.size * 0.45, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.ellipse(pt.x, pt.y, pt.size * 0.65, pt.size * 1.15, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 210, 210, 0.55)';
+          ctx.beginPath();
+          ctx.arc(pt.x - pt.size * 0.18, pt.y - pt.size * 0.25, pt.size * 0.22, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (pt.isDebris) {
         ctx.fillStyle = pt.color;
         ctx.translate(pt.x, pt.y);
@@ -2205,6 +3962,11 @@ export class GameEngine {
     // 5.5. SUPER CLASH Minigame Overlay (detailed select portraits + flaming tug-of-war bar!)
     if (this.superClash) {
       this._drawSuperClash(ctx);
+    }
+
+    // 5.6. SUPREMO Cut-in, RPS Best-of-3 Minigame & Sky Menorah Cutscene
+    if (this.supreme) {
+      this._drawSupreme(ctx);
     }
 
     // 6. Pause Overlay

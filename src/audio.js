@@ -308,4 +308,19 @@ export class ArcadeAudio {
     this._noise(0.28, 0.30, 620, 0.12);
     this._tone(920, 1380, 0.18, 'triangle', 0.09, 0.14);
   }
+  whistle() {
+    // Two-tone cowboy whistle to summon the cattle stampede
+    this._tone(1550, 2400, 0.22, 'sine', 0.18, 0);
+    this._tone(1550, 2400, 0.22, 'triangle', 0.08, 0);
+    this._tone(2400, 1950, 0.30, 'sine', 0.16, 0.20);
+    this._tone(2400, 1950, 0.30, 'triangle', 0.07, 0.20);
+    this._noise(0.18, 0.06, 2600, 0.06);
+  }
+  stampedeHoof() {
+    // Randomized low percussive hoof thud + dirt scuff noise burst
+    const f0 = 85 + Math.random() * 30;
+    const f1 = 32 + Math.random() * 12;
+    this._tone(f0, f1, 0.09, 'triangle', 0.22, 0);
+    this._noise(0.08, 0.18, 450 + Math.random() * 250, 0);
+  }
 }

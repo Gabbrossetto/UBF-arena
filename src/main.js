@@ -1,11 +1,11 @@
-import { ROSTER, DUMMY_FIGHTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=99';
+import { ROSTER, DUMMY_FIGHTER, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=104';
 import { STAGES, TRAINING_STAGE } from './stage.js?v=91';
-import { ArcadeAudio } from './audio.js?v=91';
+import { ArcadeAudio } from './audio.js?v=102';
 import { ChiptuneBGM } from './bgm.js?v=92';
-import { GameEngine } from './engine.js?v=99';
+import { GameEngine } from './engine.js?v=104';
 import { getAIArchetypeProfile } from './ai.js?v=99';
 import { getAltPaletteInfo } from './palette.js?v=99';
-import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=99';
+import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=104';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=88';
 import { initPWA } from './pwa.js?v=45';
@@ -41,7 +41,7 @@ const state = {
   storyTransitioning: false,
 };
 
-const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null, goreFx: null, clashFx: null, subFx: null };
+const assets = { sprites: {}, portraits: {}, stages: {}, hitFx: null, goreFx: null, clashFx: null, subFx: null, rpsFx: null, supremeSky: null, supremeAtlases: {}, chessSeq: [] };
 let engine = null;
 let net = null;
 let touchController = null;
@@ -305,7 +305,57 @@ async function loadAllAssets() {
     }
   })();
 
-  await Promise.all([...charPromises, ...stagePromises, fxPromise, gorePromise, clashPromise, subPromise]);
+  const rpsPromise = (async () => {
+    if (embedded && embedded.rpsFx) {
+      const img = await loadImage(embedded.rpsFx.png);
+      assets.rpsFx = { data: embedded.rpsFx.json, img };
+    } else {
+      const [data, img] = await Promise.all([
+        fetch('assets/fx/rps_fx.json?v=100').then((r) => r.json()),
+        loadImage('assets/fx/rps_fx.png?v=100'),
+      ]);
+      assets.rpsFx = { data, img };
+    }
+  })();
+
+  const skyPromise = (async () => {
+    const src = embedded && embedded.supremeSky ? embedded.supremeSky : 'assets/supreme/sky_bg.jpg?v=100';
+    assets.supremeSky = await loadImage(src);
+  })();
+
+  const supremeAtlasIds = ['jobson', 'ratmaster', 'longneck', 'superautista', 'kadu'];
+  const supremePromises = supremeAtlasIds.map(async (id) => {
+    if (embedded && embedded.supremeAtlases && embedded.supremeAtlases[id]) {
+      const img = await loadImage(embedded.supremeAtlases[id].png);
+      assets.supremeAtlases[id] = { data: embedded.supremeAtlases[id].json, img };
+    } else {
+      const [data, img] = await Promise.all([
+        fetch(`assets/supreme/${id}_supreme.json?v=104`).then((r) => r.json()),
+        loadImage(`assets/supreme/${id}_supreme.png?v=104`),
+      ]);
+      assets.supremeAtlases[id] = { data, img };
+    }
+  });
+
+  const chessStagePromise = (async () => {
+    const src = embedded && embedded.stages && embedded.stages.chess_destroyed
+      ? embedded.stages.chess_destroyed
+      : 'assets/supreme/chess_destroyed.jpg?v=104';
+    assets.stages.chess_destroyed = await loadImage(src);
+  })();
+
+  const chessSeqPromise = (async () => {
+    const list = [];
+    for (let i = 0; i < 12; i++) {
+      const src = embedded && embedded.chessSeq && embedded.chessSeq[i]
+        ? embedded.chessSeq[i]
+        : `assets/supreme/chess_seq_${String(i).padStart(2, '0')}.jpg?v=104`;
+      list.push(loadImage(src));
+    }
+    assets.chessSeq = await Promise.all(list);
+  })();
+
+  await Promise.all([...charPromises, ...stagePromises, fxPromise, gorePromise, clashPromise, subPromise, rpsPromise, skyPromise, ...supremePromises, chessStagePromise, chessSeqPromise]);
 }
 
 function getPortraitSrc(id) {
@@ -665,8 +715,10 @@ function isTouchControlsVisible() {
 let editorPrevPaused = false;
 
 function updateSuperClashOverlay(active) {
-  const isClash = Boolean(active) && state.screen === 'arena';
-  document.body.classList.toggle('super-clash-active', isClash);
+  const isClash = Boolean(engine && engine.superClash) && state.screen === 'arena';
+  const isSupreme = Boolean(engine && engine.supreme) && state.screen === 'arena';
+  const hideTouch = Boolean(active) || isClash || isSupreme;
+  document.body.classList.toggle('super-clash-active', hideTouch);
   if (clashMashOverlayEl) {
     const showMobileBtn = isClash && isTouchControlsVisible();
     clashMashOverlayEl.classList.toggle('hidden', !showMobileBtn);
@@ -1218,6 +1270,7 @@ function buildMovesDialog() {
         <li><b>U / 4 (Especial 1):</b> ${c.moves.special1.name} (${c.moves.special1.damage} dano)${c.moves.special1.armor ? ' · <b>🛡 Armor</b>' : ''}</li>
         <li><b>I / 5 (Especial 2):</b> ${c.moves.special2.name} (${c.moves.special2.damage} dano)${c.moves.special2.armor ? ' · <b>🛡 Armor</b>' : ''}</li>
         <li><b>O / Espaço / 6 (SUPER — 1 Barra):</b> ${c.moves.super.name} (${c.moves.super.damage} dano)</li>
+        ${c.moves.supreme ? `<li style="color:#38bdf8;"><b>→ ↓ → + K (SUPREMO — 3 Barras):</b> ${c.moves.supreme.name} (${c.moves.supreme.damage} dano · Jo-Ken-Pô MD3)</li>` : ''}
       </ul>
     </div>
   `).join('');
@@ -1822,7 +1875,20 @@ function bindUI() {
   }
   if (canvas) {
     canvas.addEventListener('pointerdown', (e) => {
-      if (!engine || !engine.superClash) return;
+      if (!engine) return;
+      if (engine.supreme && engine.supreme.phase === 'rps') {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const cx = ((e.clientX - rect.left) / rect.width) * canvas.width;
+          const cy = ((e.clientY - rect.top) / rect.height) * canvas.height;
+          if (engine.handleSupremePointer(cx, cy)) {
+            e.preventDefault();
+            audio.init();
+          }
+        }
+        return;
+      }
+      if (!engine.superClash) return;
       e.preventDefault();
       audio.init();
       engine.triggerSuperClashMash();

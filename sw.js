@@ -1,5 +1,5 @@
 // Service Worker for Ultimate Beradeiros Fighters (UBF 98) PWA
-const CORE_CACHE = 'ubf98-core-v58';
+const CORE_CACHE = 'ubf98-core-v63';
 const AUDIO_CACHE = 'ubf98-audio-v3';
 
 const CHAR_IDS = [
@@ -104,6 +104,21 @@ const GAME_ASSETS = [
   './assets/fx/clash_fx.png',
   './assets/fx/sub_fx.json',
   './assets/fx/sub_fx.png',
+  './assets/fx/rps_fx.json',
+  './assets/fx/rps_fx.png',
+  './assets/supreme/sky_bg.jpg',
+  './assets/supreme/jobson_supreme.json',
+  './assets/supreme/jobson_supreme.png',
+  './assets/supreme/ratmaster_supreme.json',
+  './assets/supreme/ratmaster_supreme.png',
+  './assets/supreme/longneck_supreme.json',
+  './assets/supreme/longneck_supreme.png',
+  './assets/supreme/superautista_supreme.json',
+  './assets/supreme/superautista_supreme.png',
+  './assets/supreme/kadu_supreme.json',
+  './assets/supreme/kadu_supreme.png',
+  './assets/supreme/chess_destroyed.jpg',
+  ...Array.from({ length: 12 }, (_, i) => `./assets/supreme/chess_seq_${String(i).padStart(2, '0')}.jpg`),
   './assets/sfx/super_ko.mp3',
   './assets/story/arcade_tower.jpg',
   './assets/story/comic_01.jpg',

@@ -98,6 +98,8 @@ export class Fighter {
     this._prevLeft = false;
     this._prevRight = false;
     this._prevButtons = {};
+    this._dirHistory = [];
+    this._lastDirState = '';
   }
 
   get grounded() {
@@ -163,6 +165,32 @@ export class Fighter {
   addPower(amount) {
     const mult = amount > 0 ? (this.config.powerGainMult || 1.0) : 1.0;
     this.power = Math.min(this.maxPower, Math.max(0, this.power + amount * mult));
+  }
+
+  _hasSupremeMotion(holdingFwd, now) {
+    const hist = this._dirHistory || [];
+    let stage = 0; // 0: need first fwd, 1: need down, 2: need second fwd
+    let secondFwdTime = 0;
+    for (let i = 0; i < hist.length; i++) {
+      const { dir, t } = hist[i];
+      if (stage === 0) {
+        if (dir === 'fwd' || dir === 'down_fwd') stage = 1;
+      } else if (stage === 1) {
+        if (dir === 'down' || dir === 'down_fwd') {
+          if (i > 0 && hist[i - 1].dir !== dir) {
+            stage = 2;
+          }
+        }
+      } else if (stage === 2) {
+        if (dir === 'fwd' || dir === 'down_fwd') {
+          secondFwdTime = t;
+          stage = 3;
+        }
+      }
+    }
+    if (stage === 3 && now - secondFwdTime <= 360) return true;
+    if (stage === 2 && holdingFwd) return true;
+    return false;
   }
 
   startAttack(moveKey, engine) {
@@ -1001,8 +1029,43 @@ export class Fighter {
       this.recentThrowInputTimer = 0.12;
     }
 
-    // Double-tap dash detection
+    // Track directional motion history for SUPREMO (→, ↓, → + K)
     const now = performance.now();
+    const dirState = movingFwd
+      ? (input.down ? 'down_fwd' : 'fwd')
+      : movingBack
+        ? (input.down ? 'down_back' : 'back')
+        : (input.down ? 'down' : 'neutral');
+    if (dirState !== this._lastDirState) {
+      this._lastDirState = dirState;
+      this._dirHistory.push({ dir: dirState, t: now });
+    }
+    while (this._dirHistory.length > 0 && now - this._dirHistory[0].t > 850) {
+      this._dirHistory.shift();
+    }
+
+    // SUPREMO trigger: →, ↓, → + K (unconditional, costs 300 Power)
+    if (
+      canAct
+      && pressed.heavy
+      && this.power >= 300
+      && this.config.moves.supreme
+      && this.freezeTimer <= 0
+      && this.state !== 'ko'
+      && this.state !== 'win'
+      && opponent
+      && opponent.state !== 'ko'
+      && !engine.supreme
+      && !engine.superClash
+      && this._hasSupremeMotion(movingFwd, now)
+    ) {
+      this._dirHistory = [];
+      this.power = Math.max(0, this.power - 300);
+      engine.startSupremeSequence(this, opponent, this.config.moves.supreme);
+      return;
+    }
+
+    // Double-tap dash detection
     let triggerDash = 0;
     if (canAct && this.grounded) {
       if (input.right && !this._prevRight) {

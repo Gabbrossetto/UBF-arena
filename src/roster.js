@@ -17,6 +17,12 @@ export const BASE_MOVE_DAMAGE = {
 
 export const BASE_THROW_DAMAGE = 10;
 
+export const SUPREME_MULT_BY_CLASS = {
+  light: 1.60,
+  medium: 1.50,
+  heavy: 1.40,
+};
+
 export const FIGHTER_CLASSES = {
   light: {
     id: 'light',
@@ -149,7 +155,11 @@ function resolveFighter(raw) {
 
   for (const [key, mv] of Object.entries(raw.moves)) {
     const baseDamage = mv.baseDamage ?? BASE_MOVE_DAMAGE[key] ?? 50;
-    const damage = mv.fixedDamage !== undefined ? mv.fixedDamage : Math.round(baseDamage * d.damageMult);
+    const damage = mv.fixedDamage !== undefined
+      ? mv.fixedDamage
+      : key === 'supreme'
+        ? Math.round(BASE_MOVE_DAMAGE.super * d.damageMult * (SUPREME_MULT_BY_CLASS[cls.id] || 1.50))
+        : Math.round(baseDamage * d.damageMult);
     const chip = mv.chip ? Math.round(mv.chip * d.damageMult) : 0;
     const startup = Math.max(0.045, Math.round((mv.startup || 0.08) * d.frameSpeedMult * 1000) / 1000);
     const recovery = Math.max(0.09, Math.round((mv.recovery || 0.16) * d.frameSpeedMult * 1000) / 1000);
@@ -162,6 +172,10 @@ function resolveFighter(raw) {
       recovery,
       knockback: Math.round((mv.knockback || 130) * (d.knockbackMult ?? 1.0)),
     };
+    if (key === 'supreme') {
+      resolved.powerCost = mv.powerCost ?? 300;
+      resolved.type = 'supreme';
+    }
     delete resolved.baseDamage;
     delete resolved.fixedDamage;
 
@@ -261,6 +275,7 @@ const RAW_ROSTER = [
       special1: { name: 'Rato Teleguiado',  baseDamage: 102, chip: 16, startup: 0.15, active: 0.12, recovery: 0.30, cooldown: 1.55, range: 80,  height: 70, knockback: 220, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#22d3ee', projectile: { anim: 'projectile', boomerang: true, arcReturn: true, flipOnReturn: true, singleHit: true, reboundOnHit: true, decel: 980, speed: 590, arcLift: 115, w: 95, h: 32, spawnY: -122, chip: 16, knockback: 230, scale: 1.55, color: '#22d3ee' } },
       special2: { name: 'Gancho',           baseDamage: 115, chip: 15, startup: 0.08, active: 0.20, recovery: 0.36, range: 112, height: 160, knockback: 205, launchY: -490, hitstun: 0.40, powerGain: 20, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -390 },
       super:    { name: 'RATO ESPIRITUAL',  baseDamage: 245, chip: 38, startup: 0.20, active: 0.18, recovery: 0.36, range: 120, height: 120, knockback: 380, launchY: -380, hitstun: 0.56, powerCost: 100, type: 'super', fxColor: '#67e8f9', projectile: { anim: 'super_proj', speed: 620, w: 220, h: 112, spawnY: -64, chip: 38, knockback: 400, launchY: -360, scale: 1.45, color: '#22d3ee', piercing: true } },
+      supreme:  { name: 'QUEDA DO RATO CELESTE', powerCost: 300, type: 'supreme', fxColor: '#22d3ee', supremeStyle: 'ratmaster_sky_drop' },
     }
   },
   {
@@ -280,6 +295,7 @@ const RAW_ROSTER = [
       special1: { name: 'Pescoçada Elástica',baseDamage: 108, chip: 18, startup: 0.14, active: 0.24, recovery: 0.38, range: 266, height: 78,  hitboxOffsetX: 12,  hitboxOffsetY: 108, knockback: 270, hitstun: 0.28, powerGain: 20, type: 'special', fxColor: '#38bdf8' },
       special2: { name: 'Cabeçada Celeste', baseDamage: 115, chip: 15, startup: 0.08, active: 0.24, recovery: 0.36, range: 104, height: 205, hitboxOffsetX: -36, hitboxOffsetY: 30, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#7dd3fc', dashX: 135, dashY: -400 },
       super:    { name: 'FÚRIA DO PESCOÇO', baseDamage: 245, chip: 38, startup: 0.24, active: 0.44, recovery: 0.38, range: 215, height: 149, hitboxOffsetX: 6,   hitboxOffsetY: 45, knockback: 410, launchY: -390, hitstun: 0.60, powerCost: 100, type: 'super', fxColor: '#fde047' },
+      supreme:  { name: 'ESTOURO DA BOIADA', powerCost: 300, type: 'supreme', fxColor: '#facc15', supremeStyle: 'longneck_stampede' },
     }
   },
   {
@@ -299,6 +315,7 @@ const RAW_ROSTER = [
       special1: { name: 'Arremesso de Basquete',  baseDamage: 100, chip: 18, startup: 0.16, active: 0.14, recovery: 0.32, cooldown: 1.55, range: 90,  height: 75, knockback: 245, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#f97316', projectile: { anim: 'projectile', boomerang: true, singleHit: true, reboundOnHit: true, decel: 1020, spin: 14, speed: 580, w: 96, h: 32, spawnY: -122, scale: 1.75, chip: 18, knockback: 245, color: '#f97316' } },
       special2: { name: 'Enterrada Ascendente',   baseDamage: 115, chip: 18, startup: 0.08, active: 0.20, recovery: 0.36, range: 114, height: 160, knockback: 215, launchY: -490, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#38bdf8', dashX: 145, dashY: -390, armor: true },
       super:    { name: 'ESTRELA DE DAVI GIGANTE',baseDamage: 245, chip: 34, startup: 0.25, active: 0.20, recovery: 0.36, range: 120, height: 130, knockback: 400, launchY: -380, hitstun: 0.58, powerCost: 100, type: 'super', fxColor: '#fde047', projectile: { anim: 'super_proj', speed: 540, w: 160, h: 112, spawnY: -64, scale: 1.6, chip: 34, knockback: 400, launchY: -380, color: '#fde047', piercing: true, spin: 3.5 } },
+      supreme:  { name: 'ENTERRADA DO MENORÁ',    powerCost: 300, type: 'supreme', fxColor: '#38bdf8', supremeStyle: 'jobson_menorah' },
     }
   },
   {
@@ -318,6 +335,7 @@ const RAW_ROSTER = [
       special1: { name: 'Cordão Bumerangue',       baseDamage: 72,  chip: 15, startup: 0.15, active: 0.14, recovery: 0.30, range: 90,  height: 75, knockback: 185, hitstun: 0.28, powerGain: 16, type: 'special', fxColor: '#facc15', projectile: { anim: 'projectile', boomerang: true, decel: 1180, spin: 18, speed: 620, w: 72, h: 32, spawnY: -122, scale: 1.75, returnBaseDamage: 48, chip: 15, knockback: 185, color: '#facc15' } },
       special2: { name: 'Gancho Sensorial',        baseDamage: 115, chip: 16, startup: 0.08, active: 0.20, recovery: 0.36, range: 116, height: 165, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 22, type: 'special', fxColor: '#38bdf8', dashX: 150, dashY: -400 },
       super:    { name: 'CONTATO VISUAL PROIBIDO', baseDamage: 105, chip: 20, startup: 0.24, active: 0.72, recovery: 0.36, range: 235, height: 220, knockback: 0, launchY: 0, hitstun: 0.25, powerCost: 100, type: 'super', fxColor: '#67e8f9', freezeAura: true, freezeDuration: 2.7, auraMaxRadius: 235, auraText: 'CONTATO VISUAL PROIBIDO!' },
+      supreme:  { name: 'DOMÍNIO DO XEQUE-MATE',   powerCost: 300, type: 'supreme', fxColor: '#facc15', supremeStyle: 'autista_chess' },
     }
   },
   {
@@ -338,6 +356,7 @@ const RAW_ROSTER = [
       special1: { name: 'Xingo Explosivo',     baseDamage: 105, chip: 18, startup: 0.17, active: 0.16, recovery: 0.30, cooldown: 1.55, range: 90,  height: 75, knockback: 255, hitstun: 0.28, powerGain: 18, type: 'special', fxColor: '#ef4444', projectile: { anim: 'projectile', fadeOut: true, maxRange: 255, fadeRange: 79, speed: 540, w: 74, h: 32, spawnY: -122, scale: 1.35, chip: 18, knockback: 255, color: '#ef4444' } },
       special2: { name: 'Gancho da Lata',      baseDamage: 115, chip: 16, startup: 0.08, active: 0.22, recovery: 0.36, range: 118, height: 170, knockback: 215, launchY: -500, hitstun: 0.42, powerGain: 21, type: 'special', fxColor: '#f87171', dashX: 140, dashY: -400 },
       super:    { name: 'VAI EMBORA DAQUI',    baseDamage: 245, chip: 40, startup: 0.18, active: 0.56, recovery: 0.36, range: 190, height: 128, hitboxOffsetX: -30, hitboxOffsetY: 16, knockback: 460, launchY: -410, hitstun: 0.62, powerCost: 100, type: 'super', fxColor: '#ef4444', sustainDashX: 520, overheadText: 'VAI EMBORA DAQUI!' },
+      supreme:  { name: 'EXTRAÇÃO EXPLOSIVA',  powerCost: 300, type: 'supreme', fxColor: '#ef4444', supremeStyle: 'kadu_dentist' },
     }
   },
   {
