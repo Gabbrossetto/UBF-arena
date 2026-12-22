@@ -802,42 +802,83 @@ export class GameEngine {
     this._queuedTouchClashTaps += 1;
   }
 
+  _readGamepad(slot = 1) {
+    const empty = { left: false, right: false, up: false, down: false, light: false, heavy: false, kick: false, special1: false, special2: false, super: false, maxMode: false, sub: false };
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return empty;
+    const raw = navigator.getGamepads();
+    const connected = [];
+    for (let i = 0; i < raw.length; i++) {
+      if (raw[i] && raw[i].connected) connected.push(raw[i]);
+    }
+    const gp = connected[slot - 1];
+    if (!gp) return empty;
+    const btn = (idx) => Boolean(gp.buttons[idx] && (gp.buttons[idx].pressed || gp.buttons[idx].value > 0.45));
+    const axX = gp.axes && gp.axes.length > 0 ? gp.axes[0] : 0;
+    const axY = gp.axes && gp.axes.length > 1 ? gp.axes[1] : 0;
+    const dead = 0.35;
+
+    // Edge-triggered Start/Options button for Pause
+    const startHeld = btn(9);
+    this._gpStartPrev = this._gpStartPrev || { 1: false, 2: false };
+    if (startHeld && !this._gpStartPrev[slot] && this.running) {
+      this.paused = !this.paused;
+    }
+    this._gpStartPrev[slot] = startHeld;
+
+    return {
+      left:     btn(14) || axX < -dead,
+      right:    btn(15) || axX > dead,
+      up:       btn(12) || axY < -dead,
+      down:     btn(13) || axY > dead,
+      light:    btn(2), // X / Square
+      heavy:    btn(3), // Y / Triangle
+      kick:     btn(0), // A / Cross
+      special1: btn(1), // B / Circle
+      special2: btn(5), // RB / R1
+      super:    btn(7), // RT / R2
+      maxMode:  btn(4), // LB / L1
+      sub:      btn(6), // LT / L2
+    };
+  }
+
   _readP1Input() {
     const k = this.keys;
     const t = this.touchInput;
+    const g = this._readGamepad(1);
     return {
-      left:     k.has('KeyA') || Boolean(t.left),
-      right:    k.has('KeyD') || Boolean(t.right),
-      up:       k.has('KeyW') || Boolean(t.up),
-      down:     k.has('KeyS') || Boolean(t.down),
-      light:    k.has('KeyJ') || k.has('KeyF') || Boolean(t.light),
-      heavy:    k.has('KeyK') || k.has('KeyG') || Boolean(t.heavy),
-      kick:     k.has('KeyL') || k.has('KeyH') || Boolean(t.kick),
-      special1: k.has('KeyU') || k.has('KeyR') || Boolean(t.special1),
-      special2: k.has('KeyI') || k.has('KeyT') || Boolean(t.special2),
-      super:    k.has('KeyO') || k.has('KeyY') || k.has('Space') || Boolean(t.super),
-      maxMode:  k.has('KeyQ') || Boolean(t.maxMode),
+      left:     k.has('KeyA') || Boolean(t.left) || g.left,
+      right:    k.has('KeyD') || Boolean(t.right) || g.right,
+      up:       k.has('KeyW') || Boolean(t.up) || g.up,
+      down:     k.has('KeyS') || Boolean(t.down) || g.down,
+      light:    k.has('KeyJ') || k.has('KeyF') || Boolean(t.light) || g.light,
+      heavy:    k.has('KeyK') || k.has('KeyG') || Boolean(t.heavy) || g.heavy,
+      kick:     k.has('KeyL') || k.has('KeyH') || Boolean(t.kick) || g.kick,
+      special1: k.has('KeyU') || k.has('KeyR') || Boolean(t.special1) || g.special1,
+      special2: k.has('KeyI') || k.has('KeyT') || Boolean(t.special2) || g.special2,
+      super:    k.has('KeyO') || k.has('KeyY') || k.has('Space') || Boolean(t.super) || g.super,
+      maxMode:  k.has('KeyQ') || Boolean(t.maxMode) || g.maxMode,
       throw:    false,
-      sub:      k.has('ShiftLeft') || k.has('KeyP') || Boolean(t.sub),
+      sub:      k.has('ShiftLeft') || k.has('KeyP') || Boolean(t.sub) || g.sub,
     };
   }
 
   _readP2Input() {
     const k = this.keys;
+    const g = this._readGamepad(2);
     return {
-      left:     k.has('ArrowLeft'),
-      right:    k.has('ArrowRight'),
-      up:       k.has('ArrowUp'),
-      down:     k.has('ArrowDown'),
-      light:    k.has('Numpad1') || k.has('Digit1'),
-      heavy:    k.has('Numpad2') || k.has('Digit2'),
-      kick:     k.has('Numpad3') || k.has('Digit3'),
-      special1: k.has('Numpad4') || k.has('Digit4'),
-      special2: k.has('Numpad5') || k.has('Digit5'),
-      super:    k.has('Numpad6') || k.has('Digit6') || k.has('Enter'),
-      maxMode:  k.has('Numpad7') || k.has('Digit7'),
+      left:     k.has('ArrowLeft') || g.left,
+      right:    k.has('ArrowRight') || g.right,
+      up:       k.has('ArrowUp') || g.up,
+      down:     k.has('ArrowDown') || g.down,
+      light:    k.has('Numpad1') || k.has('Digit1') || g.light,
+      heavy:    k.has('Numpad2') || k.has('Digit2') || g.heavy,
+      kick:     k.has('Numpad3') || k.has('Digit3') || g.kick,
+      special1: k.has('Numpad4') || k.has('Digit4') || g.special1,
+      special2: k.has('Numpad5') || k.has('Digit5') || g.special2,
+      super:    k.has('Numpad6') || k.has('Digit6') || k.has('Enter') || g.super,
+      maxMode:  k.has('Numpad7') || k.has('Digit7') || g.maxMode,
       throw:    false,
-      sub:      k.has('Numpad9') || k.has('Digit9') || k.has('ShiftRight'),
+      sub:      k.has('Numpad9') || k.has('Digit9') || k.has('ShiftRight') || g.sub,
     };
   }
 
