@@ -2,8 +2,8 @@ import { ROSTER, DUMMY_FIGHTER, DEMON_BOSS, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER
 import { STAGES, TRAINING_STAGE } from './stage.js?v=91';
 import { ArcadeAudio } from './audio.js?v=120';
 import { ChiptuneBGM } from './bgm.js?v=92';
-import { GameEngine } from './engine.js?v=121';
-import { getAIArchetypeProfile } from './ai.js?v=102';
+import { GameEngine } from './engine.js?v=122';
+import { getAIArchetypeProfile } from './ai.js?v=122';
 import { getAltPaletteInfo } from './palette.js?v=99';
 import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=121';
 import { OnlineClient } from './net.js?v=36';

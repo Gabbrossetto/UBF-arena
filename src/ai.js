@@ -195,12 +195,12 @@ export class FighterAI {
   constructor(difficulty = 'normal', skillOverride = null) {
     this.difficulty = difficulty;
     // Unified skill in [0.15 .. 1.0]: used in 1v1, 3v3, and Arcade Tower progression
-    const baseByDiff = { easy: 0.24, normal: 0.56, snk: 0.90 };
+    const baseByDiff = { easy: 0.34, normal: 0.72, snk: 0.94 };
     this.skill = skillOverride !== null && skillOverride !== undefined
       ? clamp(skillOverride, 0.15, 1.0)
-      : (baseByDiff[difficulty] ?? 0.56);
+      : (baseByDiff[difficulty] ?? 0.72);
 
-    this.decisionTimer = 0.12;
+    this.decisionTimer = 0.08;
     this.currentAction = null;
     this.actionHold = 0;
 
@@ -209,6 +209,7 @@ export class FighterAI {
     this._oppAirAge = 0;
     this._reactedAttackId = null;
     this._reactedAir = false;
+    this._teleportPlan = null; // { move, mode: 'block' | 'jump', triggered: false }
     this._comboStepDone = false;
     this._lastAttackRef = null;
     this._riskCancelCooldown = 0;
@@ -231,25 +232,25 @@ export class FighterAI {
 
   _getParams(profile) {
     const s = this.skill;
-    // Reaction time: 22 frames (~0.366s) at low skill -> 10 frames (~0.166s) at Boss/SNK
-    const reactSec = lerp(22 / 60, 10 / 60, s);
+    // Reaction time: 18 frames (~0.30s) at low skill -> 7 frames (~0.116s) at Boss/SNK
+    const reactSec = lerp(18 / 60, 7 / 60, s);
     return {
       reactSec,
-      decisionInterval: lerp(0.32, 0.11, s),
-      // Explicit error margins so mixups, baits, and jump-ins can beat the CPU
-      blockChance: lerp(0.26, 0.76, s),
-      mixupReadChance: lerp(0.32, 0.80, s),
-      antiAirChance: clamp(lerp(0.20, 0.78, s) * (profile.id === 'tactical' ? 1.18 : 1.0), 0.12, 0.86),
-      whiffPunishChance: clamp(lerp(0.16, 0.82, s) * (profile.id === 'footsie' || profile.id === 'zoner' ? 1.16 : 1.0), 0.10, 0.88),
-      comboConfirmChance: lerp(0.18, 0.80, s),
-      comboDropChance: lerp(0.62, 0.14, s),
-      riskCancelChance: s >= 0.45 ? lerp(0.08, 0.48, (s - 0.45) / 0.55) : 0,
-      aggro: clamp(lerp(0.36, 0.78, s) * profile.aggroBias, 0.22, 0.90),
-      superChance: lerp(0.18, 0.78, s),
-      subChance: lerp(0.08, 0.44, s),
-      throwChance: lerp(0.06, 0.24, s),
-      // Attention limit: takes 2.2s–4.2s before switching read when player changes rhythm
-      adaptDelay: lerp(4.2, 2.1, s),
+      decisionInterval: lerp(0.24, 0.085, s),
+      // Sharper defense, anti-air, and punish rates so default AI feels smart & engaging
+      blockChance: lerp(0.32, 0.86, s),
+      mixupReadChance: lerp(0.38, 0.86, s),
+      antiAirChance: clamp(lerp(0.28, 0.88, s) * (profile.id === 'tactical' ? 1.16 : 1.0), 0.16, 0.92),
+      whiffPunishChance: clamp(lerp(0.26, 0.90, s) * (profile.id === 'footsie' || profile.id === 'zoner' ? 1.14 : 1.0), 0.14, 0.94),
+      comboConfirmChance: lerp(0.30, 0.90, s),
+      comboDropChance: lerp(0.46, 0.08, s),
+      riskCancelChance: s >= 0.40 ? lerp(0.14, 0.56, (s - 0.40) / 0.60) : 0,
+      aggro: clamp(lerp(0.46, 0.84, s) * profile.aggroBias, 0.28, 0.94),
+      superChance: lerp(0.28, 0.86, s),
+      subChance: lerp(0.16, 0.56, s),
+      throwChance: lerp(0.10, 0.30, s),
+      // Attention limit: adapts faster when player repeats a habit
+      adaptDelay: lerp(3.2, 1.5, s),
     };
   }
 
@@ -412,22 +413,58 @@ export class FighterAI {
       }
     }
 
-    // Occasional reaction to teleport-behind Supers (e.g. O Motohacker's HACKEAMENTO FATAL)
-    // Checked before actionHold so the AI can drop walk/approach after its reaction window elapses.
+    // Smart reaction to teleport-behind Supers (e.g. O Motohacker's HACKEAMENTO FATAL).
+    // Splits between timed jump-evade (leaping over the rush) and live-facing guard (flipping cleanly after teleport).
     const oppMove = opp.state === 'attack' ? opp.currentMove : null;
-    if (oppMove && oppMove.teleportBehindDash && oppMove !== this._reactedAttackId
-        && dist < 900 && this._oppAttackAge >= p.reactSec) {
-      this._reactedAttackId = oppMove;
-      const teleportBlockChance = clamp(lerp(0.18, 0.58, this.skill), 0.15, 0.62);
-      if (Math.random() < teleportBlockChance) {
-        this.currentAction = 'block';
-        this.actionHold = 0.95; // long enough to cover startup + teleport + electric punch rush
+    if (oppMove && oppMove.teleportBehindDash && dist < 960) {
+      if (!this._teleportPlan || this._teleportPlan.move !== oppMove) {
+        const reactChance = clamp(lerp(0.45, 0.96, this.skill), 0.40, 0.96);
+        const willReact = Math.random() < reactChance;
+        // 48% evade jump (dodge completely!) / 52% live auto-flip block
+        const mode = willReact ? (Math.random() < 0.48 && self.grounded ? 'jump' : 'block') : 'none';
+        this._teleportPlan = { move: oppMove, mode, triggered: false };
+      }
+
+      const plan = this._teleportPlan;
+      if (plan.mode === 'jump' && self.grounded && this._oppAttackAge >= Math.min(p.reactSec, 0.12)) {
+        const tpTime = oppMove.startup ?? 0.50;
+        if (opp.stateTimer >= tpTime - 0.22 && opp.stateTimer < tpTime + 0.18) {
+          // Jump straight up/back to completely clear the electric punch rush!
+          this.currentAction = 'evade_jump';
+          this.actionHold = 0.26;
+          input.up = true;
+          if (dirToOpp === 1) input.left = true; else input.right = true;
+          plan.triggered = true;
+          return input;
+        }
+        // Hold guard while waiting for the jump window so we never walk into the pre-teleport glide
         if (dirToOpp === 1) input.left = true; else input.right = true;
         return input;
       }
+
+      if (plan.mode === 'block' && this._oppAttackAge >= Math.min(p.reactSec * 0.85, 0.10)) {
+        this.currentAction = 'teleport_block';
+        this.actionHold = 0.28; // refreshed while teleport super is active; drops immediately when it ends!
+        if (dirToOpp === 1) input.left = true; else input.right = true;
+        return input;
+      }
+    } else if (this._teleportPlan) {
+      // Super ended or was interrupted — clear plan and allow instant whiff punish!
+      this._teleportPlan = null;
+      if (this.currentAction === 'teleport_block') {
+        this.currentAction = null;
+        this.actionHold = 0;
+      }
     }
 
-    // Hold ongoing movement / guard action (can be interrupted by anti-air if focused!)
+    // Hold ongoing action — defensive/air holds lock cleanly, while walk/retreat can be interrupted by reactions!
+    const isLockedHold = (
+      this.currentAction === 'block' ||
+      this.currentAction === 'crouch_block' ||
+      this.currentAction === 'teleport_block' ||
+      this.currentAction === 'jump_approach' ||
+      this.currentAction === 'evade_jump'
+    );
     if (this.actionHold > 0) {
       this.actionHold -= dt;
       if (this.currentAction === 'approach') {
@@ -435,13 +472,16 @@ export class FighterAI {
       } else if (this.currentAction === 'jump_approach') {
         input.up = true;
         if (dirToOpp === 1) input.right = true; else input.left = true;
-      } else if (this.currentAction === 'retreat' || this.currentAction === 'block') {
+      } else if (this.currentAction === 'evade_jump') {
+        input.up = true;
+        if (dirToOpp === 1) input.left = true; else input.right = true;
+      } else if (this.currentAction === 'retreat' || this.currentAction === 'block' || this.currentAction === 'teleport_block') {
         if (dirToOpp === 1) input.left = true; else input.right = true;
       } else if (this.currentAction === 'crouch_block') {
         input.down = true;
         if (dirToOpp === 1) input.left = true; else input.right = true;
       }
-      return input;
+      if (isLockedHold) return input;
     }
 
     // Anti-air reaction (ONLY after reaction window elapses, never 1-frame!)
