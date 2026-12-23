@@ -1,11 +1,11 @@
-import { ROSTER, DUMMY_FIGHTER, DEMON_BOSS, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=116';
+import { ROSTER, DUMMY_FIGHTER, DEMON_BOSS, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=117';
 import { STAGES, TRAINING_STAGE } from './stage.js?v=91';
 import { ArcadeAudio } from './audio.js?v=104';
 import { ChiptuneBGM } from './bgm.js?v=92';
-import { GameEngine } from './engine.js?v=116';
+import { GameEngine } from './engine.js?v=117';
 import { getAIArchetypeProfile } from './ai.js?v=102';
 import { getAltPaletteInfo } from './palette.js?v=99';
-import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=116';
+import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=117';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=88';
 import { initPWA } from './pwa.js?v=45';
@@ -16,6 +16,15 @@ const STORY_COMICS = [
 ];
 // Vertical % positions for STAGE 01 (bottom) -> STAGE 06 (top boss) inside arcade_tower.jpg
 const TOWER_SLOT_TOPS = [78.2, 67.8, 57.5, 47.2, 36.8, 26.2];
+const ARCADE_TOWER_STAGES = TOWER_SLOT_TOPS.length; // 6 stone niches (5 challengers + Final Boss)
+
+function getTowerSlotTop(idx, total = ARCADE_TOWER_STAGES) {
+  if (total <= TOWER_SLOT_TOPS.length && TOWER_SLOT_TOPS[idx] !== undefined) {
+    return TOWER_SLOT_TOPS[idx];
+  }
+  const t = total > 1 ? Math.max(0, Math.min(1, idx / (total - 1))) : 0;
+  return +(78.2 + (26.2 - 78.2) * t).toFixed(2);
+}
 
 const audio = new ArcadeAudio();
 const bgm = new ChiptuneBGM(audio);
@@ -330,8 +339,8 @@ async function loadAllAssets() {
       assets.supremeAtlases[id] = { data: embedded.supremeAtlases[id].json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch(`assets/supreme/${id}_supreme.json?v=116`).then((r) => r.json()),
-        loadImage(`assets/supreme/${id}_supreme.png?v=116`),
+        fetch(`assets/supreme/${id}_supreme.json?v=117`).then((r) => r.json()),
+        loadImage(`assets/supreme/${id}_supreme.png?v=117`),
       ]);
       assets.supremeAtlases[id] = { data, img };
     }
@@ -344,8 +353,8 @@ async function loadAllAssets() {
       assets.sprites[DEMON_BOSS.id] = { data: embedded.sprites[DEMON_BOSS.id].json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch(`assets/sprites/${DEMON_BOSS.id}.json?v=116`).then((r) => r.json()),
-        loadImage(`assets/sprites/${DEMON_BOSS.id}.png?v=116`),
+        fetch(`assets/sprites/${DEMON_BOSS.id}.json?v=117`).then((r) => r.json()),
+        loadImage(`assets/sprites/${DEMON_BOSS.id}.png?v=117`),
       ]);
       assets.sprites[DEMON_BOSS.id] = { data, img };
     }
@@ -354,21 +363,21 @@ async function loadAllAssets() {
   const bookStagePromise = (async () => {
     const src = embedded && embedded.stages && embedded.stages.illuminati_book
       ? embedded.stages.illuminati_book
-      : 'assets/supreme/illuminati_book.jpg?v=116';
+      : 'assets/supreme/illuminati_book.jpg?v=117';
     assets.stages.illuminati_book = await loadImage(src);
   })();
 
   const chessStagePromise = (async () => {
     const src = embedded && embedded.stages && embedded.stages.chess_destroyed
       ? embedded.stages.chess_destroyed
-      : 'assets/supreme/chess_destroyed.jpg?v=116';
+      : 'assets/supreme/chess_destroyed.jpg?v=117';
     assets.stages.chess_destroyed = await loadImage(src);
   })();
 
   const meteorStagePromise = (async () => {
     const src = embedded && embedded.stages && embedded.stages.meteor_crater
       ? embedded.stages.meteor_crater
-      : 'assets/supreme/meteor_crater.jpg?v=116';
+      : 'assets/supreme/meteor_crater.jpg?v=117';
     assets.stages.meteor_crater = await loadImage(src);
   })();
 
@@ -377,7 +386,7 @@ async function loadAllAssets() {
     for (let i = 0; i < 12; i++) {
       const src = embedded && embedded.chessSeq && embedded.chessSeq[i]
         ? embedded.chessSeq[i]
-        : `assets/supreme/chess_seq_${String(i).padStart(2, '0')}.jpg?v=116`;
+        : `assets/supreme/chess_seq_${String(i).padStart(2, '0')}.jpg?v=117`;
       list.push(loadImage(src));
     }
     assets.chessSeq = await Promise.all(list);
@@ -389,7 +398,7 @@ async function loadAllAssets() {
 function getPortraitSrc(id) {
   return window.__EMBEDDED_ASSETS__
     ? window.__EMBEDDED_ASSETS__.portraits[id]
-    : `assets/portraits/${id}.png?v=98`;
+    : `assets/portraits/${id}.png?v=117`;
 }
 
 function renderClassBadge(char, compact = false) {
@@ -549,16 +558,16 @@ function renderTeamPreview(el, teamIndices, slot) {
 }
 
 function renderArcadeTowerPreview(el) {
-  const opponents = ROSTER.filter((_, idx) => idx !== state.p1Index);
-  const boss = opponents[opponents.length - 1];
+  const boss = ROSTER.find((c) => c.id === 'bruxo') || ROSTER[ROSTER.length - 1];
+  const stageCount = Math.min(ARCADE_TOWER_STAGES, Math.max(1, ROSTER.length - 1));
   el.innerHTML = `
     <img class="preview-portrait" src="${getPortraitSrc(boss.id)}" alt="${boss.name}" />
     <div class="preview-info">
-      <div class="preview-slot p2">TORRE ARCADE · ${opponents.length} LUTAS</div>
-      <div class="preview-name" style="color:#e879f9">CHEFÃO FINAL</div>
-      <div class="preview-sub">IA evolutiva por arquétipo · Vida e dano justos (100%)</div>
+      <div class="preview-slot p2">TORRE ARCADE · ${stageCount} LUTAS</div>
+      <div class="preview-name" style="color:#e879f9">CHEFÃO FINAL: ${boss.name}</div>
+      <div class="preview-sub">IA evolutiva por arquétipo · Fase 2 secreta no chefe final</div>
       <div class="preview-specials">
-        <div>Enfrente os outros ${opponents.length} lutadores em sequência até zerar o torneio!</div>
+        <div>Enfrente ${stageCount} desafios em sequência até o Chefão Final!</div>
       </div>
     </div>
   `;
@@ -1109,7 +1118,7 @@ function showArcadeTower() {
     if (idx < step) slot.classList.add('defeated');
     if (idx === step) slot.classList.add('current');
     if (slotSc.isBoss) slot.classList.add('boss');
-    slot.style.top = `${TOWER_SLOT_TOPS[idx]}%`;
+    slot.style.top = `${getTowerSlotTop(idx, total)}%`;
     slot.innerHTML = `
       <img src="${getPortraitSrc(f.id)}" alt="${f.name}" />
       <span class="tower-slot-boost">${slotSc.isBoss ? 'BOSS' : `IA ${slotSc.aiLevel}`}</span>
@@ -1118,8 +1127,8 @@ function showArcadeTower() {
   });
 
   // Animate player marker climbing from previous floor (or bottom) to current floor
-  const prevTop = step === 0 ? 90.5 : (TOWER_SLOT_TOPS[step - 1] + 4.3);
-  const targetTop = TOWER_SLOT_TOPS[step] + 4.3;
+  const prevTop = step === 0 ? 90.5 : (getTowerSlotTop(step - 1, total) + 4.3);
+  const targetTop = getTowerSlotTop(step, total) + 4.3;
   towerPlayerMarker.innerHTML = `<img src="${getPortraitSrc(p1.id)}" alt="${p1.name}" /><span class="tower-player-arrow">▶</span>`;
   towerPlayerMarker.style.transition = 'none';
   towerPlayerMarker.style.top = `${prevTop}%`;
@@ -1131,7 +1140,7 @@ function showArcadeTower() {
     const trackW = towerTrack.offsetWidth || 330;
     const trackH = towerTrack.offsetHeight || Math.round(trackW * (592 / 330));
     const maxPan = Math.max(0, trackH - vpH);
-    const slotCenterPct = (TOWER_SLOT_TOPS[stepIdx] ?? 50) + 4.3;
+    const slotCenterPct = getTowerSlotTop(stepIdx, total) + 4.3;
     const slotCenterPx = (slotCenterPct / 100) * trackH;
     const desiredPan = (vpH * 0.5) - slotCenterPx;
     return Math.round(Math.max(-maxPan, Math.min(0, desiredPan)));
@@ -1484,11 +1493,11 @@ function startFight() {
       const j = Math.floor(Math.random() * (i + 1));
       [others[i], others[j]] = [others[j], others[i]];
     }
-    // Always put Bruxo Illuminatti at the top as the Final Boss (unless player picked Bruxo)!
-    if (bossIdx >= 0 && bossIdx !== state.p1Index) {
-      others.push(bossIdx);
-    }
-    state.arcadeLadder = others;
+    // Fit the 6 stone niches of arcade_tower.jpg: 5 random challengers + Bruxo Illuminatti as Stage 6 Final Boss!
+    const hasBruxoBoss = bossIdx >= 0 && bossIdx !== state.p1Index;
+    const ladder = others.slice(0, hasBruxoBoss ? ARCADE_TOWER_STAGES - 1 : ARCADE_TOWER_STAGES);
+    if (hasBruxoBoss) ladder.push(bossIdx);
+    state.arcadeLadder = ladder;
     state.arcadeStep = 0;
     showArcadeTower();
     return;

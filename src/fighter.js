@@ -1814,7 +1814,7 @@ export class Fighter {
           const pFrame = this.spriteData.frames[pAnim.frames[idx]];
           if (pFrame) {
             ctx.translate(px, floorY + 6);
-            ctx.scale(this.facing * 1.9, 1.9);
+            ctx.scale(this.facing * 1.15, 1.15);
             ctx.drawImage(
               this.atlasImg,
               pFrame.x, pFrame.y, pFrame.w, pFrame.h,

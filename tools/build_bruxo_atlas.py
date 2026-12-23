@@ -1,17 +1,10 @@
 #!/usr/bin/env python3
-"""Build all sprite, portrait, stage, and Supreme assets for BRUXO ILLUMINATTI (bruxo)
+"""Rebuild sprite, portrait, stage, and Supreme assets for BRUXO ILLUMINATTI (bruxo)
 and his NPC-only Phase 2 transformation DEMÔNIO (demonio).
-Pure Python + Pillow (no numpy/scipy).
-Outputs:
-  - assets/portraits/bruxo.png
-  - assets/portraits/demonio.png
-  - assets/sprites/bruxo.png + .json
-  - assets/sprites/demonio.png + .json
-  - assets/supreme/bruxo_supreme.png + .json
-  - assets/supreme/illuminati_book.jpg
-  - <scratch>/bruxo_preview.png
-  - <scratch>/demonio_preview.png
-  - <scratch>/bruxo_supreme_preview.png
+Fixes:
+  - Transparent alpha-valley splitting eliminates clipped neighbor pixels in U (special1), L (kick), and supreme
+  - Uniform body scaling during supreme (portal / book_burst / close) so Bruxo no longer resizes awkwardly
+  - Slightly tighter portal_fist height so special2 hand is well-proportioned
 """
 import glob
 import json
@@ -58,8 +51,38 @@ def crop_grid(path, cols, rows, x0=0, x1=None, y0=0, y1=None, clean=True, pad=0,
     return cells
 
 
-def flat_grid(path, cols, rows, **kwargs):
-    return [c for r in crop_grid(path, cols, rows, **kwargs) for c in r]
+def find_alpha_valleys(im, y0, y1, n_cols, x0=0, x1=None, search_frac=0.45):
+    """Split a horizontal strip of `n_cols` sprites on transparent background using minimum alpha valleys."""
+    W, H = im.size
+    if x1 is None:
+        x1 = W
+    px = im.load()
+    counts = [0] * (x1 - x0)
+    for x in range(x0, x1):
+        c = 0
+        for y in range(y0, y1, 2):
+            if px[x, y][3] > 28:
+                c += 1
+        counts[x - x0] = c
+    span = x1 - x0
+    cuts = [x0]
+    for i in range(1, n_cols):
+        est = (span * i) / n_cols
+        lo = max(1, int(est - span * search_frac / n_cols))
+        hi = min(span - 1, int(est + span * search_frac / n_cols))
+        best_x = min(range(lo, hi + 1), key=lambda k: (counts[k], abs(k - est)))
+        cuts.append(x0 + best_x)
+    cuts.append(x1)
+    cells = []
+    for i in range(n_cols):
+        sub = im.crop((cuts[i], y0, cuts[i + 1], y1))
+        cells.append(clean_alpha_bbox(sub))
+    return cells
+
+
+def smart_grid(path, cols, row_bands, x0=0, x1=None, search_frac=0.45):
+    im = Image.open(path).convert("RGBA")
+    return [find_alpha_valleys(im, ry0, ry1, cols, x0=x0, x1=x1, search_frac=search_frac) for ry0, ry1 in row_bands]
 
 
 def make_contact_sheet(entries, out_path, cols=6, cw=140, ch=130):
@@ -107,65 +130,7 @@ def add_anim_to(entries, anims, name, cells, ref_h, target_h, fps=10, loop=True,
     anims[name] = {"frames": keys, "fps": fps, "loop": loop}
 
 
-def split_row_by_alpha(img, expected_n=6, min_alpha=24):
-    """Split a horizontal sprite strip into `expected_n` sprites using empty columns (or fall back to uniform)."""
-    w, h = img.size
-    px = img.load()
-    # Build column occupancy
-    col_occ = [False] * w
-    for x in range(w):
-        for y in range(h):
-            if px[x, y][3] >= min_alpha:
-                col_occ[x] = True
-                break
-    # Find contiguous segments
-    segs = []
-    in_seg = False
-    start = 0
-    for x in range(w):
-        if col_occ[x] and not in_seg:
-            in_seg = True
-            start = x
-        elif not col_occ[x] and in_seg:
-            in_seg = False
-            if x - start >= 18:
-                segs.append((start, x))
-    if in_seg and w - start >= 18:
-        segs.append((start, w))
-    # Merge tiny gaps inside a single pose if there are more segments than expected
-    while len(segs) > expected_n:
-        best_i = min(range(len(segs) - 1), key=lambda i: segs[i + 1][0] - segs[i][1])
-        segs[best_i] = (segs[best_i][0], segs[best_i + 1][1])
-        segs.pop(best_i + 1)
-    if len(segs) != expected_n:
-        cw = w / expected_n
-        return [clean_alpha_bbox(img.crop((int(c * cw), 0, int((c + 1) * cw), h))) for c in range(expected_n)]
-    return [clean_alpha_bbox(img.crop((max(0, x0 - 2), 0, min(w, x1 + 2), h))) for x0, x1 in segs]
-
-
-def smart_grid(path, cols, row_bands, x0=0, x1=None):
-    im = Image.open(path).convert("RGBA")
-    W, H = im.size
-    if x1 is None:
-        x1 = W
-    out_rows = []
-    # Quick helper: remove white background per row strip
-    for ry0, ry1 in row_bands:
-        strip = im.crop((x0, ry0, x1, ry1))
-        # Flood-like white cleanup using build_supreme_assets logic on the strip
-        s_px = strip.load()
-        sw, sh = strip.size
-        for y in range(sh):
-            for x in range(sw):
-                r, g, b, a = s_px[x, y]
-                if a > 0 and r > 240 and g > 240 and b > 240:
-                    s_px[x, y] = (r, g, b, 0)
-        out_rows.append(split_row_by_alpha(strip, expected_n=cols))
-    return out_rows
-
-
 def build_bruxo():
-    # 1. Portrait (crop out the "FRONT" label on the right)
     p_im = Image.open(os.path.join(B1, "Aproximar_rosto_de_pessoa_79c1a910.png")).convert("RGBA")
     p_crop = clean_alpha_bbox(p_im.crop((0, 10, 468, 448)))
     port_out = os.path.join(ROOT, "assets", "portraits", "bruxo.png")
@@ -174,14 +139,14 @@ def build_bruxo():
     print(f"Saved bruxo portrait: {port_out} ({port_img.size})")
 
     entries, anims = [], {}
-    STD_H = 88.0  # normal light wizard height
+    STD_H = 88.0
 
-    # idle (idle_28a47af6.png: 2000x1125, 6x2)
+    # idle
     idle_rows = smart_grid(os.path.join(B2, "idle_28a47af6.png"), 6, [(20, 555), (575, 1110)])
     idle_cells = idle_rows[0] + idle_rows[1][:2]
     add_anim_to(entries, anims, "idle", idle_cells, idle_cells[0].height, STD_H, fps=6, loop=True)
 
-    # walk / dash / jump (Creating_basic_movement_frames_e7ceb20c.png: labels left x0=235)
+    # walk / dash / jump / crouch
     mv_rows = smart_grid(
         os.path.join(B1, "Creating_basic_movement_frames_e7ceb20c.png"),
         6, [(10, 365), (390, 740), (755, 1115)], x0=235, x1=1990
@@ -191,7 +156,7 @@ def build_bruxo():
     add_anim_to(entries, anims, "jump", mv_rows[2][1:], mv_rows[2][0].height, STD_H, fps=10, loop=False)
     add_anim_to(entries, anims, "crouch", [mv_rows[2][1]], mv_rows[2][0].height, STD_H, fps=1, loop=True)
 
-    # block / hit / heavy (book strike) (defesa_hit_golpe_K_7414e68c.png: labels left x0=235)
+    # block / hit / heavy (book strike)
     dh_rows = smart_grid(
         os.path.join(B1, "defesa_hit_golpe_K_7414e68c.png"),
         6, [(10, 370), (390, 745), (755, 1115)], x0=235, x1=1990
@@ -200,36 +165,36 @@ def build_bruxo():
     add_anim_to(entries, anims, "hit", dh_rows[1][:5], dh_rows[1][0].height, STD_H, fps=11, loop=False)
     add_anim_to(entries, anims, "heavy", dh_rows[2], dh_rows[2][5].height, STD_H, fps=13, loop=False)
 
-    # light (J: fireball cast, golpe_J_06d63564.png: 2000x1125, 6x1)
+    # light (J: fireball cast)
     j_rows = smart_grid(os.path.join(B2, "golpe_J_06d63564.png"), 6, [(180, 940)])
     add_anim_to(entries, anims, "light", j_rows[0], j_rows[0][0].height, STD_H, fps=14, loop=False)
 
-    # kick (K: golden sword materialized, Golpe_K_0da06223.png: 2000x1125, exact manual cuts)
+    # kick (L: golden sword materialized) — exact column cuts around each sprite
     k_im = Image.open(os.path.join(B2, "Golpe_K_0da06223.png")).convert("RGBA")
-    k_xs = [0, 310, 625, 930, 1265, 1665, 2000]
-    k_cells = [clean_alpha_bbox(k_im.crop((k_xs[i], 200, k_xs[i + 1], 930))) for i in range(6)]
+    k_cuts = [20, 295, 610, 920, 1225, 1650, 1990]
+    k_cells = [clean_alpha_bbox(k_im.crop((k_cuts[i], 190, k_cuts[i + 1], 940))) for i in range(6)]
     add_anim_to(entries, anims, "kick", k_cells, k_cells[0].height, STD_H, fps=13, loop=False)
     add_anim_to(entries, anims, "jump_kick", k_cells[2:6], k_cells[0].height, STD_H, fps=12, loop=False)
 
-    # special1 (U: flaming goat head + projectile, especial_1_U_f28e5200.png: 2000x1125, 6x2 with top headers)
-    sp1_rows = smart_grid(
-        os.path.join(B1, "especial_1_U_f28e5200.png"),
-        6, [(115, 585), (710, 1085)], x0=10, x1=1990
-    )
-    add_anim_to(entries, anims, "special1", sp1_rows[0], sp1_rows[0][0].height, STD_H, fps=12, loop=False)
-    add_anim_to(entries, anims, "projectile", sp1_rows[1][:5], sp1_rows[1][2].height, 58, fps=12, loop=True, center_y=True)
+    # special1 (U: flaming goat head + projectile) — exact alpha-valley cuts!
+    sp1_im = Image.open(os.path.join(B1, "especial_1_U_f28e5200.png")).convert("RGBA")
+    sp1_top = find_alpha_valleys(sp1_im, 120, 585, 6, x0=10, x1=1990, search_frac=0.55)
+    sp1_bot_segs = [(76, 278), (333, 597), (632, 946), (980, 1300), (1334, 1626), (1663, 1942)]
+    sp1_bot = [clean_alpha_bbox(sp1_im.crop((a, 715, b, 1085))) for a, b in sp1_bot_segs]
+    add_anim_to(entries, anims, "special1", sp1_top, sp1_top[0].height, STD_H, fps=12, loop=False)
+    add_anim_to(entries, anims, "projectile", sp1_bot[:5], sp1_bot[2].height, 56, fps=12, loop=True, center_y=True)
 
-    # special2 (I: portal punch + rising blue fist, especial_2_I_ba8a4600.png: 2000x1125, 6x2)
+    # special2 (I: portal punch + rising blue fist)
     sp2_rows = smart_grid(os.path.join(B2, "especial_2_I_ba8a4600.png"), 6, [(12, 540), (575, 1110)])
     add_anim_to(entries, anims, "special2", sp2_rows[0], sp2_rows[0][0].height, STD_H, fps=9, loop=False)
-    add_anim_to(entries, anims, "portal_fist", sp2_rows[1], sp2_rows[1][4].height, 130, fps=11, loop=False)
+    add_anim_to(entries, anims, "portal_fist", sp2_rows[1], sp2_rows[1][4].height, 102, fps=11, loop=False)
 
-    # super (riding demonic goat dash, SUPER_DASH_BODE_8a3cdf6b.png: 2000x1125, 6x2)
+    # super (riding demonic goat dash)
     sup_rows = smart_grid(os.path.join(B3, "SUPER_DASH_BODE_8a3cdf6b.png"), 6, [(40, 560), (565, 1085)])
     sup_cells = sup_rows[0] + sup_rows[1]
     add_anim_to(entries, anims, "super", sup_cells, sup_cells[0].height, STD_H + 14, fps=12, loop=False)
 
-    # ko & win (derrota_e_comemoração_e25eab72.png: 2000x1125, 6x2 — tighter row split to avoid demon horns leaking into ko!)
+    # ko & win
     kw_rows = smart_grid(os.path.join(B1, "derrota_e_comemoração_e25eab72.png"), 6, [(20, 445), (470, 1115)])
     add_anim_to(entries, anims, "ko", kw_rows[0], kw_rows[0][0].height, STD_H, fps=7, loop=False)
     add_anim_to(entries, anims, "win", kw_rows[1], kw_rows[1][0].height, STD_H + 46, fps=6, loop=False)
@@ -252,9 +217,7 @@ def build_bruxo():
 
 
 def build_demonio():
-    STD_H = 104.0  # imposing heavy demon height
-
-    # Basic sheets (all 1344x756, 6x3)
+    STD_H = 104.0
     s_base = crop_grid(os.path.join(B1, "Demonic_goat_sprite_sheet_b374ca91.png"), 6, 3, y0=6, y1=750)
     s_claw = crop_grid(os.path.join(B1, "Demonic_goat_sprite_sheet_combat…_6a63b0d8.png"), 6, 3, y0=6, y1=750)
     s_spin = crop_grid(os.path.join(B1, "Demonic_goat_fighting_sprite_sheet_c3d5cc16.png"), 6, 3, y0=6, y1=750)
@@ -263,7 +226,6 @@ def build_demonio():
     s_slam = crop_grid(os.path.join(B2, "Pixel_art_goat_fighting_sprite_f6af0572.png"), 6, 3, y0=6, y1=750)
     s_jab  = crop_grid(os.path.join(B2, "Pixel_art_goat_fighting_sprite_77ecb4c3.png"), 6, 3, y0=6, y1=750)
 
-    # Portrait (roaring demonic goat)
     port_out = os.path.join(ROOT, "assets", "portraits", "demonio.png")
     port_img = scale_to_height(s_base[2][4], 320)
     port_img.save(port_out, optimize=True)
@@ -271,28 +233,22 @@ def build_demonio():
 
     entries, anims = [], {}
     ref_h = s_base[0][0].height
-
     add_anim_to(entries, anims, "idle", s_base[0], ref_h, STD_H, fps=6, loop=True)
     add_anim_to(entries, anims, "walk", s_base[1], ref_h, STD_H, fps=9, loop=True)
     add_anim_to(entries, anims, "block", s_base[2][:3], ref_h, STD_H, fps=6, loop=True)
     add_anim_to(entries, anims, "win", s_base[2][3:6] + s_jump[2][:3], ref_h, STD_H + 4, fps=7, loop=False)
-
     add_anim_to(entries, anims, "dash", s_claw[1], ref_h, STD_H, fps=13, loop=True)
     add_anim_to(entries, anims, "crouch", [s_spin[2][0], s_spin[2][5]], ref_h, STD_H, fps=3, loop=True)
-
     add_anim_to(entries, anims, "jump", s_jump[0], ref_h, STD_H + 8, fps=10, loop=False)
     add_anim_to(entries, anims, "jump_kick", s_spin[2][1:6], ref_h, STD_H + 6, fps=11, loop=False)
-
     add_anim_to(entries, anims, "hit", s_jump[1][3:6], ref_h, STD_H, fps=9, loop=False)
     add_anim_to(entries, anims, "ko", s_jump[2][3:6], ref_h, STD_H, fps=6, loop=False)
-
-    # Heavy physical attacks
-    add_anim_to(entries, anims, "light", s_jab[0], ref_h, STD_H, fps=13, loop=False)      # heavy jab
-    add_anim_to(entries, anims, "kick", s_kick[0], ref_h, STD_H, fps=12, loop=False)      # front hoof kick
-    add_anim_to(entries, anims, "heavy", s_claw[0], ref_h, STD_H, fps=12, loop=False)     # furious claw combo
-    add_anim_to(entries, anims, "special1", s_slam[2], ref_h, STD_H + 8, fps=11, loop=False)  # earthquake ground slam
-    add_anim_to(entries, anims, "special2", s_claw[2], ref_h, STD_H + 10, fps=12, loop=False) # brutal uppercut
-    add_anim_to(entries, anims, "super", s_spin[1] + s_jab[1], ref_h, STD_H + 10, fps=13, loop=False) # demon rampage
+    add_anim_to(entries, anims, "light", s_jab[0], ref_h, STD_H, fps=13, loop=False)
+    add_anim_to(entries, anims, "kick", s_kick[0], ref_h, STD_H, fps=12, loop=False)
+    add_anim_to(entries, anims, "heavy", s_claw[0], ref_h, STD_H, fps=12, loop=False)
+    add_anim_to(entries, anims, "special1", s_slam[2], ref_h, STD_H + 8, fps=11, loop=False)
+    add_anim_to(entries, anims, "special2", s_claw[2], ref_h, STD_H + 10, fps=12, loop=False)
+    add_anim_to(entries, anims, "super", s_spin[1] + s_jab[1], ref_h, STD_H + 10, fps=13, loop=False)
 
     atlas, meta = pack_atlas(entries, atlas_w=2048, pad=4)
     out_png = os.path.join(ROOT, "assets", "sprites", "demonio.png")
@@ -312,7 +268,6 @@ def build_demonio():
 
 
 def build_supreme_and_stage():
-    # Illuminati book interior stage background
     bg_src = Image.open(os.path.join(B2, "Illuminati_summoning_circle_igni…_bf9eaabb.jpg")).convert("RGB")
     bg_out = bg_src.resize((1280, 720), Image.Resampling.LANCZOS)
     bg_path = os.path.join(ROOT, "assets", "supreme", "illuminati_book.jpg")
@@ -321,29 +276,37 @@ def build_supreme_and_stage():
 
     entries, anims = [], {}
 
-    # 1. Portrait cut-in (Wizard_casting_spell_sprite_sheet_f96eb0cc.png: 2000x1125, 6x2)
-    port_cells = flat_grid(os.path.join(B3, "Wizard_casting_spell_sprite_sheet_f96eb0cc.png"), 6, 2, y0=12, y1=1112, clean=True)
+    # 1. Portrait cut-in (12 clean frames)
+    port_rows = smart_grid(os.path.join(B3, "Wizard_casting_spell_sprite_sheet_f96eb0cc.png"), 6, [(12, 550), (575, 1110)])
+    port_cells = port_rows[0] + port_rows[1]
     for i, c in enumerate(port_cells):
         img = scale_to_height(c, 190)
         k = f"portrait_{i}"
         entries.append((k, img, {"ax": round(img.width / 2, 1), "ay": round(img.height / 2, 1)}))
     anims["portrait"] = {"frames": [f"portrait_{i}" for i in range(len(port_cells))], "fps": 11, "loop": False}
 
-    # 2. Portal suck (Pixel_art_wizard_summoning_portal_81a9c0d5.png: 2000x1125, 6x2)
-    portal_cells = flat_grid(os.path.join(B3, "Pixel_art_wizard_summoning_portal_81a9c0d5.png"), 6, 2, y0=12, y1=1112)
-    add_anim_to(entries, anims, "portal", portal_cells, portal_cells[0].height, 118, fps=11, loop=False)
+    # Consistent supreme character height matching normal Bruxo STD_H = 88!
+    SUP_H = 88.0
 
-    # 3. Book burst inside the grimoire (Pixel_art_wizard_spell_sheet_c71fb47b.png: 2000x1125, 6x2)
-    burst_cells = flat_grid(os.path.join(B2, "Pixel_art_wizard_spell_sheet_c71fb47b.png"), 6, 2, y0=12, y1=1112)
-    add_anim_to(entries, anims, "book_burst", burst_cells, burst_cells[0].height, 128, fps=10, loop=False)
+    # 2. Portal suck (alpha-valley cuts so NO clipped neighbor edges, scaled uniformly by standing body height!)
+    p_rows = smart_grid(os.path.join(B3, "Pixel_art_wizard_summoning_portal_81a9c0d5.png"), 6, [(12, 550), (575, 1110)], search_frac=0.50)
+    portal_cells = p_rows[0] + p_rows[1]
+    add_anim_to(entries, anims, "portal", portal_cells, portal_cells[0].height, SUP_H, fps=11, loop=False)
 
-    # 4. Closing spellbook (Wizard_closing_spellbook_in_victory_764bb136.png: 2000x1125, 6x2)
-    close_cells = flat_grid(os.path.join(B3, "Wizard_closing_spellbook_in_victory_764bb136.png"), 6, 2, y0=12, y1=1112)
-    add_anim_to(entries, anims, "close", close_cells, close_cells[0].height, 118, fps=11, loop=False)
+    # 3. Book burst (exact clean segments, uniform scale matching Bruxo!)
+    b_rows = smart_grid(os.path.join(B2, "Pixel_art_wizard_spell_sheet_c71fb47b.png"), 6, [(12, 550), (575, 1110)], search_frac=0.45)
+    burst_cells = b_rows[0] + b_rows[1]
+    add_anim_to(entries, anims, "book_burst", burst_cells, burst_cells[0].height, SUP_H + 8, fps=10, loop=False)
 
-    # 5. Boss Phase 2 Transformation (Wizard_transforms_into_demonic_goat_044ed254.png: 1344x756, 6x2)
-    tf_cells = flat_grid(os.path.join(B3, "Wizard_transforms_into_demonic_goat_044ed254.png"), 6, 2, y0=6, y1=750)
-    add_anim_to(entries, anims, "transform", tf_cells, tf_cells[0].height, 126, fps=8, loop=False)
+    # 4. Closing spellbook (exact clean segments, uniform scale matching Bruxo!)
+    c_rows = smart_grid(os.path.join(B3, "Wizard_closing_spellbook_in_victory_764bb136.png"), 6, [(12, 550), (575, 1110)], search_frac=0.45)
+    close_cells = c_rows[0] + c_rows[1]
+    add_anim_to(entries, anims, "close", close_cells, close_cells[11].height, SUP_H, fps=11, loop=False)
+
+    # 5. Boss Phase 2 Transformation
+    tf_rows = smart_grid(os.path.join(B3, "Wizard_transforms_into_demonic_goat_044ed254.png"), 6, [(6, 375), (385, 750)], search_frac=0.45)
+    tf_cells = tf_rows[0] + tf_rows[1]
+    add_anim_to(entries, anims, "transform", tf_cells, tf_cells[0].height, 110, fps=8, loop=False)
 
     atlas, meta = pack_atlas(entries, atlas_w=2048, pad=4)
     out_png = os.path.join(ROOT, "assets", "supreme", "bruxo_supreme.png")

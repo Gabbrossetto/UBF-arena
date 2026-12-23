@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=102';
-import { getFighterClass, DEMON_BOSS } from './roster.js?v=116';
+import { Fighter } from './fighter.js?v=103';
+import { getFighterClass, DEMON_BOSS } from './roster.js?v=117';
 import { FighterAI } from './ai.js?v=102';
 import { STAGES, TRAINING_STAGE, drawStageBackground } from './stage.js?v=91';
 import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=99';
@@ -3242,38 +3242,28 @@ export class GameEngine {
         ctx.restore();
       }
 
-      // Draw giant rock/concrete arena chunk ripped overhead by Anão Bombado
-      if (style === 'dwarf_meteor' && sup.phase === 'exec_arena' && sup.timer >= 0.55) {
-        const lp = Math.min(1, (sup.timer - 0.55) / 1.15);
-        const bx = drawX + Math.sin(t * 42) * (lp < 0.85 ? 5 : 2);
-        const by = this.stage.floorY - 22 - lp * 175;
-        const r = 46 + lp * 28;
-        ctx.save();
-        ctx.translate(bx, by);
-        ctx.rotate(Math.sin(t * 14) * 0.06);
-        ctx.fillStyle = '#57534e';
-        ctx.strokeStyle = '#1c1917';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        for (let i = 0; i < 9; i++) {
-          const a = (i / 9) * Math.PI * 2;
-          const rr = r * (0.82 + ((i * 37) % 10) * 0.032);
-          const px = Math.cos(a) * rr;
-          const py = Math.sin(a) * rr * 0.78;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+      // Draw GIANT earth/grass slab ripped overhead by Anão Bombado (user-provided slab sprites!)
+      if (style === 'dwarf_meteor' && sup.phase === 'exec_arena' && sup.timer >= 0.48) {
+        const lp = Math.min(1, (sup.timer - 0.48) / 1.25);
+        const sKey = lp < 0.45 ? 'slab_0' : 'slab_1';
+        const sf = supAtlas && supAtlas.data && supAtlas.data.frames[sKey];
+        if (sf) {
+          const bx = drawX + Math.sin(t * 36) * (lp < 0.85 ? 4 : 2);
+          const by = this.stage.floorY - 62 - lp * 190;
+          const slabSc = 1.35 + lp * 0.45;
+          ctx.save();
+          ctx.translate(bx, by);
+          ctx.rotate(Math.sin(t * 10) * 0.04);
+          ctx.drawImage(
+            supAtlas.img,
+            sf.x, sf.y, sf.w, sf.h,
+            -(sf.ax ?? sf.w / 2) * slabSc,
+            -(sf.ay ?? sf.h / 2) * slabSc,
+            sf.w * slabSc,
+            sf.h * slabSc
+          );
+          ctx.restore();
         }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(-r * 0.4, -r * 0.2);
-        ctx.lineTo(r * 0.12, r * 0.12);
-        ctx.lineTo(r * 0.45, -r * 0.15);
-        ctx.stroke();
-        ctx.restore();
       }
 
       // Draw defender getting electrocuted then whipped by Pano de Pia's stinky cloth
@@ -3418,29 +3408,29 @@ export class GameEngine {
     if (sup.phase === 'exec_sky') {
       const style = sup.move.supremeStyle || 'jobson_menorah';
       if (style === 'bruxo_book') {
-        const bgImg = this.assets.stages && (this.assets.stages.illuminati_book || this.assets.stages.sky_bg);
-        if (bgImg) {
-          ctx.drawImage(bgImg, 0, 0, 1280, 720);
-        } else {
-          ctx.fillStyle = '#12081c';
-          ctx.fillRect(0, 0, 1280, 720);
-        }
-        const pulse = 0.22 + 0.14 * Math.sin(this.time * 18);
-        ctx.fillStyle = `rgba(124, 58, 237, ${pulse})`;
+        // Keep the current battle arena visible (do NOT swap map!) with a dark arcane vignette
+        const pulse = 0.24 + 0.14 * Math.sin(this.time * 18);
+        ctx.save();
+        const vg = ctx.createRadialGradient(640, 360, 120, 640, 360, 760);
+        vg.addColorStop(0, `rgba(124, 58, 237, ${pulse * 0.45})`);
+        vg.addColorStop(1, `rgba(15, 10, 30, ${0.58 + pulse * 0.25})`);
+        ctx.fillStyle = vg;
         ctx.fillRect(0, 0, 1280, 720);
+        ctx.restore();
 
         const att = sup.attacker;
         const def = sup.defender;
         const p = Math.min(1, sup.timer / 2.05);
+        const attScale = att.config.scale || 2.05;
         ctx.save();
-        const defX = 640 + Math.sin(this.time * 22) * 58;
-        const defY = 420 - Math.abs(Math.sin(this.time * 12)) * 95;
+        const defX = def.x - this.camX + Math.sin(this.time * 22) * 38;
+        const defY = this.stage.floorY - 56 - Math.abs(Math.sin(this.time * 12)) * 84;
         ctx.translate(defX, defY);
-        ctx.rotate(Math.sin(this.time * 18) * 0.45);
+        ctx.rotate(Math.sin(this.time * 18) * 0.35);
         ctx.scale(def.facing * (def.config.scale || 2.1), def.config.scale || 2.1);
         const df = def.getCurrentFrame();
         if (df && def.atlasImg) {
-          ctx.filter = `brightness(${0.7 + 0.8 * Math.sin(this.time * 40)}) contrast(1.25)`;
+          ctx.filter = `brightness(${0.7 + 0.7 * Math.sin(this.time * 40)}) contrast(1.22)`;
           ctx.drawImage(def.atlasImg, df.x, df.y, df.w, df.h, -df.ax, -df.ay, df.w, df.h);
         }
         ctx.restore();
@@ -3450,8 +3440,8 @@ export class GameEngine {
           const fr = supAtlas.data.frames[`book_burst_${idx}`];
           if (fr) {
             ctx.save();
-            ctx.translate(640 - 210 * att.facing, 480);
-            ctx.scale(att.facing * 2.1, 2.1);
+            ctx.translate(att.x - this.camX, this.stage.floorY);
+            ctx.scale(att.facing * attScale, attScale);
             ctx.drawImage(supAtlas.img, fr.x, fr.y, fr.w, fr.h, -fr.ax, -fr.ay, fr.w, fr.h);
             ctx.restore();
           }
@@ -3462,79 +3452,75 @@ export class GameEngine {
         const att = sup.attacker;
         const def = sup.defender;
         const sc = att.config.scale || 2.05;
-        const drawBoulder = (bx, by, r, fieryAmt, rot) => {
-          ctx.save();
-          ctx.translate(bx, by);
-          ctx.rotate(rot);
-          if (fieryAmt > 0) {
-            const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.9);
-            g.addColorStop(0, `rgba(255, 255, 255, ${0.75 * fieryAmt})`);
-            g.addColorStop(0.45, `rgba(251, 146, 60, ${0.65 * fieryAmt})`);
-            g.addColorStop(1, 'rgba(234, 88, 12, 0)');
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.fillStyle = '#57534e';
-          ctx.strokeStyle = '#1c1917';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          const pts = 9;
-          for (let i = 0; i < pts; i++) {
-            const a = (i / pts) * Math.PI * 2;
-            const rr = r * (0.82 + ((i * 37) % 10) * 0.032);
-            const px = Math.cos(a) * rr;
-            const py = Math.sin(a) * rr * 0.78;
-            if (i === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-          }
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          // Cracked asphalt/lava highlight seams
-          ctx.strokeStyle = fieryAmt > 0.3 ? '#f97316' : '#a8a29e';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(-r * 0.45, -r * 0.2);
-          ctx.lineTo(r * 0.1, r * 0.1);
-          ctx.lineTo(r * 0.5, -r * 0.15);
-          ctx.stroke();
-          ctx.restore();
-        };
+        // Stand far back so the giant slab flies dramatically across the whole arena!
+        const defScreenX = def.x - this.camX;
+        const attScreenX = defScreenX > W * 0.5 ? 165 : (W - 165);
+        const throwDir = defScreenX > attScreenX ? 1 : -1;
 
-        // Draw Anão Bombado hurling the boulder
+        // Draw Anão Bombado hurling the giant slab from afar
         if (supAtlas && supAtlas.img && supAtlas.data) {
           const p = Math.min(1, sup.timer / 1.45);
           const idx = 8 + Math.min(3, Math.floor(p * 4));
           const f = supAtlas.data.frames[`lift_${idx}`];
           if (f) {
             ctx.save();
-            ctx.translate(att.x - this.camX, this.stage.floorY);
-            ctx.scale(att.facing, 1);
+            ctx.translate(attScreenX, this.stage.floorY);
+            ctx.scale(throwDir, 1);
             ctx.imageSmoothingEnabled = false;
             ctx.drawImage(supAtlas.img, f.x, f.y, f.w, f.h, -(f.ax ?? f.w / 2) * sc, -(f.ay ?? f.h) * sc, f.w * sc, f.h * sc);
             ctx.restore();
           }
-        }
 
-        // Giant blazing boulder flying straight from Anão Bombado into the enemy!
-        if (sup.timer < 0.86) {
-          const fp = Math.min(1, sup.timer / 0.80);
-          const sx = att.x - this.camX + att.facing * 20;
-          const sy = this.stage.floorY - 195;
-          const tx = def.x - this.camX;
-          const ty = this.stage.floorY - 68;
-          const bx = sx + (tx - sx) * fp;
-          const by = sy + (ty - sy) * fp - Math.sin(fp * Math.PI) * 58;
-          drawBoulder(bx, by, 68 + fp * 14, 0.45 + fp * 0.55, t * 7 * att.facing);
-        } else {
-          // Bright orange-white meteor impact flash into the crater stage
-          const ip = (sup.timer - 0.80) / 0.65;
-          ctx.save();
-          ctx.fillStyle = `rgba(255, 237, 213, ${Math.max(0, (1 - ip) * 0.82)})`;
-          ctx.fillRect(0, 0, W, H);
-          ctx.restore();
+          // MASSIVE earth/grass slab flying across the arena (slab_2/slab_3 -> slab_4 shattering!)
+          if (sup.timer < 0.80) {
+            const fp = Math.min(1, sup.timer / 0.80);
+            const sx = attScreenX + throwDir * 30;
+            const sy = this.stage.floorY - 210;
+            const tx = defScreenX;
+            const ty = this.stage.floorY - 78;
+            const bx = sx + (tx - sx) * fp;
+            const by = sy + (ty - sy) * fp - Math.sin(fp * Math.PI) * 95;
+            const sKey = Math.floor(sup.timer * 14) % 2 === 0 ? 'slab_2' : 'slab_3';
+            const sf = supAtlas.data.frames[sKey];
+            if (sf) {
+              const slabSc = 1.65 + fp * 0.35;
+              ctx.save();
+              ctx.translate(bx, by);
+              ctx.rotate(t * 5.2 * throwDir);
+              ctx.drawImage(
+                supAtlas.img,
+                sf.x, sf.y, sf.w, sf.h,
+                -(sf.ax ?? sf.w / 2) * slabSc,
+                -(sf.ay ?? sf.h / 2) * slabSc,
+                sf.w * slabSc,
+                sf.h * slabSc
+              );
+              ctx.restore();
+            }
+          } else {
+            // Shattering slab_4 on impact + flash into crater stage!
+            const ip = Math.min(1, (sup.timer - 0.80) / 0.65);
+            const sf = supAtlas.data.frames['slab_4'];
+            if (sf) {
+              const slabSc = 1.95 + ip * 0.45;
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, 1 - ip * 0.75);
+              ctx.translate(defScreenX, this.stage.floorY - 105);
+              ctx.drawImage(
+                supAtlas.img,
+                sf.x, sf.y, sf.w, sf.h,
+                -(sf.ax ?? sf.w / 2) * slabSc,
+                -(sf.ay ?? sf.h / 2) * slabSc,
+                sf.w * slabSc,
+                sf.h * slabSc
+              );
+              ctx.restore();
+            }
+            ctx.save();
+            ctx.fillStyle = `rgba(255, 237, 213, ${Math.max(0, (1 - ip) * 0.72)})`;
+            ctx.fillRect(0, 0, W, H);
+            ctx.restore();
+          }
         }
         return;
       }
