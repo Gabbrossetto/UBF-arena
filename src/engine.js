@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
 import { Fighter } from './fighter.js?v=104';
-import { getFighterClass, DEMON_BOSS } from './roster.js?v=119';
+import { getFighterClass, DEMON_BOSS } from './roster.js?v=121';
 import { FighterAI } from './ai.js?v=102';
 import { STAGES, TRAINING_STAGE, drawStageBackground } from './stage.js?v=91';
 import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=99';
@@ -1710,7 +1710,19 @@ export class GameEngine {
             const facing = def.x >= att.x ? 1 : -1;
             att.facing = facing;
             def.facing = -facing;
-            const startX = Math.max(110, Math.min(this.stageWidth - 110, def.x - facing * 135));
+            const sStyleStart = sup.move?.supremeStyle;
+            let startX;
+            if (sStyleStart === 'dwarf_meteor') {
+              // Start FAR across the arena from the defender so there is ZERO teleporting!
+              const defScreenX = def.x - this.camX;
+              const desiredScreenX = defScreenX > 640 ? 165 : (1280 - 165);
+              startX = Math.max(110, Math.min(this.stageWidth - 110, this.camX + desiredScreenX));
+              const dFace = def.x >= startX ? 1 : -1;
+              att.facing = dFace;
+              def.facing = -dFace;
+            } else {
+              startX = Math.max(110, Math.min(this.stageWidth - 110, def.x - facing * 135));
+            }
             att.x = startX;
             att.y = 0;
             att.vx = 0;
@@ -1813,29 +1825,72 @@ export class GameEngine {
       if (style === 'dwarf_meteor') {
         sup.beatFlags = sup.beatFlags || {};
         const att = sup.attacker;
-        if (sup.timer >= 0.45 && !sup.beatFlags.crack) {
-          sup.beatFlags.crack = true;
-          this.shake = 12;
+        const grabX = att.x + att.facing * 24;
+        // Continuous escalating earthquake tremor while tearing the massive slab out of the arena!
+        if (sup.timer >= 0.35 && sup.timer < 3.05) {
+          const strainP = Math.min(1, (sup.timer - 0.35) / 2.25);
+          this.shake = Math.max(this.shake, 5 + strainP * 15);
+          if (Math.random() < 0.45 + strainP * 0.40) {
+            this.spawnSparks(grabX + (Math.random() - 0.5) * 95, -8 - Math.random() * 24, Math.random() < 0.5 ? '#f59e0b' : '#78350f', 2, false);
+          }
+        }
+        if (sup.timer >= 0.38 && !sup.beatFlags.crack1) {
+          sup.beatFlags.crack1 = true;
+          this.shake = 14;
           this.audio.hitHeavy();
-          this.spawnSparks(att.x, -16, '#f59e0b', 22, false);
-          this.spawnFloatingText(att.x, -155, 'ARRANCANDO!', '#fbbf24');
+          this.spawnSparks(grabX, -14, '#f59e0b', 22, false);
+          this.spawnFloatingText(att.x, -142, 'HNNNNGH...!', '#fde047');
           this.groundWaves.push({
-            x: att.x,
+            x: grabX,
             y: this.stage.floorY + 2,
             r: 14,
-            maxR: 195,
+            maxR: 185,
             color: '#f59e0b',
-            life: 0.42,
-            maxLife: 0.42,
+            life: 0.48,
+            maxLife: 0.48,
           });
         }
-        if (sup.timer >= 1.25 && !sup.beatFlags.lift) {
-          sup.beatFlags.lift = true;
+        if (sup.timer >= 1.10 && !sup.beatFlags.crack2) {
+          sup.beatFlags.crack2 = true;
           this.shake = 18;
-          this.audio.special();
-          this.spawnSparks(att.x, -120, '#fde047', 26, false);
+          this.audio.hitHeavy();
+          this.spawnSparks(grabX, -24, '#d97706', 28, false);
+          this.spawnFloatingText(att.x, -158, 'ARRANCANDO!!', '#fbbf24');
+          this.groundWaves.push({
+            x: grabX,
+            y: this.stage.floorY + 2,
+            r: 18,
+            maxR: 255,
+            color: '#f97316',
+            life: 0.55,
+            maxLife: 0.55,
+          });
         }
-        if (sup.timer >= 2.05) {
+        if (sup.timer >= 1.85 && !sup.beatFlags.rip) {
+          sup.beatFlags.rip = true;
+          this.shake = 24;
+          this.audio.hitHeavy();
+          this.audio.special();
+          this.spawnSparks(grabX, -52, '#f97316', 36, false);
+          this.spawnSparks(grabX, -52, '#fde047', 18, true);
+          this.groundWaves.push({
+            x: grabX,
+            y: this.stage.floorY + 2,
+            r: 22,
+            maxR: 310,
+            color: '#fde047',
+            life: 0.60,
+            maxLife: 0.60,
+          });
+        }
+        if (sup.timer >= 2.45 && !sup.beatFlags.hoist) {
+          sup.beatFlags.hoist = true;
+          this.shake = 22;
+          this.audio.special();
+          this.spawnSparks(att.x, -155, '#fde047', 30, true);
+          this.spawnFloatingText(att.x, -210, 'PESADO DEMAIS!!', '#f97316');
+        }
+        if (sup.timer >= 3.15) {
           sup.phase = 'exec_sky';
           sup.timer = 0;
           sup.beatFlags = {};
@@ -2199,7 +2254,7 @@ export class GameEngine {
           this.audio.special();
           this.spawnFloatingText(att.x, -162, 'METEORO!', '#f97316');
         }
-        if (sup.timer >= 0.80 && !sup.beatFlags.impact) {
+        if (sup.timer >= 0.95 && !sup.beatFlags.impact) {
           sup.beatFlags.impact = true;
           // Permanently transform arena into the meteor crater stage right on boulder impact!
           this.stage = METEOR_CRATER_STAGE;
@@ -2246,7 +2301,7 @@ export class GameEngine {
             this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#fbbf24');
           }
         }
-        if (sup.timer >= 1.45) {
+        if (sup.timer >= 1.60) {
           sup.phase = 'exec_finish';
           sup.timer = 0;
         }
@@ -3177,9 +3232,21 @@ export class GameEngine {
         }
       } else if (style === 'dwarf_meteor') {
         if (sup.phase === 'exec_arena') {
-          const p = Math.min(1, sup.timer / 2.05);
-          const idx = Math.min(7, Math.floor(p * 8));
+          // Deliberate heavy pacing: grip ground (0..1), strain pulling (2..5), hoist giant slab overhead (6..7)
+          let idx = 0;
+          if (sup.timer < 0.35) idx = 0;
+          else if (sup.timer < 0.75) idx = 1;
+          else if (sup.timer < 1.15) idx = 2;
+          else if (sup.timer < 1.55) idx = 3;
+          else if (sup.timer < 1.95) idx = 4;
+          else if (sup.timer < 2.35) idx = 5;
+          else if (sup.timer < 2.75) idx = 6;
+          else idx = 7;
           fKey = `lift_${idx}`;
+          if (sup.timer >= 0.45 && sup.timer < 3.05) {
+            // Subtle physical trembling under the immense weight of the arena slab
+            drawX += Math.sin(t * 70) * 3.5;
+          }
         } else {
           fKey = 'lift_11';
         }
@@ -3555,6 +3622,54 @@ export class GameEngine {
           }
         }
       }
+      // Draw cracked earth fissure & giant slab visibly tearing out of the floor and rising overhead!
+      if (style === 'dwarf_meteor' && sup.phase === 'exec_arena' && sup.timer >= 0.35 && supAtlas && supAtlas.img && supAtlas.data) {
+        const grabScreenX = (att.x + att.facing * 18) - this.camX;
+        const floorY = this.stage.floorY;
+        const crackP = Math.min(1, (sup.timer - 0.35) / 1.50);
+        // Dark cracked ground fissure under his hands
+        ctx.save();
+        ctx.fillStyle = `rgba(28, 25, 23, ${0.45 + crackP * 0.45})`;
+        ctx.beginPath();
+        ctx.ellipse(grabScreenX, floorY + 2, 42 + crackP * 74, 8 + crackP * 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(245, 158, 11, ${0.5 + crackP * 0.45})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(grabScreenX - 45 - crackP * 55, floorY + 4);
+        ctx.lineTo(grabScreenX - 18, floorY - 3);
+        ctx.lineTo(grabScreenX + 16, floorY + 5);
+        ctx.lineTo(grabScreenX + 48 + crackP * 55, floorY + 1);
+        ctx.stroke();
+        ctx.restore();
+
+        // Giant slab ripping out of the ground (0.75s..2.35s) and held trembling overhead (2.35s..3.15s)
+        if (sup.timer >= 0.70) {
+          const riseP = Math.min(1, (sup.timer - 0.70) / 1.70);
+          const ease = riseP * riseP * (3 - 2 * riseP);
+          const sKey = riseP < 0.52 ? 'slab_0' : 'slab_1';
+          const sf = supAtlas.data.frames[sKey];
+          if (sf) {
+            const slabSc = 0.85 + ease * 0.85;
+            const trembleX = Math.sin(t * 78) * (4 + (1 - ease) * 3);
+            const trembleY = Math.cos(t * 64) * 2.5;
+            const sx = (att.x + att.facing * (28 * (1 - ease))) - this.camX + trembleX;
+            const sy = floorY - 20 - ease * 195 + trembleY;
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.rotate(Math.sin(t * 42) * 0.045);
+            ctx.drawImage(
+              supAtlas.img,
+              sf.x, sf.y, sf.w, sf.h,
+              -(sf.ax ?? sf.w / 2) * slabSc,
+              -(sf.ay ?? sf.h / 2) * slabSc,
+              sf.w * slabSc,
+              sf.h * slabSc
+            );
+            ctx.restore();
+          }
+        }
+      }
       return;
     }
 
@@ -3616,15 +3731,15 @@ export class GameEngine {
       if (style === 'dwarf_meteor') {
         const att = sup.attacker;
         const def = sup.defender;
-        const sc = att.config.scale || 2.05;
-        // Stand far back so the giant slab flies dramatically across the whole arena!
+        const sc = att.config.scale || 2.0;
+        // Keep Anão Bombado at his EXACT far arena position from exec_arena (ZERO teleporting!)
         const defScreenX = def.x - this.camX;
-        const attScreenX = defScreenX > W * 0.5 ? 165 : (W - 165);
-        const throwDir = defScreenX > attScreenX ? 1 : -1;
+        const attScreenX = att.x - this.camX;
+        const throwDir = att.facing || (defScreenX > attScreenX ? 1 : -1);
 
         // Draw Anão Bombado hurling the giant slab from afar
         if (supAtlas && supAtlas.img && supAtlas.data) {
-          const p = Math.min(1, sup.timer / 1.45);
+          const p = Math.min(1, sup.timer / 1.60);
           const idx = 8 + Math.min(3, Math.floor(p * 4));
           const f = supAtlas.data.frames[`lift_${idx}`];
           if (f) {
@@ -3637,21 +3752,21 @@ export class GameEngine {
           }
 
           // MASSIVE earth/grass slab flying across the arena (slab_2/slab_3 -> slab_4 shattering!)
-          if (sup.timer < 0.80) {
-            const fp = Math.min(1, sup.timer / 0.80);
-            const sx = attScreenX + throwDir * 30;
-            const sy = this.stage.floorY - 210;
+          if (sup.timer < 0.95) {
+            const fp = Math.min(1, sup.timer / 0.95);
+            const sx = attScreenX + throwDir * 24;
+            const sy = this.stage.floorY - 215;
             const tx = defScreenX;
             const ty = this.stage.floorY - 78;
             const bx = sx + (tx - sx) * fp;
-            const by = sy + (ty - sy) * fp - Math.sin(fp * Math.PI) * 95;
+            const by = sy + (ty - sy) * fp - Math.sin(fp * Math.PI) * 105;
             const sKey = Math.floor(sup.timer * 14) % 2 === 0 ? 'slab_2' : 'slab_3';
             const sf = supAtlas.data.frames[sKey];
             if (sf) {
-              const slabSc = 1.65 + fp * 0.35;
+              const slabSc = 1.70 + fp * 0.35;
               ctx.save();
               ctx.translate(bx, by);
-              ctx.rotate(t * 5.2 * throwDir);
+              ctx.rotate(t * 4.6 * throwDir);
               ctx.drawImage(
                 supAtlas.img,
                 sf.x, sf.y, sf.w, sf.h,
@@ -3664,7 +3779,7 @@ export class GameEngine {
             }
           } else {
             // Shattering slab_4 on impact + flash into crater stage!
-            const ip = Math.min(1, (sup.timer - 0.80) / 0.65);
+            const ip = Math.min(1, (sup.timer - 0.95) / 0.65);
             const sf = supAtlas.data.frames['slab_4'];
             if (sf) {
               const slabSc = 1.95 + ip * 0.45;

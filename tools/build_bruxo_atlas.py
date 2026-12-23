@@ -146,33 +146,54 @@ def build_bruxo():
     idle_cells = idle_rows[0] + idle_rows[1][:2]
     add_anim_to(entries, anims, "idle", idle_cells, idle_cells[0].height, STD_H, fps=6, loop=True)
 
-    # walk / dash / jump / crouch
+    # walk / dash / jump / crouch — all scaled by standing walk reference so body size never changes!
     mv_rows = smart_grid(
         os.path.join(B1, "Creating_basic_movement_frames_e7ceb20c.png"),
         6, [(10, 365), (390, 740), (755, 1115)], x0=235, x1=1990
     )
-    add_anim_to(entries, anims, "walk", mv_rows[0], mv_rows[0][0].height, STD_H, fps=9, loop=True)
-    add_anim_to(entries, anims, "dash", mv_rows[1], mv_rows[1][0].height, STD_H, fps=13, loop=True)
-    add_anim_to(entries, anims, "jump", mv_rows[2][1:], mv_rows[2][0].height, STD_H, fps=10, loop=False)
-    add_anim_to(entries, anims, "crouch", [mv_rows[2][1]], mv_rows[2][0].height, STD_H, fps=1, loop=True)
+    mv_ref = mv_rows[0][0].height
+    add_anim_to(entries, anims, "walk", mv_rows[0], mv_ref, STD_H, fps=9, loop=True)
+    add_anim_to(entries, anims, "dash", mv_rows[1], mv_ref, STD_H, fps=13, loop=True)
+    add_anim_to(entries, anims, "jump", mv_rows[2][1:], mv_ref, STD_H, fps=10, loop=False)
+    add_anim_to(entries, anims, "crouch", [mv_rows[2][1]], mv_ref, STD_H, fps=1, loop=True)
 
-    # block / hit / heavy (book strike)
+    # retreat & block (Illuminati golden triangle shield!), hit, heavy (book strike)
     dh_rows = smart_grid(
         os.path.join(B1, "defesa_hit_golpe_K_7414e68c.png"),
         6, [(10, 370), (390, 745), (755, 1115)], x0=235, x1=1990
     )
-    add_anim_to(entries, anims, "block", dh_rows[0], dh_rows[0][0].height, STD_H, fps=8, loop=True)
-    add_anim_to(entries, anims, "hit", dh_rows[1][:5], dh_rows[1][0].height, STD_H, fps=11, loop=False)
-    add_anim_to(entries, anims, "heavy", dh_rows[2], dh_rows[2][5].height, STD_H, fps=13, loop=False)
+    dh_ref = dh_rows[0][0].height
+    add_anim_to(entries, anims, "retreat", dh_rows[0][2:6], dh_ref, STD_H, fps=8, loop=True)
+    add_anim_to(entries, anims, "block", dh_rows[0][2:6], dh_ref, STD_H, fps=8, loop=True)
+    add_anim_to(entries, anims, "hit", dh_rows[1][:5], dh_ref, STD_H, fps=11, loop=False)
+    add_anim_to(entries, anims, "heavy", dh_rows[2], dh_ref, STD_H, fps=13, loop=False)
 
-    # light (J: fireball cast)
+    # light (J: fast close-range flames)
     j_rows = smart_grid(os.path.join(B2, "golpe_J_06d63564.png"), 6, [(180, 940)])
-    add_anim_to(entries, anims, "light", j_rows[0], j_rows[0][0].height, STD_H, fps=14, loop=False)
+    add_anim_to(entries, anims, "light", j_rows[0], j_rows[0][0].height, STD_H, fps=16, loop=False)
 
-    # kick (L: golden sword materialized) — exact column cuts around each sprite
+    # kick (L: golden sword materialized) — exact alpha segments + clean separation of frame 4 sword tip & frame 5 boot!
     k_im = Image.open(os.path.join(B2, "Golpe_K_0da06223.png")).convert("RGBA")
-    k_cuts = [20, 295, 610, 920, 1225, 1650, 1990]
-    k_cells = [clean_alpha_bbox(k_im.crop((k_cuts[i], 190, k_cuts[i + 1], 940))) for i in range(6)]
+    k_cells = [
+        clean_alpha_bbox(k_im.crop((24, 190, 290, 940))),
+        clean_alpha_bbox(k_im.crop((292, 190, 610, 940))),
+        clean_alpha_bbox(k_im.crop((620, 190, 920, 940))),
+        clean_alpha_bbox(k_im.crop((925, 190, 1222, 940))),
+    ]
+    # Frame 4 (1224..1650): clear frame 5's dark robe/boot in bottom-right (x>=1594, y>=612)
+    f4 = k_im.crop((1224, 190, 1650, 940)).copy()
+    f4_px = f4.load()
+    for y in range(612 - 190, f4.height):
+        for x in range(1594 - 1224, f4.width):
+            f4_px[x, y] = (0, 0, 0, 0)
+    k_cells.append(clean_alpha_bbox(f4))
+    # Frame 5 (1592..1990): clear frame 4's golden sword tip in top-left (x<=1650, y<=615)
+    f5 = k_im.crop((1592, 190, 1990, 940)).copy()
+    f5_px = f5.load()
+    for y in range(0, 616 - 190):
+        for x in range(0, 1651 - 1592):
+            f5_px[x, y] = (0, 0, 0, 0)
+    k_cells.append(clean_alpha_bbox(f5))
     add_anim_to(entries, anims, "kick", k_cells, k_cells[0].height, STD_H, fps=13, loop=False)
     add_anim_to(entries, anims, "jump_kick", k_cells[2:6], k_cells[0].height, STD_H, fps=12, loop=False)
 
@@ -189,15 +210,15 @@ def build_bruxo():
     add_anim_to(entries, anims, "special2", sp2_rows[0], sp2_rows[0][0].height, STD_H, fps=9, loop=False)
     add_anim_to(entries, anims, "portal_fist", sp2_rows[1], sp2_rows[1][4].height, 102, fps=11, loop=False)
 
-    # super (riding demonic goat dash)
+    # super (riding demonic goat dash) — normalized by standing Bruxo in frame 0 to STD_H!
     sup_rows = smart_grid(os.path.join(B3, "SUPER_DASH_BODE_8a3cdf6b.png"), 6, [(40, 560), (565, 1085)])
     sup_cells = sup_rows[0] + sup_rows[1]
-    add_anim_to(entries, anims, "super", sup_cells, sup_cells[0].height, STD_H + 14, fps=12, loop=False)
+    add_anim_to(entries, anims, "super", sup_cells, sup_cells[0].height, STD_H, fps=12, loop=False)
 
-    # ko & win
+    # ko & win — normalized by standing Bruxo in frame 0 to STD_H (aura expands above naturally!)
     kw_rows = smart_grid(os.path.join(B1, "derrota_e_comemoração_e25eab72.png"), 6, [(20, 445), (470, 1115)])
     add_anim_to(entries, anims, "ko", kw_rows[0], kw_rows[0][0].height, STD_H, fps=7, loop=False)
-    add_anim_to(entries, anims, "win", kw_rows[1], kw_rows[1][0].height, STD_H + 46, fps=6, loop=False)
+    add_anim_to(entries, anims, "win", kw_rows[1], kw_rows[1][0].height, STD_H, fps=6, loop=False)
 
     atlas, meta = pack_atlas(entries, atlas_w=2048, pad=4)
     out_png = os.path.join(ROOT, "assets", "sprites", "bruxo.png")
@@ -296,7 +317,7 @@ def build_supreme_and_stage():
     # 3. Book burst (exact clean segments, uniform scale matching Bruxo!)
     b_rows = smart_grid(os.path.join(B2, "Pixel_art_wizard_spell_sheet_c71fb47b.png"), 6, [(12, 550), (575, 1110)], search_frac=0.45)
     burst_cells = b_rows[0] + b_rows[1]
-    add_anim_to(entries, anims, "book_burst", burst_cells, burst_cells[0].height, SUP_H + 8, fps=10, loop=False)
+    add_anim_to(entries, anims, "book_burst", burst_cells, burst_cells[0].height, SUP_H, fps=10, loop=False)
 
     # 4. Closing spellbook (exact clean segments, uniform scale matching Bruxo!)
     c_rows = smart_grid(os.path.join(B3, "Wizard_closing_spellbook_in_victory_764bb136.png"), 6, [(12, 550), (575, 1110)], search_frac=0.45)

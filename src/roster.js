@@ -412,7 +412,7 @@ const RAW_ROSTER = [
     weightClass: 'heavy',
     accent: '#22c55e',
     accentDark: '#14532d',
-    scale: 2.05,
+    scale: 2.0,
     archetype: 'tank',
     unlockable: true,
     unlockOrder: 2,
@@ -440,7 +440,7 @@ const RAW_ROSTER = [
     unlockable: true,
     unlockOrder: 4,
     moves: {
-      light:    { name: 'Bola de Fogo',          baseDamage: 52, chip: 6,  startup: 0.08, active: 0.11, recovery: 0.14, range: 98,  height: 76, knockback: 145, hitstun: 0.24, powerGain: 14, type: 'mid', fxColor: '#f97316', projectile: { speed: 750, w: 46, h: 34, spawnY: -108, scale: 1.0, chip: 6, knockback: 145, color: '#f97316', orbStyle: 'fireball' } },
+      light:    { name: 'Chamas Arcanas',        baseDamage: 48, chip: 4,  startup: 0.05, active: 0.11, recovery: 0.11, range: 118, height: 82, knockback: 135, hitstun: 0.22, powerGain: 12, type: 'mid', fxColor: '#f97316' },
       heavy:    { name: 'Livração Arcana',       baseDamage: 84, chip: 6,  startup: 0.08, active: 0.15, recovery: 0.16, range: 148, height: 88, knockback: 235, hitstun: 0.32, powerGain: 18, type: 'mid', fxColor: '#fbbf24' },
       kick:     { name: 'Espada Dourada',        baseDamage: 78, chip: 5,  startup: 0.08, active: 0.16, recovery: 0.16, range: 172, height: 96, knockback: 225, hitstun: 0.30, powerGain: 16, type: 'mid', fxColor: '#fde047' },
       jump_kick:{ name: 'Corte Astral Aéreo',    baseDamage: 68, chip: 0,  startup: 0.06, active: 0.22, recovery: 0.11, range: 132, height: 86, knockback: 175, hitstun: 0.26, powerGain: 13, type: 'high', fxColor: '#fde047' },

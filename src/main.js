@@ -1,11 +1,11 @@
-import { ROSTER, DUMMY_FIGHTER, DEMON_BOSS, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=119';
+import { ROSTER, DUMMY_FIGHTER, DEMON_BOSS, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=121';
 import { STAGES, TRAINING_STAGE } from './stage.js?v=91';
 import { ArcadeAudio } from './audio.js?v=120';
 import { ChiptuneBGM } from './bgm.js?v=92';
-import { GameEngine } from './engine.js?v=120';
+import { GameEngine } from './engine.js?v=121';
 import { getAIArchetypeProfile } from './ai.js?v=102';
 import { getAltPaletteInfo } from './palette.js?v=99';
-import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=119';
+import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=121';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=88';
 import { initPWA } from './pwa.js?v=45';
@@ -264,8 +264,8 @@ async function loadAllAssets() {
       assets.portraits[char.id] = portraitImg;
     } else {
       const [data, atlasImg, portraitImg] = await Promise.all([
-        fetch(`assets/sprites/${char.id}.json?v=119`).then((r) => r.json()),
-        loadImage(`assets/sprites/${char.id}.png?v=119`),
+        fetch(`assets/sprites/${char.id}.json?v=121`).then((r) => r.json()),
+        loadImage(`assets/sprites/${char.id}.png?v=121`),
         loadImage(`assets/portraits/${char.id}.png?v=98`),
       ]);
       assets.sprites[char.id] = { data, img: atlasImg };
@@ -356,8 +356,8 @@ async function loadAllAssets() {
       assets.supremeAtlases[id] = { data: embedded.supremeAtlases[id].json, img };
     } else {
       const [data, img] = await Promise.all([
-        fetch(`assets/supreme/${id}_supreme.json?v=119`).then((r) => r.json()),
-        loadImage(`assets/supreme/${id}_supreme.png?v=119`),
+        fetch(`assets/supreme/${id}_supreme.json?v=121`).then((r) => r.json()),
+        loadImage(`assets/supreme/${id}_supreme.png?v=121`),
       ]);
       assets.supremeAtlases[id] = { data, img };
     }
