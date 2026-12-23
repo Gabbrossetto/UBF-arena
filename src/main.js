@@ -1,14 +1,29 @@
-import { ROSTER, DUMMY_FIGHTER, DEMON_BOSS, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=117';
+import { ROSTER, DUMMY_FIGHTER, DEMON_BOSS, FIGHTER_CLASSES, FIGHTER_CLASS_ORDER, getFighterClass, getFighterRatings } from './roster.js?v=118';
 import { STAGES, TRAINING_STAGE } from './stage.js?v=91';
 import { ArcadeAudio } from './audio.js?v=104';
 import { ChiptuneBGM } from './bgm.js?v=92';
-import { GameEngine } from './engine.js?v=117';
+import { GameEngine } from './engine.js?v=118';
 import { getAIArchetypeProfile } from './ai.js?v=102';
 import { getAltPaletteInfo } from './palette.js?v=99';
-import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=117';
+import { TutorialController, getTutorialLessons, loadCompletedLessons } from './tutorial.js?v=118';
 import { OnlineClient } from './net.js?v=36';
 import { createTouchController } from './touch.js?v=88';
 import { initPWA } from './pwa.js?v=45';
+import {
+  UNLOCK_ORDER,
+  ACHIEVEMENTS,
+  isFighterUnlocked,
+  isCheatAllActive,
+  getNextStoryBossId,
+  unlockFighterById,
+  trySecretUnlockCode,
+  disableSecretUnlockMode,
+  unlockAchievement,
+  isAchievementUnlocked,
+  getAchievementStats,
+  unlockAllAchievementsForTest,
+  onProgressionToast,
+} from './progression.js?v=1';
 
 const STORY_COMICS = [
   'comic_01', 'comic_02', 'comic_03', 'comic_04',
@@ -46,6 +61,8 @@ const state = {
   dummyMode: 'stand', // 'stand' | 'block' | 'cpu'
   arcadeLadder: [],
   arcadeStep: 0,
+  arcadeTookDamage: false,
+  arcadeLostRound: false,
   storyPage: 0,
   storyTransitioning: false,
 };
@@ -558,14 +575,21 @@ function renderTeamPreview(el, teamIndices, slot) {
 }
 
 function renderArcadeTowerPreview(el) {
-  const boss = ROSTER.find((c) => c.id === 'bruxo') || ROSTER[ROSTER.length - 1];
-  const stageCount = Math.min(ARCADE_TOWER_STAGES, Math.max(1, ROSTER.length - 1));
+  const bossId = getNextStoryBossId();
+  const boss = ROSTER.find((c) => c.id === bossId) || ROSTER[ROSTER.length - 1];
+  const bossUnlocked = isFighterUnlocked(boss.id);
+  const stageCount = ARCADE_TOWER_STAGES;
+  const unlockStep = UNLOCK_ORDER.indexOf(boss.id) + 1;
+  const bossLabel = bossUnlocked ? boss.name : '??? (CHEFÃO SECRETO)';
+  const subText = bossUnlocked
+    ? (boss.id === 'bruxo' ? 'Chefão Final · Fase 2 secreta (Demônio)!' : 'IA evolutiva por arquétipo · 6 lutas na torre')
+    : `Zere a Torre #${unlockStep} para desbloquear este lutador secreto!`;
   el.innerHTML = `
-    <img class="preview-portrait" src="${getPortraitSrc(boss.id)}" alt="${boss.name}" />
+    <img class="preview-portrait${bossUnlocked ? '' : ' silhouette-img'}" src="${getPortraitSrc(boss.id)}" alt="${bossLabel}" />
     <div class="preview-info">
       <div class="preview-slot p2">TORRE ARCADE · ${stageCount} LUTAS</div>
-      <div class="preview-name" style="color:#e879f9">CHEFÃO FINAL: ${boss.name}</div>
-      <div class="preview-sub">IA evolutiva por arquétipo · Fase 2 secreta no chefe final</div>
+      <div class="preview-name" style="color:#e879f9">${bossUnlocked ? '' : '🔒 '}CHEFÃO FINAL: ${bossLabel}</div>
+      <div class="preview-sub">${subText}</div>
       <div class="preview-specials">
         <div>Enfrente ${stageCount} desafios em sequência até o Chefão Final!</div>
       </div>
@@ -637,29 +661,66 @@ function syncOnlineLobby() {
   }
 }
 
+function ensureUnlockedPicks() {
+  const firstUnlocked = Math.max(0, ROSTER.findIndex((c) => isFighterUnlocked(c.id)));
+  const secondUnlocked = Math.max(0, ROSTER.findIndex((c, i) => i !== firstUnlocked && isFighterUnlocked(c.id)));
+  if (!isFighterUnlocked(ROSTER[state.p1Index]?.id)) state.p1Index = firstUnlocked;
+  if (!isFighterUnlocked(ROSTER[state.p2Index]?.id)) state.p2Index = secondUnlocked;
+  const unlockedIndices = ROSTER.map((c, i) => (isFighterUnlocked(c.id) ? i : -1)).filter((i) => i >= 0);
+  state.p1Team = state.p1Team.map((idx, k) => (isFighterUnlocked(ROSTER[idx]?.id) ? idx : unlockedIndices[k % unlockedIndices.length]));
+  state.p2Team = state.p2Team.map((idx, k) => (isFighterUnlocked(ROSTER[idx]?.id) ? idx : unlockedIndices[(k + 3) % unlockedIndices.length]));
+}
+
 function renderRoster() {
+  ensureUnlockedPicks();
   rosterGrid.innerHTML = '';
   const isOnline = state.mode === 'online';
   const is3v3 = state.mode === 'team3v3' || (isOnline && state.onlineFormat === 'team3v3');
   const isArcade = state.mode === 'arcade';
 
   ROSTER.forEach((char, idx) => {
-    const p1Pos = is3v3 ? state.p1Team.indexOf(idx) : (idx === state.p1Index ? 0 : -1);
-    const p2Pos = isArcade ? -1 : (is3v3 ? state.p2Team.indexOf(idx) : (idx === state.p2Index ? 0 : -1));
+    const unlocked = isFighterUnlocked(char.id);
+    const p1Pos = unlocked ? (is3v3 ? state.p1Team.indexOf(idx) : (idx === state.p1Index ? 0 : -1)) : -1;
+    const p2Pos = unlocked ? (isArcade ? -1 : (is3v3 ? state.p2Team.indexOf(idx) : (idx === state.p2Index ? 0 : -1))) : -1;
     const isP1 = p1Pos !== -1;
     const isP2 = p2Pos !== -1;
 
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = 'roster-card';
+    card.className = 'roster-card' + (unlocked ? '' : ' locked');
     card.dataset.weightClass = char.weightClass;
     if (isP1 && isP2) card.classList.add('selected-both');
     else if (isP1) card.classList.add('selected-p1');
     else if (isP2) card.classList.add('selected-p2');
 
     if (state.classFilter !== 'all') {
-      if (char.weightClass === state.classFilter) card.classList.add('class-match');
+      if (unlocked && char.weightClass === state.classFilter) card.classList.add('class-match');
       else card.classList.add('class-dimmed');
+    }
+
+    if (!unlocked) {
+      const orderNum = UNLOCK_ORDER.indexOf(char.id) + 1;
+      card.title = `Bloqueado! Zere a Torre do Modo História (${orderNum}ª vitória) ou use o código secreto.`;
+      card.innerHTML = `
+        <div class="card-badges">
+          <span class="badge-lock">🔒 #${orderNum}</span>
+        </div>
+        <img class="silhouette-img" src="${getPortraitSrc(char.id)}" alt="Lutador Bloqueado" />
+        <span class="card-name locked-name">???</span>
+        <span class="class-badge compact locked-tag">HISTÓRIA #${orderNum}</span>
+      `;
+      card.addEventListener('click', () => {
+        audio.init();
+        audio.block?.();
+        showProgressionToast({
+          kind: 'hint',
+          icon: '🔒',
+          title: `LUTADOR SECRETO #${orderNum}`,
+          desc: `Zere a Torre do Modo História (${orderNum}ª vez) como Chefão para desbloquear!`,
+        });
+      });
+      rosterGrid.appendChild(card);
+      return;
     }
 
     const p1Tag = isP1 ? `<span class="badge-p1">${is3v3 ? `P1 #${p1Pos + 1}` : 'P1'}</span>` : '';
@@ -1108,11 +1169,12 @@ function showArcadeTower() {
   showScreen('tower');
   towerBgImg.src = getStoryAssetSrc('arcade_tower');
 
-  // Render all 6 randomized opponents inside the stone niches (STAGE 01 bottom -> STAGE 06 top)
+  // Render all 6 opponents inside the stone niches (STAGE 01 bottom -> STAGE 06 top)
   towerSlots.innerHTML = '';
   state.arcadeLadder.forEach((fighterIdx, idx) => {
     const f = ROSTER[fighterIdx];
     const slotSc = getArcadeEnemyScaling(idx, total);
+    const masked = slotSc.isBoss && !isFighterUnlocked(f.id);
     const slot = document.createElement('div');
     slot.className = 'tower-slot';
     if (idx < step) slot.classList.add('defeated');
@@ -1120,8 +1182,8 @@ function showArcadeTower() {
     if (slotSc.isBoss) slot.classList.add('boss');
     slot.style.top = `${getTowerSlotTop(idx, total)}%`;
     slot.innerHTML = `
-      <img src="${getPortraitSrc(f.id)}" alt="${f.name}" />
-      <span class="tower-slot-boost">${slotSc.isBoss ? 'BOSS' : `IA ${slotSc.aiLevel}`}</span>
+      <img class="${masked ? 'silhouette-img' : ''}" src="${getPortraitSrc(f.id)}" alt="${masked ? 'Chefão Secreto' : f.name}" />
+      <span class="tower-slot-boost">${slotSc.isBoss ? (masked ? '🔒 BOSS' : 'BOSS') : `IA ${slotSc.aiLevel}`}</span>
     `;
     towerSlots.appendChild(slot);
   });
@@ -1136,9 +1198,9 @@ function showArcadeTower() {
   // Smooth vertical camera pan along the tower inside towerViewport (adapts to mobile & desktop heights)
   const computeTowerPanY = (stepIdx) => {
     const vp = towerTrack.parentElement;
-    const vpH = (vp && vp.clientHeight) ? vp.clientHeight : 500;
-    const trackW = towerTrack.offsetWidth || 330;
-    const trackH = towerTrack.offsetHeight || Math.round(trackW * (592 / 330));
+    const vpH = (vp && vp.clientHeight) ? vp.clientHeight : 620;
+    const trackW = towerTrack.offsetWidth || 430;
+    const trackH = towerTrack.offsetHeight || Math.round(trackW * (760 / 430));
     const maxPan = Math.max(0, trackH - vpH);
     const slotCenterPct = getTowerSlotTop(stepIdx, total) + 4.3;
     const slotCenterPx = (slotCenterPct / 100) * trackH;
@@ -1146,7 +1208,7 @@ function showArcadeTower() {
     return Math.round(Math.max(-maxPan, Math.min(0, desiredPan)));
   };
 
-  const startPanY = step === 0 ? -Math.max(0, (towerTrack.offsetHeight || 592) - ((towerTrack.parentElement && towerTrack.parentElement.clientHeight) || 500)) : computeTowerPanY(step - 1);
+  const startPanY = step === 0 ? -Math.max(0, (towerTrack.offsetHeight || 760) - ((towerTrack.parentElement && towerTrack.parentElement.clientHeight) || 620)) : computeTowerPanY(step - 1);
   towerTrack.style.transition = 'none';
   towerTrack.style.transform = `translateY(${startPanY}px)`;
 
@@ -1161,10 +1223,12 @@ function showArcadeTower() {
   });
 
   // Right-side matchup card
+  const oppMasked = sc.isBoss && !isFighterUnlocked(opp.id);
+  const oppDisplayName = oppMasked ? '??? (LUTADOR SECRETO)' : opp.name;
   towerStageBadge.textContent = sc.isBoss
     ? `★ TORRE ARCADE · CHEFÃO FINAL (${step + 1} / ${total}) ★`
     : `TORRE ARCADE · FASE ${step + 1} / ${total}`;
-  towerHeading.textContent = sc.isBoss ? `CHEFÃO FINAL: ${opp.name}` : `PRÓXIMO DESAFIANTE: ${opp.name}`;
+  towerHeading.textContent = sc.isBoss ? `CHEFÃO FINAL: ${oppDisplayName}` : `PRÓXIMO DESAFIANTE: ${opp.name}`;
   towerMatchup.innerHTML = `
     <div class="tower-fighter-card">
       <img src="${getPortraitSrc(p1.id)}" alt="${p1.name}" />
@@ -1173,8 +1237,8 @@ function showArcadeTower() {
     </div>
     <div class="tower-vs">VS</div>
     <div class="tower-fighter-card ${sc.isBoss ? 'boss' : 'enemy'}">
-      <img src="${getPortraitSrc(opp.id)}" alt="${opp.name}" />
-      <span class="tower-fighter-name">${sc.isBoss ? '👑 ' : ''}${opp.name}</span>
+      <img class="${oppMasked ? 'silhouette-img' : ''}" src="${getPortraitSrc(opp.id)}" alt="${oppDisplayName}" />
+      <span class="tower-fighter-name">${sc.isBoss ? '👑 ' : ''}${oppDisplayName}</span>
       ${renderClassBadge(opp, true)}
     </div>
   `;
@@ -1357,6 +1421,21 @@ function ensureEngine() {
       if (touchController) touchController.reset();
       matchOverBar.classList.remove('hidden');
       const isArcade = meta.mode === 'arcade';
+      if (isArcade) {
+        if (meta.p1TookDamage) state.arcadeTookDamage = true;
+        if (meta.p1LostRound) state.arcadeLostRound = true;
+        if (meta.p1Won && meta.isBossMatch) {
+          const bossIdx = state.arcadeLadder[state.arcadeStep];
+          const bossCfg = ROSTER[bossIdx];
+          if (bossCfg) unlockFighterById(bossCfg.id, bossCfg.name);
+          unlockAchievement('tower_clear');
+          if (meta.bossTransformed) unlockAchievement('demon_slayer');
+          if (meta.p1WeightClass === 'light') unlockAchievement('secret_light_boss');
+          if (!state.arcadeLostRound) unlockAchievement('tower_flawless_rounds');
+          if (!state.arcadeTookDamage) unlockAchievement('tower_no_damage');
+          updateSelectUI();
+        }
+      }
       const canAdvanceArcade = isArcade && meta.p1Won && !meta.isBossMatch && (state.arcadeStep + 1 < state.arcadeLadder.length);
       btnNextArcade.classList.toggle('hidden', !canAdvanceArcade);
       // No Rematch in Arcade/Story mode: advancing hides it, losing/finishing restarts from Stage 1!
@@ -1486,19 +1565,24 @@ function startFight() {
   audio.menuSelect();
 
   if (state.mode === 'arcade') {
-    const bossIdx = ROSTER.findIndex((c) => c.id === 'bruxo');
-    const others = ROSTER.map((_, i) => i).filter((i) => i !== state.p1Index && i !== bossIdx);
-    // Shuffle regular opponents randomly for each Arcade run!
+    const bossId = getNextStoryBossId();
+    const bossIdx = ROSTER.findIndex((c) => c.id === bossId);
+    // Regular challengers (Stages 1..5): prefer unlocked fighters other than P1 and current Boss
+    let others = ROSTER.map((_, i) => i).filter((i) => i !== state.p1Index && i !== bossIdx && isFighterUnlocked(ROSTER[i].id));
+    if (others.length < ARCADE_TOWER_STAGES - 1) {
+      others = ROSTER.map((_, i) => i).filter((i) => i !== state.p1Index && i !== bossIdx);
+    }
     for (let i = others.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [others[i], others[j]] = [others[j], others[i]];
     }
-    // Fit the 6 stone niches of arcade_tower.jpg: 5 random challengers + Bruxo Illuminatti as Stage 6 Final Boss!
-    const hasBruxoBoss = bossIdx >= 0 && bossIdx !== state.p1Index;
-    const ladder = others.slice(0, hasBruxoBoss ? ARCADE_TOWER_STAGES - 1 : ARCADE_TOWER_STAGES);
-    if (hasBruxoBoss) ladder.push(bossIdx);
+    const hasBoss = bossIdx >= 0 && bossIdx !== state.p1Index;
+    const ladder = others.slice(0, hasBoss ? ARCADE_TOWER_STAGES - 1 : ARCADE_TOWER_STAGES);
+    if (hasBoss) ladder.push(bossIdx);
     state.arcadeLadder = ladder;
     state.arcadeStep = 0;
+    state.arcadeTookDamage = false;
+    state.arcadeLostRound = false;
     showArcadeTower();
     return;
   }
@@ -2396,6 +2480,10 @@ function bindUI() {
       return;
     }
 
+    const activeTag = document.activeElement?.tagName;
+    const inTextInput = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+    if (inTextInput) return;
+
     if (state.screen === 'tower' && e.code === 'Enter') {
       e.preventDefault();
       audio.init(); audio.menuSelect();
@@ -2424,6 +2512,168 @@ function bindUI() {
   });
 }
 
+function showProgressionToast({ kind = 'achievement', icon = '🏆', title = '', desc = '' }) {
+  const stack = document.getElementById('achievement-toast-stack');
+  if (!stack) return;
+  const el = document.createElement('div');
+  el.className = `ach-toast ${kind}`;
+  el.innerHTML = `
+    <span class="ach-toast-icon">${icon}</span>
+    <div class="ach-toast-copy">
+      <strong>${title}</strong>
+      <small>${desc}</small>
+    </div>
+  `;
+  stack.appendChild(el);
+  if (kind !== 'hint') {
+    try { audio.init(); audio.win?.(); } catch { /* ignore */ }
+  }
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 350);
+  }, kind === 'hint' ? 2800 : 4400);
+}
+
+function renderAchievementsModal() {
+  const grid = document.getElementById('achievements-grid');
+  const summary = document.getElementById('achievements-summary');
+  const btnTop = document.getElementById('btn-achievements');
+  const stats = getAchievementStats();
+  if (summary) summary.textContent = `${stats.done} / ${stats.total} conquistas desbloqueadas`;
+  if (btnTop) btnTop.textContent = `🏆 Conquistas (${stats.done}/${stats.total})`;
+  if (!grid) return;
+
+  grid.innerHTML = ACHIEVEMENTS.map((a) => {
+    const done = isAchievementUnlocked(a.id);
+    const masked = a.secret && !done;
+    return `
+      <div class="ach-card ${done ? 'done' : 'locked'} ${a.secret ? 'secret' : ''}">
+        <div class="ach-icon">${masked ? '🔒' : a.icon}</div>
+        <div class="ach-body">
+          <div class="ach-title-row">
+            <strong>${masked ? '??? · Conquista Secreta' : a.title}</strong>
+            <span class="ach-pill ${done ? 'done' : ''}">${done ? '✓ FEITA' : (a.secret ? 'SECRETA' : 'BLOQ.')}</span>
+          </div>
+          <p>${masked ? 'Descubra jogando para revelar este segredo!' : a.desc}</p>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function initProgressionUI() {
+  onProgressionToast((payload) => {
+    showProgressionToast(payload);
+    renderAchievementsModal();
+  });
+
+  const btnAch = document.getElementById('btn-achievements');
+  const achDialog = document.getElementById('achievements-dialog');
+  const btnCloseAch = document.getElementById('btn-close-achievements');
+  if (btnAch && achDialog) {
+    btnAch.addEventListener('click', () => {
+      audio.init(); audio.menuSelect();
+      renderAchievementsModal();
+      achDialog.showModal();
+    });
+  }
+  if (btnCloseAch && achDialog) {
+    btnCloseAch.addEventListener('click', () => { audio.menuMove(); achDialog.close(); });
+  }
+
+  const btnCode = document.getElementById('btn-unlock-code');
+  const codeDialog = document.getElementById('unlock-code-dialog');
+  const btnCloseCode = document.getElementById('btn-close-unlock-code');
+  const inputCode = document.getElementById('input-unlock-code');
+  const btnSubmitCode = document.getElementById('btn-submit-unlock-code');
+  const statusEl = document.getElementById('unlock-code-status');
+  const adminRow = document.getElementById('unlock-code-admin-row');
+  const btnUnlockAllAch = document.getElementById('btn-unlock-all-ach');
+  const btnRelock = document.getElementById('btn-relock-progress');
+
+  const refreshCodeUI = () => {
+    const active = isCheatAllActive();
+    if (adminRow) adminRow.classList.toggle('hidden', !active);
+    if (btnCode) btnCode.textContent = active ? '🔓 Tudo Liberado' : '🔑 Código';
+    if (statusEl && active && !statusEl.textContent) {
+      statusEl.textContent = '✅ Modo Desbloqueio Total ativo! Todos os lutadores estão liberados.';
+      statusEl.className = 'unlock-code-status ok';
+    }
+  };
+
+  if (btnCode && codeDialog) {
+    btnCode.addEventListener('click', () => {
+      audio.init(); audio.menuSelect();
+      if (inputCode) inputCode.value = '';
+      if (statusEl) { statusEl.textContent = ''; statusEl.className = 'unlock-code-status'; }
+      refreshCodeUI();
+      codeDialog.showModal();
+      setTimeout(() => inputCode?.focus(), 60);
+    });
+  }
+  if (btnCloseCode && codeDialog) {
+    btnCloseCode.addEventListener('click', () => { audio.menuMove(); codeDialog.close(); });
+  }
+
+  const handleCodeSubmit = () => {
+    audio.init();
+    const ok = trySecretUnlockCode(inputCode?.value || '');
+    if (ok) {
+      audio.win?.();
+      if (statusEl) {
+        statusEl.textContent = '✅ Código aceito! Todos os 4 lutadores secretos foram desbloqueados!';
+        statusEl.className = 'unlock-code-status ok';
+      }
+      refreshCodeUI();
+      updateSelectUI();
+      renderAchievementsModal();
+    } else {
+      audio.block?.();
+      if (statusEl) {
+        statusEl.textContent = '❌ Código inválido.';
+        statusEl.className = 'unlock-code-status err';
+      }
+    }
+  };
+
+  if (btnSubmitCode) btnSubmitCode.addEventListener('click', handleCodeSubmit);
+  if (inputCode) {
+    inputCode.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleCodeSubmit();
+      }
+    });
+  }
+  if (btnUnlockAllAch) {
+    btnUnlockAllAch.addEventListener('click', () => {
+      audio.init(); audio.win?.();
+      unlockAllAchievementsForTest();
+      renderAchievementsModal();
+      if (statusEl) {
+        statusEl.textContent = '🏆 Todas as conquistas foram liberadas para visualização!';
+        statusEl.className = 'unlock-code-status ok';
+      }
+    });
+  }
+  if (btnRelock) {
+    btnRelock.addEventListener('click', () => {
+      audio.init(); audio.menuMove();
+      disableSecretUnlockMode();
+      refreshCodeUI();
+      updateSelectUI();
+      if (statusEl) {
+        statusEl.textContent = '🔒 Modo normal restaurado (progresso da torre mantido).';
+        statusEl.className = 'unlock-code-status';
+      }
+    });
+  }
+
+  refreshCodeUI();
+  renderAchievementsModal();
+}
+
 async function boot() {
   hydrateEmbeddedUiAssets();
   initPWA({
@@ -2434,6 +2684,7 @@ async function boot() {
   });
   initOnlineClient();
   bindUI();
+  initProgressionUI();
   buildMovesDialog();
   try {
     await loadAllAssets();

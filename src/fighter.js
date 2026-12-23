@@ -173,8 +173,9 @@ export class Fighter {
   }
 
   addPower(amount) {
-    const mult = amount > 0 ? (this.config.powerGainMult || 1.0) : 1.0;
-    this.power = Math.min(this.maxPower, Math.max(0, this.power + amount * mult));
+    const baseMult = amount > 0 ? (this.config.powerGainMult || 1.0) : 1.0;
+    const rageMult = (amount > 0 && this.hp > 0 && (this.hp / this.maxHp) <= 0.45) ? 1.35 : 1.0;
+    this.power = Math.min(this.maxPower, Math.max(0, this.power + amount * baseMult * rageMult));
   }
 
   _hasSupremeMotion(holdingFwd, now) {
@@ -269,6 +270,7 @@ export class Fighter {
     this.flashTimer = 0.16;
     this.powerUpTimer = 5.0;
     this.addPower(35);
+    if (this.slot === 1) engine.unlockAchievement?.('parry_clash');
     engine.hitStop = 0.11;
     engine.shake = 6;
     engine.audio.parry();
@@ -727,7 +729,9 @@ export class Fighter {
         engine.spawnSparks(this.x, this.y - 95, '#38bdf8', 26, false);
         engine.spawnSparks(this.x, this.y - 95, '#ffffff', 14, true);
         engine.spawnFloatingText(this.x, this.y - 168, '★ GUARD CRUSH! ★', '#f43f5e');
+        if (attacker?.slot === 1) engine.unlockAchievement?.('guard_crush');
       }
+      if (this.slot === 1 && chip > 0) engine.p1TookDamageThisMatch = true;
       if (this.slot === 1) engine.emitTutorialEvent?.('block');
       return true;
     }
@@ -813,6 +817,8 @@ export class Fighter {
       if (attacker.slot === 1) {
         if (isCounter) engine.emitTutorialEvent?.('counter');
         if (attacker.comboCount >= 2) engine.emitTutorialEvent?.('combo', { hits: attacker.comboCount });
+        if (attacker.comboCount >= 5) engine.unlockAchievement?.('combo_5');
+        if (attacker.comboCount >= 8) engine.unlockAchievement?.('combo_8');
         if (attacker.currentMoveKey === 'special2' && !this.grounded) engine.emitTutorialEvent?.('antiAir');
         const hitKey = move.type === 'super'
           ? 'super'
@@ -820,7 +826,8 @@ export class Fighter {
         if (hitKey) engine.emitTutorialEvent?.('moveHit', { moveKey: hitKey });
       }
     }
-    this.addPower(Math.round(scaledDamage * 0.14));
+    if (this.slot === 1 && scaledDamage > 0) engine.p1TookDamageThisMatch = true;
+    this.addPower(Math.round(scaledDamage * 0.18));
     if (this.subCharges < this.maxSubCharges) {
       this.subCharges = Math.min(this.maxSubCharges, this.subCharges + 0.13);
     }
@@ -1000,6 +1007,7 @@ export class Fighter {
         engine.audio.fakeNattyCrash?.();
         engine.spawnSparks(this.x, this.y - 88, '#a855f7', 22, false);
         engine.spawnDust(this.x, 0, 0);
+        engine.unlockAchievement?.('secret_fake_natty');
       }
     }
     if (this.steroidDebuffTimer > 0) this.steroidDebuffTimer = Math.max(0, this.steroidDebuffTimer - dt);
@@ -1177,6 +1185,11 @@ export class Fighter {
     } else if (this.state === 'attack') {
       this.stateTimer += dt;
       const m = this.currentMove;
+      if (!m) {
+        this.state = this.grounded ? 'idle' : 'jump';
+        this.setAnim(this.state);
+        return;
+      }
       const total = m.startup + m.active + m.recovery;
       const inActive = this.stateTimer >= m.startup && this.stateTimer <= m.startup + m.active;
 

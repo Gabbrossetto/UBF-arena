@@ -1,5 +1,5 @@
 // Service Worker for Ultimate Beradeiros Fighters (UBF 98) PWA
-const CORE_CACHE = 'ubf98-core-v76';
+const CORE_CACHE = 'ubf98-core-v77';
 const AUDIO_CACHE = 'ubf98-audio-v3';
 
 const CHAR_IDS = [
@@ -80,6 +80,7 @@ const SHELL_ASSETS = [
   './src/engine.js',
   './src/palette.js',
   './src/tutorial.js',
+  './src/progression.js',
   './src/fighter.js',
   './src/roster.js',
   './src/stage.js',

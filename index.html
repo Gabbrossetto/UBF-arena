@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=84" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png?v=84" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=84" />
-  <link rel="stylesheet" href="styles.css?v=91" />
+  <link rel="stylesheet" href="styles.css?v=92" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
@@ -25,6 +25,8 @@
         <h1 class="visually-hidden">ULTIMATE BERADEIROS FIGHTERS</h1>
       </div>
       <div class="top-controls">
+        <button id="btn-achievements" class="arcade-btn ghost" type="button" title="Ver Conquistas e Modo Desbloqueio" aria-label="Conquistas">🏆 Conquistas</button>
+        <button id="btn-unlock-code" class="arcade-btn ghost" type="button" title="Inserir código de desbloqueio" aria-label="Código Secreto">🔑 Código</button>
         <button id="btn-tutorial" class="arcade-btn ghost tutorial-open-btn" type="button" title="Abrir Tutorial Interativo com o Boneco de Treino" aria-label="Tutorial">🎓 Tutorial</button>
         <button id="btn-moves" class="arcade-btn ghost stone-img-btn" data-stone="golpes" type="button" aria-label="Golpes"><img src="assets/ui/btn_golpes.png?v=84" alt="Golpes" draggable="false" /></button>
         <button id="btn-settings" class="arcade-btn ghost settings-open-btn" type="button" title="Configurações de tela, filtro CRT, áudio e controles" aria-label="Configurações">⚙ Config</button>
@@ -450,6 +452,41 @@
     </ol>
   </dialog>
 
-  <script type="module" src="src/main.js?v=117"></script>
+  <!-- ACHIEVEMENTS DIALOG -->
+  <dialog id="achievements-dialog" class="moves-dialog achievements-dialog">
+    <div class="dialog-head">
+      <div>
+        <h2>🏆 Conquistas &amp; Progresso</h2>
+        <div id="achievements-summary" class="tutorial-dialog-sub">0 / 22 conquistas desbloqueadas</div>
+      </div>
+      <button id="btn-close-achievements" class="arcade-btn ghost" type="button">Fechar</button>
+    </div>
+    <div id="achievements-grid" class="achievements-grid"></div>
+  </dialog>
+
+  <!-- SECRET UNLOCK CODE DIALOG -->
+  <dialog id="unlock-code-dialog" class="moves-dialog unlock-code-dialog">
+    <div class="dialog-head">
+      <h2>🔑 Modo Desbloqueio Total</h2>
+      <button id="btn-close-unlock-code" class="arcade-btn ghost" type="button">Fechar</button>
+    </div>
+    <div class="unlock-code-body">
+      <p class="unlock-code-desc">Digite o código secreto para liberar todos os lutadores desbloqueáveis (3 Pernas, Anão Bombado, O Motohacker e Bruxo Illuminatti) imediatamente para testes.</p>
+      <div class="unlock-code-row">
+        <input id="input-unlock-code" class="room-input" type="password" autocomplete="off" placeholder="Digite o código secreto..." />
+        <button id="btn-submit-unlock-code" class="arcade-btn primary" type="button">🔓 Desbloquear Tudo</button>
+      </div>
+      <div id="unlock-code-status" class="unlock-code-status"></div>
+      <div id="unlock-code-admin-row" class="unlock-code-admin-row hidden">
+        <button id="btn-unlock-all-ach" class="arcade-btn ghost" type="button">🏆 Testar Todas Conquistas</button>
+        <button id="btn-relock-progress" class="arcade-btn danger" type="button">🔒 Voltar ao Modo Normal</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- FLOATING ACHIEVEMENT / UNLOCK TOASTS -->
+  <div id="achievement-toast-stack" class="achievement-toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="src/main.js?v=118"></script>
 </body>
 </html>

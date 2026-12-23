@@ -1,9 +1,10 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
-import { Fighter } from './fighter.js?v=103';
-import { getFighterClass, DEMON_BOSS } from './roster.js?v=117';
+import { Fighter } from './fighter.js?v=104';
+import { getFighterClass, DEMON_BOSS } from './roster.js?v=118';
 import { FighterAI } from './ai.js?v=102';
 import { STAGES, TRAINING_STAGE, drawStageBackground } from './stage.js?v=91';
 import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=99';
+import { unlockAchievement } from './progression.js?v=1';
 
 const CHESS_DESTROYED_STAGE = {
   id: 'chess_destroyed',
@@ -238,6 +239,12 @@ export class GameEngine {
     this._stinkAccum = { 1: 0, 2: 0 };
     this.bossTransformed = false;
     this.bossTransform = null;
+    this.p1TookDamageThisMatch = false;
+    this.p1LostRoundThisMatch = false;
+    this.unlockAchievement = (id) => {
+      if (this.mode === 'training' || this.mode === 'tutorial') return;
+      unlockAchievement(id);
+    };
     this._guestMatchEndSent = false;
 
     if (netRole === 'host') {
@@ -330,8 +337,13 @@ export class GameEngine {
       }
       this.teamCarryOver = null;
     } else {
+      // Carry over accumulated Power between rounds (min 100) so players can build up to 3-bar SUPREMO!
+      const p1SavedPower = this.round > 1 ? Math.max(100, this.p1.power) : 100;
+      const p2SavedPower = this.round > 1 ? Math.max(100, this.p2.power) : 100;
       this.p1.reset(420, 1);
       this.p2.reset(860, -1);
+      this.p1.power = p1SavedPower;
+      this.p2.power = p2SavedPower;
     }
     this._syncMirrorPalette();
 
@@ -740,6 +752,12 @@ export class GameEngine {
 
     this.phaseTimer = isSuperKO && this.brutalEnabled ? 2.9 : (isFinalMatchKO ? 2.8 : 2.4);
     const perfect = winner.hp === winner.maxHp;
+    if (loser.slot === 1) this.p1LostRoundThisMatch = true;
+    if (winner.slot === 1) {
+      if (perfect) this.unlockAchievement?.('perfect_round');
+      if (winner.hp > 0 && (winner.hp / winner.maxHp) < 0.10) this.unlockAchievement?.('clutch_win');
+      if (isSuperKO || Boolean(this.supreme)) this.unlockAchievement?.('super_finish');
+    }
 
     // Dramatic Slow-Motion + Camera Zoom on match-deciding final K.O.!
     if (isFinalMatchKO) {
@@ -1080,7 +1098,19 @@ export class GameEngine {
             subtext: isArcadeChamp ? `${winner.config.name} ZEROU A TORRE ARCADE!` : 'VITÓRIA NO TORNEIO K.O.!',
             color: isArcadeChamp ? '#facc15' : winner.config.accent,
           };
-          if (this.onMatchEnd) this.onMatchEnd(winner, { p1Won, mode: this.mode, isBossMatch: this.isBossMatch });
+          if (p1Won) this.unlockAchievement?.('first_win');
+          if (this.onMatchEnd) {
+            this.onMatchEnd(winner, {
+              p1Won,
+              mode: this.mode,
+              isBossMatch: this.isBossMatch,
+              bossId: this.p2.config.id,
+              bossTransformed: this.bossTransformed,
+              p1TookDamage: this.p1TookDamageThisMatch,
+              p1LostRound: this.p1LostRoundThisMatch,
+              p1WeightClass: this.p1.config.weightClass,
+            });
+          }
         } else {
           this.round += 1;
           this._startRound();
@@ -1695,17 +1725,27 @@ export class GameEngine {
             sup.phase = 'exec_arena';
             sup.timer = 0;
             this.audio.superFlash();
+            if (att.slot === 1) {
+              this.unlockAchievement?.('supreme_exec');
+              const sStyle = sup.move?.supremeStyle;
+              if (sStyle === 'bruxo_book') this.unlockAchievement?.('secret_burned');
+              else if (sStyle === 'kadu_dentist') this.unlockAchievement?.('secret_tooth');
+              else if (sStyle === 'stinky_nuke') this.unlockAchievement?.('secret_stinky');
+              else if (sStyle === 'autista_chess') this.unlockAchievement?.('secret_chess');
+              else if (sStyle === 'longneck_stampede') this.unlockAchievement?.('secret_stampede');
+            }
           } else {
-            // Attacker LOST! Takes a parry and loses all 3 bars (already spent)
+            // Attacker LOST RPS! Refund 1 full bar (+100 Power) and neutral pushback so trying Supreme isn't overly punishing!
             const att = sup.attacker;
             const def = sup.defender;
+            att.addPower(100);
             def.triggerParry(this);
-            att.state = 'hit';
-            att.stateTimer = 0.55;
-            att.vx = -att.facing * 420;
-            att.vy = -180;
-            att.setAnim('hit', true);
-            this.spawnFloatingText(att.x, att.y - 165, 'SUPREMO ANULADO!', '#ef4444');
+            att.state = 'idle';
+            att.stateTimer = 0;
+            att.vx = -att.facing * 260;
+            def.vx = -def.facing * 180;
+            att.setAnim('idle', true);
+            this.spawnFloatingText(att.x, att.y - 165, 'SUPREMO RESISTIDO! (+1 BARRA)', '#fbbf24');
             this.supreme = null;
             this._rpsCardRects = [];
             this._notifySuperClashState();
