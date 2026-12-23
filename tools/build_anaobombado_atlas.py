@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Rebuild all sprite, portrait, and Supreme assets for ANÃO BOMBADO (anaobombado).
 Fixes:
-  - Consistent dwarf body heights across all animations (overhead barbell moves no longer shrink him)
-  - block = holding dumbbells in front of face (dc62c196 row 1 col 2..3 + row 2 col 0..3)
-  - heavy = fierce gym punches/smashes (9dfdac88 row 0)
-  - Supreme projectile = user-provided giant earth/grass slab (Anão_jogando_rocha_gigante_0fed0a5d.png, 5 frames)
+  - crouch = actual squat animation (63ef2661 frames 6..9, numbers cropped off), NOT pull-up bar
+  - retreat + block = holding dumbbells in front of face (dc62c196 frames 6..11)
+  - light = quick dumbbell bicep curl (6961cdc1 frames 0..5)
+  - heavy = fierce heavy dumbbell curl/smash (6961cdc1 frames 6..11)
+  - super = throwing syringe dart (288cb50b full unclipped 4x3 cells, frames 0..8)
+  - supreme lift = 4b73042a is 3 cols x 4 rows (NOT 4x3!) — zero clipping/bleeding!
+  - supreme projectile = giant earth/grass slab (Anão_jogando_rocha_gigante_0fed0a5d.png, 5 frames)
 """
 import glob
 import json
@@ -69,69 +72,65 @@ def build_fighter_and_portrait():
             keys.append(k)
         anims[name] = {"frames": keys, "fps": fps, "loop": loop}
 
-    # Stocky & muscular dwarf height — consistent ~80px body across every move!
     STD_H = 80.0
 
     # 2. idle: flexing/breathing pose
-    flex_cells = flat_grid(os.path.join(B1, "Dwarf_flexing_sprite_sheet_176e1c32.png"), [(9, 248), (269, 499), (512, 752)], 4)
+    flex_cells = flat_grid(os.path.join(B1, "Dwarf_flexing_sprite_sheet_176e1c32.png"), [(0, 252), (252, 504), (504, 756)], 4)
     add_anim("idle", flex_cells[0:4] + flex_cells[4:6], flex_cells[0].height, STD_H, fps=6, loop=True)
 
-    # 3. walk: clean 4-frame walk cycle (dc62c196 row 0)
-    walk_cells = flat_grid(os.path.join(B2, "Muscular_dwarf_walking_cycle_spr…_dc62c196.png"), [(14, 245), (267, 497), (522, 749)], 4)
+    # 3. walk + retreat + block (dc62c196: row 0 = walk forward, frames 6..11 = dumbbells in front of face!)
+    walk_cells = flat_grid(os.path.join(B2, "Muscular_dwarf_walking_cycle_spr…_dc62c196.png"), [(0, 252), (252, 504), (504, 756)], 4)
     add_anim("walk", walk_cells[0:4], walk_cells[0].height, STD_H, fps=9, loop=True)
-
-    # 4. block: HOLDING DUMBBELLS IN FRONT OF FACE (dc62c196 frames 6..11)!
+    add_anim("retreat", walk_cells[6:12], walk_cells[6].height, STD_H, fps=8, loop=True)
     add_anim("block", walk_cells[6:10], walk_cells[6].height, STD_H, fps=6, loop=True)
 
-    # 5. heavy: fierce fighting swings/punches (9dfdac88 row 0)
-    fight_cells = flat_grid(os.path.join(B1, "Dwarf_fighting_game_sprite_sheet_9dfdac88.png"), [(12, 244), (276, 496), (527, 747)], 4)
-    add_anim("heavy", fight_cells[0:6], fight_cells[0].height, STD_H, fps=12, loop=False)
+    # 4. crouch: ACTUAL SQUAT / AGACHAMENTO (63ef2661 frames 6..9, bottom numbers cropped off!)
+    squat_only = flat_grid(os.path.join(B1, "Dwarf_fighter_sprite_animation_f…_63ef2661.png"), [(10, 232), (260, 482), (510, 732)], 4)
+    add_anim("crouch", [squat_only[6], squat_only[7], squat_only[8]], squat_only[0].height, STD_H, fps=6, loop=True)
 
-    # 6. crouch & special1: barbell squat / overhead press (0bb820fb)
-    # Use standing body height (squat_cells[4]) as ref_h for BOTH so overhead bar NEVER shrinks him!
-    squat_cells = flat_grid(os.path.join(B1, "Dwarf_doing_pull-up_sprites_0bb820fb.png"), [(17, 249), (264, 488), (524, 749)], 4)
-    barbell_body_ref = float(squat_cells[4].height)
-    add_anim("crouch", [squat_cells[4], squat_cells[5], squat_cells[6], squat_cells[7]], barbell_body_ref, STD_H, fps=6, loop=True)
-    add_anim("special1", squat_cells[0:4] + squat_cells[8:12], barbell_body_ref, STD_H, fps=11, loop=False)
+    # 5. light + heavy: dumbbell bicep curls (6961cdc1: frames 0..5 quick curl, frames 6..11 fierce heavy smash!)
+    curl_cells = flat_grid(os.path.join(B1, "Dwarf_performing_dumbbell_bicep_…_6961cdc1.png"), [(0, 252), (252, 504), (504, 756)], 4)
+    add_anim("light", curl_cells[0:6], curl_cells[0].height, STD_H, fps=16, loop=False)
+    add_anim("heavy", curl_cells[6:12], curl_cells[0].height, STD_H, fps=13, loop=False)
 
-    # 7. dash: Gym Rowing Machine dash (e96d79bb, 4x3)
-    row_cells = flat_grid(os.path.join(B2, "Dwarf_using_gym_rowing_machine_e96d79bb.png"), [(9, 185), (197, 374), (388, 563), (576, 754)], 3)
+    # 6. special1: Barbell Pull-up / Overhead Slam (0bb820fb)
+    bar_cells = flat_grid(os.path.join(B1, "Dwarf_doing_pull-up_sprites_0bb820fb.png"), [(0, 252), (252, 504), (504, 756)], 4)
+    add_anim("special1", bar_cells[0:4] + bar_cells[8:12], bar_cells[4].height, STD_H, fps=11, loop=False)
+
+    # 7. dash: Gym Rowing Machine dash (e96d79bb, 3 cols x 4 rows)
+    row_cells = flat_grid(os.path.join(B2, "Dwarf_using_gym_rowing_machine_e96d79bb.png"), [(0, 189), (189, 378), (378, 567), (567, 756)], 3)
     add_anim("dash", row_cells[0:9], row_cells[0].height, STD_H - 2, fps=14, loop=True)
 
-    # 8. jump + jump_kick (9c5beb9b) — keep consistent standing body height
-    jump_cells = flat_grid(os.path.join(B2, "Muscular_dwarf_jumping_sprite_sheet_9c5beb9b.png"), [(17, 242), (267, 496), (523, 739)], 4)
-    jump_ref = float(jump_cells[0].height)
-    add_anim("jump", jump_cells[0:8], jump_ref, STD_H, fps=10, loop=False)
-    add_anim("jump_kick", jump_cells[8:12], jump_ref, STD_H, fps=11, loop=False)
+    # 8. jump + jump_kick (9c5beb9b)
+    jump_cells = flat_grid(os.path.join(B2, "Muscular_dwarf_jumping_sprite_sheet_9c5beb9b.png"), [(0, 252), (252, 504), (504, 756)], 4)
+    add_anim("jump", jump_cells[0:8], jump_cells[0].height, STD_H, fps=10, loop=False)
+    add_anim("jump_kick", jump_cells[8:12], jump_cells[0].height, STD_H, fps=11, loop=False)
 
-    # 9. hit: hurt frames from 9dfdac88
-    add_anim("hit", fight_cells[6:10], fight_cells[6].height, STD_H, fps=10, loop=False)
+    # 9. hit: hurt frames from 9dfdac88 (frames 6..9)
+    hurt_cells = flat_grid(os.path.join(B1, "Dwarf_fighting_game_sprite_sheet_9dfdac88.png"), [(0, 252), (252, 504), (504, 756)], 4)
+    add_anim("hit", hurt_cells[6:10], hurt_cells[6].height, STD_H, fps=10, loop=False)
 
     # 10. ko: defeat animation (e6240a48, loop: false!)
-    ko_cells = flat_grid(os.path.join(B1, "Dwarf_defeat_animation_sprite_sheet_e6240a48.png"), [(27, 293), (336, 515), (595, 724)], 4)
+    ko_cells = flat_grid(os.path.join(B1, "Dwarf_defeat_animation_sprite_sheet_e6240a48.png"), [(0, 298), (298, 535), (535, 756)], 4)
     add_anim("ko", ko_cells, ko_cells[0].height, STD_H, fps=8, loop=False)
 
     # 11. win: injecting steroid syringe & getting HUGE (1b249933, loop: false!)
-    win_cells = flat_grid(os.path.join(B1, "Dwarf_injecting_syringe_victory_…_1b249933.png"), [(27, 245), (265, 498), (510, 751)], 4)
+    win_cells = flat_grid(os.path.join(B1, "Dwarf_injecting_syringe_victory_…_1b249933.png"), [(0, 252), (252, 504), (504, 756)], 4)
     add_anim("win", win_cells, win_cells[0].height, STD_H, fps=7, loop=False)
 
-    # 12. light: dumbbell bicep curls (6961cdc1)
-    curl_cells = flat_grid(os.path.join(B1, "Dwarf_performing_dumbbell_bicep_…_6961cdc1.png"), [(17, 245), (268, 497), (519, 749)], 4)
-    add_anim("light", curl_cells[0:8], curl_cells[0].height, STD_H, fps=16, loop=False)
-
-    # 13. kick: leg extension machine (396670fc)
-    kick_cells = flat_grid(os.path.join(B1, "Dwarf_kicking_fighting_game_sprites_396670fc.png"), [(16, 246), (269, 496), (520, 750)], 4)
+    # 12. kick: leg extension machine (396670fc)
+    kick_cells = flat_grid(os.path.join(B1, "Dwarf_kicking_fighting_game_sprites_396670fc.png"), [(0, 252), (252, 504), (504, 756)], 4)
     add_anim("kick", kick_cells[0:10], kick_cells[0].height, STD_H + 2, fps=14, loop=False)
 
-    # 14. special2: anti-air Leg Press (a43bab74)
-    leg_cells = flat_grid(os.path.join(B1, "Dwarf_performing_leg_press_attack_a43bab74.png"), [(44, 236), (244, 491), (534, 748)], 4)
+    # 13. special2: anti-air Leg Press (a43bab74)
+    leg_cells = flat_grid(os.path.join(B1, "Dwarf_performing_leg_press_attack_a43bab74.png"), [(0, 240), (240, 502), (502, 756)], 4)
     add_anim("special2", leg_cells[0:10], leg_cells[0].height, STD_H + 4, fps=14, loop=False)
 
-    # 15. super: throwing glowing syringe dart (288cb50b)
-    throw_cells = flat_grid(os.path.join(B2, "Dwarf_throwing_syringe_dart_sprite_288cb50b.png"), [(23, 244), (275, 496), (526, 748)], 4)
-    add_anim("super", throw_cells[0:8], throw_cells[0].height, STD_H, fps=11, loop=False)
+    # 14. super: throwing glowing syringe dart (288cb50b — full unclipped 4x3 cells!)
+    throw_cells = flat_grid(os.path.join(B2, "Dwarf_throwing_syringe_dart_sprite_288cb50b.png"), [(0, 252), (252, 504), (504, 756)], 4)
+    add_anim("super", throw_cells[0:8], throw_cells[0].height, STD_H, fps=12, loop=False)
 
-    # 16. projectile: glowing green steroid syringe dart (4dced508)
+    # 15. projectile: glowing green steroid syringe dart (4dced508)
     proj_raw = clean_alpha_bbox(Image.open(os.path.join(B2, "Glowing_syringe_dart_projectile_…_4dced508.png")).convert("RGBA"))
     proj_img = scale_to_height(proj_raw, 34)
     entries.append(("projectile_0", proj_img, {"ax": round(proj_img.width / 2, 1), "ay": round(proj_img.height / 2, 1)}))
@@ -170,7 +169,7 @@ def build_supreme():
     entries, anims = [], {}
 
     # 1. Portrait cut-in (165c82e8, 4x3)
-    p_cells = flat_grid(os.path.join(B1, "Dwarf_powering_up_sprite_sheet_165c82e8.png"), [(12, 246), (264, 498), (518, 750)], 4)
+    p_cells = flat_grid(os.path.join(B1, "Dwarf_powering_up_sprite_sheet_165c82e8.png"), [(0, 252), (252, 504), (504, 756)], 4)
     p_ref = float(p_cells[0].height)
     for i, c in enumerate(p_cells):
         img = scale_by_factor(c, 180.0 / p_ref)
@@ -178,16 +177,16 @@ def build_supreme():
         entries.append((k, img, {"ax": round(img.width / 2, 1), "ay": round(img.height / 2, 1)}))
     anims["portrait"] = {"frames": [f"portrait_{i}" for i in range(len(p_cells))], "fps": 11, "loop": False}
 
-    # 2. Lifting & throwing chunk of arena (4b73042a, 4x3) — clean Y-bands with zero row bleeding!
-    l_cells = flat_grid(os.path.join(B2, "Muscular_dwarf_performing_seismi…_4b73042a.png"), [(8, 226), (254, 488), (508, 742)], 4)
-    l_ref = float(l_cells[0].height)
+    # 2. Lifting & throwing chunk of arena (4b73042a is 3 COLS x 4 ROWS = 12 frames!)
+    l_cells = flat_grid(os.path.join(B2, "Muscular_dwarf_performing_seismi…_4b73042a.png"), [(0, 189), (189, 378), (378, 567), (567, 756)], 3)
+    l_ref = float(l_cells[4].height)  # standing height reference
     for i, c in enumerate(l_cells):
-        img = scale_by_factor(c, 108.0 / l_ref)
+        img = scale_by_factor(c, 84.0 / l_ref)
         k = f"lift_{i}"
         entries.append((k, img, {"ax": round(img.width / 2, 1), "ay": img.height}))
     anims["lift"] = {"frames": [f"lift_{i}" for i in range(len(l_cells))], "fps": 9, "loop": False}
 
-    # 3. User-provided GIANT EARTH SLAB projectile (Anão_jogando_rocha_gigante_0fed0a5d.png, 5 horizontal frames, crop out text labels below!)
+    # 3. User-provided GIANT EARTH SLAB projectile (5 horizontal frames, bottom text cropped off!)
     slab_im = Image.open(SLAB_PATH).convert("RGBA")
     sw, sh = slab_im.size
     col_w = sw / 5.0
@@ -217,11 +216,11 @@ def build_supreme():
     print(f"Saved supreme atlas: {out_png} ({atlas.size}, {len(entries)} frames, {os.path.getsize(out_png)} bytes)")
 
     sample = []
-    for k in ["portrait_0", "portrait_6", "portrait_11", "lift_0", "lift_5", "lift_11", "slab_0", "slab_1", "slab_2", "slab_3", "slab_4"]:
+    for k in ["portrait_0", "portrait_6", "portrait_11", "lift_0", "lift_5", "lift_8", "lift_11", "slab_0", "slab_2", "slab_4"]:
         fr = meta[k]
         crop = atlas.crop((fr["x"], fr["y"], fr["x"] + fr["w"], fr["y"] + fr["h"]))
         sample.append((k, crop, None))
-    make_contact_sheet(sample, os.path.join(SCRATCH, "anaobombado_supreme_preview.png"), cols=6)
+    make_contact_sheet(sample, os.path.join(SCRATCH, "anaobombado_supreme_preview.png"), cols=5)
 
 
 if __name__ == "__main__":

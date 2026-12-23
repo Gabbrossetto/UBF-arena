@@ -1,5 +1,5 @@
 // Service Worker for Ultimate Beradeiros Fighters (UBF 98) PWA
-const CORE_CACHE = 'ubf98-core-v77';
+const CORE_CACHE = 'ubf98-core-v79';
 const AUDIO_CACHE = 'ubf98-audio-v3';
 
 const CHAR_IDS = [
@@ -225,7 +225,7 @@ self.addEventListener('fetch', (event) => {
   // Never cache standalone offline bundle or sw.js update checks
   if (url.pathname.includes('/dist/') || url.pathname.endsWith('/sw.js')) return;
 
-  const isAudioPath = url.pathname.includes('/assets/music/') || url.pathname.includes('/assets/sfx/');
+  const isAudioPath = (url.pathname.includes('/assets/music/') || url.pathname.includes('/assets/sfx/')) && !url.pathname.endsWith('.json');
 
   // Support HEAD probes for custom music/SFX tracks when offline
   if (req.method === 'HEAD' && isAudioPath) {

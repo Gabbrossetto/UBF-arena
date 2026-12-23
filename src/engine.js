@@ -1,6 +1,6 @@
 // Core KOF Fighting Game Engine: Round flow, Hitboxes, Projectiles, Particles, Camera, HUD
 import { Fighter } from './fighter.js?v=104';
-import { getFighterClass, DEMON_BOSS } from './roster.js?v=118';
+import { getFighterClass, DEMON_BOSS } from './roster.js?v=119';
 import { FighterAI } from './ai.js?v=102';
 import { STAGES, TRAINING_STAGE, drawStageBackground } from './stage.js?v=91';
 import { getAltSpriteAtlas, getAltPaletteInfo } from './palette.js?v=99';
@@ -419,7 +419,7 @@ export class GameEngine {
       fighter,
     };
     this.hitStop = 0.42;
-    this.audio.superFlash();
+    this.audio.superFlash(fighter?.config?.id);
     this.spawnSparks(fighter.x, fighter.y - 85, fighter.config.accent, 26, false);
   }
 
@@ -1567,7 +1567,7 @@ export class GameEngine {
     attacker.currentMoveKey = null;
     defender.currentMove = null;
     defender.currentMoveKey = null;
-    this.audio.superFlash();
+    this.audio.supremeFlash ? this.audio.supremeFlash(attacker?.config?.id) : this.audio.superFlash(attacker?.config?.id);
     this.spawnSparks(attacker.x, attacker.y - 90, move.fxColor || '#38bdf8', 32, false);
 
     const isCPU = Boolean(this.ai && this.netRole !== 'host' && (this.mode !== 'training' || this.dummyMode === 'cpu'));
@@ -1724,7 +1724,7 @@ export class GameEngine {
             sup.exec.targetX = def.x;
             sup.phase = 'exec_arena';
             sup.timer = 0;
-            this.audio.superFlash();
+            this.audio.supremeExec ? this.audio.supremeExec(att?.config?.id) : this.audio.superFlash(att?.config?.id);
             if (att.slot === 1) {
               this.unlockAchievement?.('supreme_exec');
               const sStyle = sup.move?.supremeStyle;
@@ -1762,27 +1762,46 @@ export class GameEngine {
         sup.beatFlags = sup.beatFlags || {};
         const att = sup.attacker;
         const def = sup.defender;
+        const portalX = att.x + att.facing * 92;
+        sup.exec.portalX = portalX;
         if (sup.timer >= 0.35 && !sup.beatFlags.openBook) {
           sup.beatFlags.openBook = true;
           this.audio.special();
           this.shake = 12;
-          this.spawnSparks(att.x + att.facing * 70, -105, '#a855f7', 24, false);
+          this.spawnSparks(portalX, -108, '#a855f7', 24, false);
           this.spawnFloatingText(att.x, -165, 'GRIMÓRIO!', '#c084fc');
         }
-        // Pull defender towards the dark portal vortex
-        if (sup.timer >= 0.65) {
-          const portalX = att.x + att.facing * 125;
-          def.x += (portalX - def.x) * Math.min(1, dt * 6.5);
-          def.y = Math.min(0, def.y - 45 * dt);
+        // Pull & shrink defender into the book vortex until they completely vanish inside!
+        const suckP = Math.min(1, Math.max(0, (sup.timer - 0.55) / 1.05));
+        sup.exec.suckP = suckP;
+        if (sup.timer >= 0.55) {
           def.state = 'hit';
           def.setAnim('hit');
           if (!sup.beatFlags.suck) {
             sup.beatFlags.suck = true;
             this.audio.superFlash?.();
-            this.spawnSparks(portalX, -95, '#38bdf8', 22, true);
+            this.spawnSparks(portalX, -108, '#38bdf8', 22, true);
+            this.spawnFloatingText(def.x, -150, 'SUGADO!', '#c084fc');
           }
+          if (suckP < 0.96 && Math.random() < 0.55) {
+            const ang = Math.random() * Math.PI * 2;
+            const r = 45 + Math.random() * 55;
+            this.spawnSparks(portalX + Math.cos(ang) * r, -108 + Math.sin(ang) * r, '#a855f7', 2, true);
+          }
+          if (suckP >= 0.96 && !sup.beatFlags.swallowed) {
+            sup.beatFlags.swallowed = true;
+            this.shake = 16;
+            this.audio.hitHeavy();
+            this.spawnSparks(portalX, -108, '#a855f7', 34, false);
+            this.spawnSparks(portalX, -108, '#ffffff', 16, true);
+          }
+          const ease = suckP * suckP;
+          def.x = sup.exec.targetX + (portalX - sup.exec.targetX) * ease;
+          def.y = -108 * ease;
         }
         if (sup.timer >= 1.75) {
+          def.x = portalX;
+          def.y = -108;
           sup.phase = 'exec_sky';
           sup.timer = 0;
           sup.beatFlags = {};
@@ -2145,46 +2164,25 @@ export class GameEngine {
         sup.beatFlags = sup.beatFlags || {};
         const att = sup.attacker;
         const def = sup.defender;
-        const hits = [0.35, 0.72, 1.08, 1.48];
+        const bookX = att.x + att.facing * 92;
+        const hits = [0.32, 0.70, 1.08, 1.48];
+        const hitLabels = ['POW!', 'CRACK!', 'QUEIMA!', 'BOOM!'];
         hits.forEach((ht, idx) => {
           const k = `bhit_${idx}`;
           if (sup.timer >= ht && !sup.beatFlags[k]) {
             sup.beatFlags[k] = true;
+            sup.lastBookHitAt = sup.timer;
             this.audio.hitHeavy();
             this.shake = 18 + idx * 4;
-            this.spawnSparks(640 + (idx % 2 === 0 ? -45 : 45), -145, idx % 2 === 0 ? '#ef4444' : '#f97316', 24, false);
-            this.spawnSparks(640, -145, '#a855f7', 16, true);
+            this.spawnSparks(bookX + (idx % 2 === 0 ? -24 : 24), -110, idx % 2 === 0 ? '#ef4444' : '#f97316', 26, false);
+            this.spawnSparks(bookX, -110, '#a855f7', 18, true);
+            this.spawnFloatingText(bookX + (idx % 2 === 0 ? -28 : 28), -165 - idx * 8, hitLabels[idx], idx === 3 ? '#fde047' : '#f87171');
             def.flashTimer = 0.14;
             def.state = 'hit';
             def.setAnim('hit', true);
           }
         });
-        if (sup.timer >= 1.65 && !sup.appliedDamage) {
-          sup.appliedDamage = true;
-          def.burned = true; // Permanent cosmetic burned effect for the rest of the match!
-          const prevInv = def.invulnTimer;
-          const prevBack = def._holdingBack;
-          def.invulnTimer = 0;
-          def._holdingBack = false;
-          def.takeHit({
-            name: sup.move.name,
-            damage: sup.move.damage,
-            fixedDamage: sup.move.damage,
-            chip: 0,
-            knockback: 520,
-            launchY: -470,
-            hitstun: 0.85,
-            type: 'super',
-            fxColor: '#ef4444',
-          }, att, this);
-          def.invulnTimer = prevInv;
-          def._holdingBack = prevBack;
-          this.audio.superClashFinish?.();
-          this.shake = 30;
-          this.spawnSparks(def.x, -85, '#ef4444', 44, false);
-          this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#f87171');
-        }
-        if (sup.timer >= 2.05) {
+        if (sup.timer >= 1.85) {
           sup.phase = 'exec_finish';
           sup.timer = 0;
           sup.beatFlags = {};
@@ -2792,7 +2790,70 @@ export class GameEngine {
           this.spawnFloatingText(def.x, def.y - 175, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#f59e0b');
         }
       }
-      const dur = style === 'bruxo_book' ? 1.15 : style === 'dwarf_meteor' ? 0.85 : style === 'motohacker_gang' ? 1.05 : style === 'stinky_nuke' ? 1.25 : (style === 'kazan_meteor' || style === 'trespernas_meteor') ? 1.65 : style === 'ratmaster_sky_drop' ? 1.45 : style === 'longneck_stampede' ? 1.05 : style === 'kadu_dentist' ? 1.15 : style === 'autista_chess' ? 0.75 : 0.55;
+      if (style === 'bruxo_book') {
+        const att = sup.attacker;
+        const def = sup.defender;
+        const bookX = att.x + att.facing * 92;
+        if (sup.timer >= 0.06 && !sup.appliedDamage) {
+          sup.appliedDamage = true;
+          def.x = bookX;
+          def.y = -112;
+          def.burned = true; // Permanent cosmetic burned effect for the rest of the match!
+          const prevInv = def.invulnTimer;
+          const prevBack = def._holdingBack;
+          def.invulnTimer = 0;
+          def._holdingBack = false;
+          def.takeHit({
+            name: sup.move.name,
+            damage: sup.move.damage,
+            fixedDamage: sup.move.damage,
+            chip: 0,
+            knockback: 560,
+            launchY: -510,
+            hitstun: 0.90,
+            type: 'super',
+            fxColor: '#ef4444',
+          }, att, this);
+          def.invulnTimer = prevInv;
+          def._holdingBack = prevBack;
+          def.vx = att.facing * 560;
+          def.vy = -510;
+          this.audio.superClashFinish?.();
+          this.audio.hitHeavy();
+          this.shake = 30;
+          this.spawnSparks(bookX, -112, '#ef4444', 44, false);
+          this.spawnSparks(bookX, -112, '#a855f7', 24, true);
+          this.spawnSparks(bookX, -112, '#fde047', 18, true);
+          this.spawnFloatingText(bookX + att.facing * 45, -185, `★ ${sup.move.name}! -${sup.move.damage} ★`, '#f87171');
+        }
+        if (sup.appliedDamage) {
+          if (def.y < 0 || def.vy < 0) {
+            def.x = Math.max(60, Math.min(this.stageWidth - 60, def.x + def.vx * dt));
+            def.vy += 1650 * dt;
+            def.y += def.vy * dt;
+            if (def.y >= 0) {
+              def.y = 0;
+              if (Math.abs(def.vy) > 190) {
+                def.vy = -def.vy * 0.32;
+                def.vx *= 0.62;
+                this.shake = Math.max(this.shake, 10);
+                this.audio.hitLight?.();
+                this.spawnSparks(def.x, -8, '#f97316', 12, false);
+              } else {
+                def.vy = 0;
+                def.vx *= 0.78;
+              }
+            }
+            if (Math.random() < 0.65) {
+              this.spawnSparks(def.x, def.y - 60, Math.random() < 0.5 ? '#ef4444' : '#334155', 2, false);
+            }
+          } else {
+            def.vx *= Math.pow(0.05, dt);
+            def.x = Math.max(60, Math.min(this.stageWidth - 60, def.x + def.vx * dt));
+          }
+        }
+      }
+      const dur = style === 'bruxo_book' ? 1.25 : style === 'dwarf_meteor' ? 0.85 : style === 'motohacker_gang' ? 1.05 : style === 'stinky_nuke' ? 1.25 : (style === 'kazan_meteor' || style === 'trespernas_meteor') ? 1.65 : style === 'ratmaster_sky_drop' ? 1.45 : style === 'longneck_stampede' ? 1.05 : style === 'kadu_dentist' ? 1.15 : style === 'autista_chess' ? 0.75 : 0.55;
       if (sup.timer >= dur) {
         const att = sup.attacker;
         att.state = 'idle';
@@ -3441,6 +3502,59 @@ export class GameEngine {
         }
         ctx.restore();
       }
+      // Draw Bruxo's grimoire vortex sucking & shrinking the opponent into the book!
+      if (style === 'bruxo_book' && sup.phase === 'exec_arena') {
+        const def = sup.defender;
+        const portalX = (sup.exec.portalX ?? (att.x + att.facing * 92)) - this.camX;
+        const portalY = this.stage.floorY - 108;
+        const suckP = sup.exec.suckP || 0;
+
+        // Swirling arcane suction vortex at the grimoire
+        if (sup.timer >= 0.40) {
+          const vp = Math.min(1, (sup.timer - 0.40) / 0.35);
+          ctx.save();
+          ctx.translate(portalX, portalY);
+          for (let r = 0; r < 3; r++) {
+            const rad = (22 + r * 18) * vp * (1 - suckP * 0.25);
+            ctx.strokeStyle = r === 0 ? 'rgba(216, 180, 254, 0.9)' : 'rgba(168, 85, 247, 0.55)';
+            ctx.lineWidth = 3 - r * 0.6;
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(4, rad), t * (5 + r * 3), t * (5 + r * 3) + Math.PI * 1.35);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Draw defender spiraling & shrinking into the book until completely swallowed!
+        if (suckP < 0.97) {
+          const defSp = this.assets.sprites[def.config.id];
+          if (defSp && defSp.img && defSp.data) {
+            const hitAnim = defSp.data.animations.hit || defSp.data.animations.idle;
+            const df = defSp.data.frames[hitAnim.frames[0]];
+            if (df) {
+              const ease = suckP * suckP;
+              const startScreenX = (sup.exec.targetX ?? def.x) - this.camX;
+              const ddx = startScreenX + (portalX - startScreenX) * ease;
+              const ddy = this.stage.floorY + (portalY - this.stage.floorY) * ease;
+              const shrink = Math.max(0.03, 1 - ease * 0.96);
+              const dsc = (def.config.scale || 2.2) * shrink;
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, 1 - Math.pow(suckP, 3));
+              ctx.translate(ddx, ddy - 72 * shrink);
+              ctx.rotate(ease * Math.PI * 4.5 * att.facing);
+              ctx.scale(-att.facing, 1);
+              if (suckP > 0.15) {
+                ctx.shadowColor = '#a855f7';
+                ctx.shadowBlur = 20;
+                ctx.filter = `brightness(${1 + suckP * 0.9}) hue-rotate(${Math.floor(suckP * 60)}deg)`;
+              }
+              ctx.imageSmoothingEnabled = false;
+              ctx.drawImage(defSp.img, df.x, df.y, df.w, df.h, -(df.ax ?? df.w / 2) * dsc, -(df.ay ?? df.h) * dsc + 72 * shrink, df.w * dsc, df.h * dsc);
+              ctx.restore();
+            }
+          }
+        }
+      }
       return;
     }
 
@@ -3449,6 +3563,7 @@ export class GameEngine {
       const style = sup.move.supremeStyle || 'jobson_menorah';
       if (style === 'bruxo_book') {
         // Keep the current battle arena visible (do NOT swap map!) with a dark arcane vignette
+        // Defender is completely HIDDEN inside the chained exploding grimoire!
         const pulse = 0.24 + 0.14 * Math.sin(this.time * 18);
         ctx.save();
         const vg = ctx.createRadialGradient(640, 360, 120, 640, 360, 760);
@@ -3459,32 +3574,42 @@ export class GameEngine {
         ctx.restore();
 
         const att = sup.attacker;
-        const def = sup.defender;
-        const p = Math.min(1, sup.timer / 2.05);
+        const p = Math.min(1, sup.timer / 1.85);
         const attScale = att.config.scale || 2.05;
-        ctx.save();
-        const defX = def.x - this.camX + Math.sin(this.time * 22) * 38;
-        const defY = this.stage.floorY - 56 - Math.abs(Math.sin(this.time * 12)) * 84;
-        ctx.translate(defX, defY);
-        ctx.rotate(Math.sin(this.time * 18) * 0.35);
-        ctx.scale(def.facing * (def.config.scale || 2.1), def.config.scale || 2.1);
-        const df = def.getCurrentFrame();
-        if (df && def.atlasImg) {
-          ctx.filter = `brightness(${0.7 + 0.7 * Math.sin(this.time * 40)}) contrast(1.22)`;
-          ctx.drawImage(def.atlasImg, df.x, df.y, df.w, df.h, -df.ax, -df.ay, df.w, df.h);
-        }
-        ctx.restore();
+        const sinceHit = sup.lastBookHitAt !== undefined ? Math.max(0, sup.timer - sup.lastBookHitAt) : 99;
+        const bookShakeX = sinceHit < 0.16 ? Math.sin(this.time * 95) * 8 : 0;
+        const bookShakeY = sinceHit < 0.16 ? Math.cos(this.time * 85) * 5 : 0;
 
         if (supAtlas && supAtlas.img && supAtlas.data) {
           const idx = Math.min(11, Math.floor(p * 12));
           const fr = supAtlas.data.frames[`book_burst_${idx}`];
           if (fr) {
             ctx.save();
-            ctx.translate(att.x - this.camX, this.stage.floorY);
+            ctx.translate(att.x - this.camX + bookShakeX, this.stage.floorY + bookShakeY);
             ctx.scale(att.facing * attScale, attScale);
+            ctx.imageSmoothingEnabled = false;
             ctx.drawImage(supAtlas.img, fr.x, fr.y, fr.w, fr.h, -fr.ax, -fr.ay, fr.w, fr.h);
             ctx.restore();
           }
+        }
+
+        // Expanding arcane impact ring from inside the grimoire on each internal hit
+        if (sinceHit < 0.24) {
+          const rp = sinceHit / 0.24;
+          const bx = att.x + att.facing * 92 - this.camX;
+          const by = this.stage.floorY - 110;
+          ctx.save();
+          ctx.strokeStyle = `rgba(239, 68, 68, ${1 - rp})`;
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(bx, by, 20 + rp * 85, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(192, 132, 252, ${(1 - rp) * 0.85})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(bx, by, 10 + rp * 60, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
         return;
       }
@@ -5271,8 +5396,9 @@ export class GameEngine {
       (this.supreme.phase === 'exec_sky' && (supStyle === 'kadu_dentist' || supStyle === 'longneck_stampede' || supStyle === 'stinky_nuke' || supStyle === 'motohacker_gang' || supStyle === 'dwarf_meteor' || supStyle === 'bruxo_book'))
     );
     const hideSupDefender = this.supreme && (
-      (this.supreme.phase === 'exec_arena' && (supStyle === 'ratmaster_sky_drop' || supStyle === 'kazan_meteor' || supStyle === 'trespernas_meteor' || supStyle === 'stinky_nuke')) ||
-      (this.supreme.phase === 'exec_sky' && (supStyle === 'longneck_stampede' || supStyle === 'motohacker_gang' || supStyle === 'bruxo_book'))
+      (this.supreme.phase === 'exec_arena' && (supStyle === 'ratmaster_sky_drop' || supStyle === 'kazan_meteor' || supStyle === 'trespernas_meteor' || supStyle === 'stinky_nuke' || supStyle === 'bruxo_book')) ||
+      (this.supreme.phase === 'exec_sky' && (supStyle === 'longneck_stampede' || supStyle === 'motohacker_gang' || supStyle === 'bruxo_book')) ||
+      (this.supreme.phase === 'exec_finish' && supStyle === 'bruxo_book' && !this.supreme.appliedDamage)
     );
     if ((!hideSupAttacker || this.supreme.attacker !== this.p1) && (!hideSupDefender || this.supreme.defender !== this.p1)) {
       this.p1.draw(ctx, this.stage.floorY);
